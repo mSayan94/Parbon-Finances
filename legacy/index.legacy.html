@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parbon Fund Tracker</title>
+<meta name="theme-color" content="#7E2A3B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link id="manifest-link" rel="manifest">
+<link id="icon-link" rel="icon">
+<link id="touch-icon-link" rel="apple-touch-icon">
+<style>
+  :root{
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+
+    --bg:#F5F3F0; --surface:#FFFFFF; --surface-alt:#FBF9F7;
+    --text:#231C1A; --text-muted:#7A716B; --border:#E6E1DA;
+    --primary:#7E2A3B; --primary-hover:#671F2D; --on-primary:#FBF3EC;
+    --accent:#B8860B;
+    --success:#3A7D5C; --success-bg:#E6F1EB;
+    --danger:#B5453F; --danger-bg:#FBEAE8;
+    --warning:#B8860B; --warning-bg:#FBF1DE;
+    --ring:rgba(255,255,255,.16); --hero-band:rgba(255,255,255,.13); --pill:rgba(255,255,255,.18);
+    --shadow: 0 8px 24px rgba(35,28,26,0.08);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#161210; --surface:#1F1A17; --surface-alt:#261F1B;
+      --text:#F3EDE7; --text-muted:#A89B92; --border:#3A322D;
+      --primary:#E0B15C; --primary-hover:#EFC372; --on-primary:#241B0E;
+      --accent:#E3959D;
+      --success:#5FB98A; --success-bg:#1E2B24;
+      --danger:#E38076; --danger-bg:#2E1D1A;
+      --warning:#D9A544; --warning-bg:#2E2515;
+    --ring:rgba(36,27,14,.16); --hero-band:rgba(36,27,14,.11); --pill:rgba(36,27,14,.14);
+      --shadow: 0 8px 28px rgba(0,0,0,0.45);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#161210; --surface:#1F1A17; --surface-alt:#261F1B;
+    --text:#F3EDE7; --text-muted:#A89B92; --border:#3A322D;
+    --primary:#E0B15C; --primary-hover:#EFC372; --on-primary:#241B0E;
+    --accent:#E3959D;
+    --success:#5FB98A; --success-bg:#1E2B24;
+    --danger:#E38076; --danger-bg:#2E1D1A;
+    --warning:#D9A544; --warning-bg:#2E2515;
+    --ring:rgba(36,27,14,.16); --hero-band:rgba(36,27,14,.11); --pill:rgba(36,27,14,.14);
+    --shadow: 0 8px 28px rgba(0,0,0,0.45);
+  }
+  html{scroll-padding-top:env(safe-area-inset-top,0px);}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    display:flex; justify-content:center;
+  }
+  .display{font-family:'Fraunces','Inter',serif; font-optical-sizing:auto;}
+
+  #phone{
+    width:100%; max-width:480px; height:100dvh;
+    background:var(--bg);
+    display:flex; flex-direction:column;
+    position:relative;
+    border-left:1px solid var(--border); border-right:1px solid var(--border);
+  }
+  @media (min-width:481px){
+    body{padding:32px 0;}
+    #phone{height:calc(100dvh - 64px); border-radius:28px; box-shadow:var(--shadow); overflow:hidden;}
+  }
+
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:calc(14px + env(safe-area-inset-top,0px)) 20px 12px;
+    position:sticky; top:0; z-index:20;
+    background:var(--bg);
+  }
+  #headerTitle{font-size:15px; font-weight:600; color:var(--text-muted);}
+  .conn-banner{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--danger-bg); color:var(--danger); font-size:12px; font-weight:600;
+    padding:9px 16px; z-index:19;
+  }
+  .conn-banner.hidden{display:none;}
+  .conn-banner button{
+    background:var(--danger); color:#fff; border:none; border-radius:8px;
+    padding:5px 12px; font-size:11.5px; font-weight:700; cursor:pointer; font-family:inherit; flex-shrink:0;
+  }
+  .icon-btn{
+    width:38px; height:38px; border-radius:50%; border:1px solid var(--border);
+    background:var(--surface); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; color:var(--text); transition:background .15s;
+  }
+  .icon-btn:hover{background:var(--surface-alt);}
+  .icon-btn svg{width:18px; height:18px;}
+
+  main{flex:1; overflow-y:auto; padding:0 20px calc(90px + env(safe-area-inset-bottom,0px));}
+  .view{display:none; animation:fadein .25s ease;}
+  .view.active{display:block;}
+  @keyframes fadein{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;}}
+
+  /* ---- Dashboard: big brand card + the balance card overlapping its
+     bottom edge, stacked as two layered cards. Both live inside the same
+     scroll container (view-dashboard) so the overlap renders cleanly —
+     it would get clipped if it tried to reach into the sticky header
+     above, which is a separate scrolling context. ---- */
+  .brand-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:20px;
+    padding:20px 20px 44px; margin-top:4px;
+    display:flex; align-items:center; gap:16px;
+    position:relative; z-index:1;
+  }
+  .brand-card .brand-logo{
+    width:62px; height:62px; border-radius:16px; object-fit:cover; flex-shrink:0;
+    box-shadow:0 2px 8px rgba(0,0,0,0.18);
+  }
+  .brand-card .brand-text .name{font-family:'Fraunces',serif; font-weight:600; font-size:23px; color:var(--text); line-height:1.1; letter-spacing:-0.01em;}
+  .brand-card .brand-text .tagline{font-size:12.5px; color:var(--text-muted); margin-top:4px;}
+
+  .hero{
+    background:linear-gradient(155deg, var(--primary), var(--primary-hover));
+    color:var(--on-primary);
+    border-radius:20px; padding:26px 22px;
+    margin-top:-30px;
+    position:relative; overflow:hidden; z-index:2;
+    box-shadow:0 12px 26px rgba(0,0,0,0.16);
+  }
+  .hero-label{font-size:13px; opacity:.85; font-weight:500;}
+  .hero-amount{font-family:'Fraunces',serif; font-weight:600; font-size:38px; margin-top:6px; letter-spacing:-0.01em;}
+  .hero-sub{font-size:12.5px; opacity:.8; margin-top:8px;}
+  .year-pill{
+    position:absolute; top:22px; right:22px;
+    background:rgba(255,255,255,0.18); border-radius:20px;
+    padding:5px 12px; font-size:12px; font-weight:600;
+  }
+
+  .stat-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px;}
+  .stat-tile{
+    border:1px solid var(--border); border-radius:14px; padding:14px;
+    background:var(--surface);
+  }
+  .stat-tile .label{font-size:12px; color:var(--text-muted); font-weight:500;}
+  .stat-tile .value{font-size:19px; font-weight:700; margin-top:5px; color:var(--text);}
+  .stat-tile.success .label, .stat-tile.success .value{color:var(--success);}
+  .stat-tile.danger .label, .stat-tile.danger .value{color:var(--danger);}
+  .stat-tile.warning .label, .stat-tile.warning .value{color:var(--warning);}
+
+  .section-head{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin:26px 0 12px;
+  }
+  .section-head h2{font-size:15px; font-weight:600;}
+  .section-head a{font-size:12.5px; color:var(--text-muted); cursor:pointer; text-decoration:none;}
+
+  .chart-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:18px;
+    padding:20px 20px 18px;
+  }
+  /* Pure-CSS donut: a conic-gradient ring with a punched-out center, no
+     canvas/JS library involved — nothing to fail to load. */
+  .donut-wrap{position:relative; width:148px; height:148px; flex-shrink:0; margin:0 auto;}
+  .donut-ring{
+    width:100%; height:100%; border-radius:50%;
+    background: conic-gradient(var(--donut-stops, var(--border) 0 100%));
+  }
+  .donut-hole{
+    position:absolute; inset:19px; border-radius:50%; background:var(--surface);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .donut-hole .amt{font-family:'Fraunces',serif; font-weight:600; font-size:16px; line-height:1.1;}
+  .donut-hole .lbl{font-size:10px; color:var(--text-muted); margin-top:2px;}
+  .chart-body{display:flex; align-items:center; gap:20px; flex-wrap:wrap;}
+  .legend{flex:1; min-width:140px; display:flex; flex-direction:column; gap:12px;}
+  .legend-row{display:flex; align-items:flex-start; gap:9px; font-size:12.5px;}
+  .legend-dot{width:9px; height:9px; border-radius:50%; flex-shrink:0; margin-top:4px;}
+  .legend-row .lname{flex:1; color:var(--text); font-weight:500;}
+  .legend-row .lsub{display:block; color:var(--text-muted); font-size:11px; font-weight:400; margin-top:1px;}
+  .legend-row .lamt{font-weight:700; white-space:nowrap;}
+  /* Budget-by-category dual bars: a muted "budget" track with a colored
+     "spent" fill drawn on top, proportioned by amount. */
+  .budget-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .budget-cell{background:var(--surface-alt); border:1px solid var(--border); border-radius:12px; padding:11px 12px;}
+  .budget-cell .bname{
+    font-size:12px; font-weight:600; line-height:1.25;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .budget-cell .bamt{font-size:11px; color:var(--text-muted); white-space:nowrap; margin-top:4px; display:block;}
+  .budget-cell .bamt .spent-num{font-weight:700; color:var(--text);}
+  .budget-track{position:relative; height:7px; border-radius:5px; background:var(--border); overflow:hidden;}
+  .budget-fill{position:absolute; inset:0; height:100%; border-radius:5px; background:var(--primary); transition:width .3s;}
+  .budget-fill.over{background:var(--danger);}
+  .budget-pct-tag{font-size:10px; font-weight:700; margin-left:7px; flex-shrink:0;}
+  .budget-pct-tag.over{color:var(--danger);}
+  .expand-btn{
+    width:100%; margin-top:10px; padding:11px 0; border:1px solid var(--border); border-radius:11px;
+    background:var(--surface-alt); color:var(--primary); font-weight:600; font-size:12.5px;
+    cursor:pointer; font-family:inherit;
+  }
+  .cat-row{display:flex; align-items:center; gap:10px; padding:10px 0;}
+  .cat-row .name{flex:1; font-size:13.5px; font-weight:500;}
+  .cat-row .amt{font-size:12.5px; color:var(--text-muted); white-space:nowrap;}
+  .bar-track{flex-basis:100%; height:6px; background:var(--border); border-radius:4px; overflow:hidden; margin-top:6px;}
+  .bar-fill{height:100%; border-radius:4px; background:var(--primary); transition:width .3s;}
+  .cat-block{padding:8px 0; border-bottom:1px solid var(--border);}
+  .cat-block:last-child{border-bottom:none;}
+
+  .activity-row{
+    display:flex; align-items:center; gap:12px; padding:12px 0;
+    border-bottom:1px solid var(--border);
+  }
+  .activity-row:last-child{border-bottom:none;}
+  .activity-icon{
+    width:36px; height:36px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:15px;
+  }
+  .activity-icon.in{background:var(--success-bg); color:var(--success);}
+  .activity-icon.out{background:var(--danger-bg); color:var(--danger);}
+  .activity-main{flex:1; min-width:0;}
+  .activity-title{font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .activity-sub{font-size:12px; color:var(--text-muted); margin-top:1px;}
+  .activity-amt{font-size:13.5px; font-weight:700; white-space:nowrap;}
+  .activity-amt.in{color:var(--success);} .activity-amt.out{color:var(--danger);}
+
+  .empty{text-align:center; padding:36px 16px; color:var(--text-muted);}
+  .empty svg{width:40px; height:40px; opacity:.5; margin-bottom:10px;}
+  .empty p{font-size:13.5px; line-height:1.5;}
+
+  /* ---- Lists (Donations/Expenses) ---- */
+  .search-wrap{position:relative; margin:4px 0 12px;}
+  .search-wrap svg{
+    position:absolute; left:13px; top:50%; transform:translateY(-50%);
+    width:16px; height:16px; color:var(--text-muted); pointer-events:none;
+  }
+  .search-wrap input{
+    width:100%; padding:11px 13px 11px 38px; border:1px solid var(--border); border-radius:12px;
+    background:var(--surface); color:var(--text); font-size:14px; font-family:inherit;
+  }
+  .search-wrap input:focus{outline:2px solid var(--primary); outline-offset:1px;}
+  .search-wrap .clear-btn{
+    position:absolute; right:10px; top:50%; transform:translateY(-50%);
+    width:20px; height:20px; border-radius:50%; border:none; background:var(--border);
+    color:var(--text-muted); font-size:13px; line-height:20px; text-align:center; cursor:pointer; padding:0;
+  }
+  .filter-row{display:flex; gap:8px; overflow-x:auto; padding:4px 0 14px; scrollbar-width:none;}
+  .filter-row::-webkit-scrollbar{display:none;}
+  .chip{
+    flex-shrink:0; padding:7px 14px; border-radius:20px; border:1px solid var(--border);
+    font-size:12.5px; font-weight:500; color:var(--text-muted); background:var(--surface);
+    cursor:pointer; white-space:nowrap; transition:all .15s;
+  }
+  .chip.active{background:var(--primary); color:var(--on-primary); border-color:var(--primary);}
+
+  .list-row{
+    display:flex; align-items:center; gap:12px; padding:14px 0;
+    border-bottom:1px solid var(--border); cursor:pointer;
+  }
+  .list-row:active{opacity:.7;}
+  .avatar{
+    width:40px; height:40px; border-radius:50%; flex-shrink:0;
+    background:var(--surface-alt); color:var(--primary);
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:14px; border:1px solid var(--border);
+  }
+  .list-main{flex:1; min-width:0;}
+  .list-title{font-size:14px; font-weight:600;}
+  .list-sub{font-size:12px; color:var(--text-muted); margin-top:2px;}
+  .list-right{text-align:right;}
+  .list-amt{font-size:14px; font-weight:700;}
+  .badge{
+    display:inline-block; font-size:10.5px; font-weight:600; padding:2px 8px;
+    border-radius:20px; margin-top:4px;
+  }
+  .badge.pending{background:var(--danger-bg); color:var(--danger);}
+  .badge.partial{background:#FBF1DE; color:var(--accent);}
+  .badge.full{background:var(--success-bg); color:var(--success);}
+
+  /* ---- Bottom bar: two floating pills — a 3-icon segmented nav control,
+     and a separate circular pill for logging a new entry ---- */
+  .bottom-bar{
+    position:fixed; left:0; right:0; bottom:calc(16px + env(safe-area-inset-bottom,0px));
+    max-width:480px; margin:0 auto;
+    display:flex; align-items:center; gap:10px;
+    padding:0 16px; z-index:30;
+  }
+  #phone .bottom-bar{position:absolute;}
+
+  nav#tabbar{
+    flex:1; display:flex; gap:4px;
+    background:var(--surface); border:1px solid var(--border); border-radius:30px;
+    padding:6px; box-shadow:var(--shadow);
+  }
+  .tab{
+    flex:1; display:flex; align-items:center; justify-content:center;
+    padding:11px 0; border-radius:24px; color:var(--text-muted); cursor:pointer;
+    background:none; border:none; font-family:inherit; transition:background .15s, color .15s;
+  }
+  .tab svg{width:20px; height:20px;}
+  .tab.active{background:var(--primary); color:var(--on-primary);}
+
+  .fab{
+    width:52px; height:52px; border-radius:50%; flex-shrink:0;
+    background:var(--primary); color:var(--on-primary);
+    display:flex; align-items:center; justify-content:center;
+    border:none; box-shadow:var(--shadow); cursor:pointer; z-index:31;
+  }
+  .fab svg{width:23px; height:23px;}
+
+  /* ---- Sheet / modal ---- */
+  .overlay{
+    position:fixed; inset:0; background:rgba(20,15,13,0.5);
+    z-index:40; display:none; align-items:flex-end; justify-content:center;
+  }
+  .overlay.open{display:flex;}
+  #phone .overlay{position:absolute;}
+  .sheet{
+    width:100%; max-width:480px; background:var(--bg);
+    border-radius:22px 22px 0 0; max-height:88vh; overflow-y:auto;
+    padding:18px 20px calc(24px + env(safe-area-inset-bottom,0px));
+    animation:slideup .22s ease;
+  }
+  @keyframes slideup{from{transform:translateY(100%);} to{transform:translateY(0);}}
+  .sheet-handle{width:36px; height:4px; background:var(--border); border-radius:4px; margin:0 auto 14px;}
+  .sheet-title{font-size:17px; font-weight:700; margin-bottom:18px;}
+
+  .field{margin-bottom:14px;}
+  .field label{display:block; font-size:12.5px; font-weight:600; color:var(--text-muted); margin-bottom:6px;}
+  .field input, .field select, .field textarea{
+    width:100%; padding:12px 13px; border:1px solid var(--border); border-radius:11px;
+    background:var(--surface); color:var(--text); font-size:14.5px; font-family:inherit;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{
+    outline:2px solid var(--primary); outline-offset:1px;
+  }
+  /* Themed select arrow — the box is ours now; the opened options list is
+     still drawn by the OS and is outside CSS's reach either way. */
+  .field select{
+    appearance:none; -webkit-appearance:none;
+    padding-right:36px;
+    background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%237A716B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>');
+    background-repeat:no-repeat; background-position:right 12px center; background-size:16px;
+  }
+  /* Themed calendar icon on date inputs — same caveat, the popup calendar
+     itself is native and can't be restyled. */
+  .field input[type="date"]{position:relative;}
+  .field input[type="date"]::-webkit-calendar-picker-indicator{
+    filter:invert(23%) sepia(23%) saturate(2171%) hue-rotate(310deg) brightness(85%) contrast(90%);
+    opacity:.8; cursor:pointer;
+  }
+  :root[data-theme="dark"] .field input[type="date"]::-webkit-calendar-picker-indicator{
+    filter:invert(80%) sepia(25%) saturate(900%) hue-rotate(5deg) brightness(1.05);
+    opacity:.9;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .field input[type="date"]::-webkit-calendar-picker-indicator{
+      filter:invert(80%) sepia(25%) saturate(900%) hue-rotate(5deg) brightness(1.05);
+      opacity:.9;
+    }
+  }
+  .field-row{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+
+  /* ---- Custom autocomplete (replaces native <datalist>, which Android
+     Chrome renders as a huge screen-covering overlay) ---- */
+  .ac-wrap{position:relative;}
+  .ac-list{
+    display:none; position:absolute; left:0; right:0; top:calc(100% + 4px);
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    max-height:200px; overflow-y:auto; z-index:50; box-shadow:var(--shadow);
+  }
+  .ac-list.open{display:block;}
+  .ac-item{padding:11px 14px; font-size:14px; color:var(--text); cursor:pointer; border-bottom:1px solid var(--border);}
+  .ac-item:last-child{border-bottom:none;}
+  .ac-item:active{background:var(--surface-alt);}
+  .seg{display:flex; border:1px solid var(--border); border-radius:11px; overflow:hidden;}
+  .seg button{
+    flex:1; padding:11px 0; background:var(--surface); border:none; color:var(--text-muted);
+    font-family:inherit; font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .seg button.active{background:var(--primary); color:var(--on-primary);}
+
+  .btn-primary{
+    width:100%; padding:14px; border-radius:12px; border:none;
+    background:var(--primary); color:var(--on-primary); font-size:15px; font-weight:700;
+    cursor:pointer; margin-top:8px; font-family:inherit;
+  }
+  .btn-primary:disabled{opacity:.5;}
+  .btn-danger-text{
+    width:100%; text-align:center; padding:12px; color:var(--danger); font-size:13.5px;
+    font-weight:600; background:none; border:none; cursor:pointer; margin-top:6px; font-family:inherit;
+  }
+  .hidden{display:none !important;}
+  .readonly-banner{
+    background:var(--surface-alt); border:1px solid var(--border); border-radius:12px;
+    padding:12px 14px; font-size:12.5px; color:var(--text-muted); margin-bottom:14px;
+  }
+
+  /* =========================================================
+     Dashboard v2 — brand card, balance hero, summary cards, Today
+     (all classes namespaced d- / t- so nothing here can clash with
+     the Donations / Expenses list styles above)
+  ========================================================= */
+  .hdr-btns{display:flex; gap:10px;}
+  .icon-btn.busy{opacity:.45; pointer-events:none;}
+  .display{font-variant-numeric:lining-nums; font-feature-settings:'lnum' 1;}
+
+  .d-brand{
+    background:var(--surface); border:1px solid var(--border); border-radius:20px;
+    padding:18px 18px 46px; margin-top:2px;
+    display:flex; align-items:center; gap:14px; position:relative; z-index:1;
+  }
+  .d-logo{width:60px; height:60px; border-radius:16px; object-fit:cover; flex-shrink:0; box-shadow:0 2px 8px rgba(0,0,0,.18);}
+  .d-bt{flex:1; min-width:0;}
+  .d-name{font-size:23px; line-height:1.08; letter-spacing:-.01em;}
+  .d-tag{font-size:12.5px; color:var(--text-muted); margin-top:4px;}
+  .d-dt{text-align:right; font-size:11px; color:var(--text-muted); line-height:1.4; align-self:flex-start; margin-top:2px; flex-shrink:0;}
+  .d-dt b{display:block; font-size:12.5px; color:var(--text); font-weight:700;}
+
+  .d-hero-wrap{position:relative; margin-top:-34px; z-index:2;}
+  .d-hero{
+    background:linear-gradient(155deg, var(--primary), var(--primary-hover));
+    color:var(--on-primary); border-radius:22px; padding:20px 20px 18px;
+    position:relative; overflow:hidden; box-shadow:0 14px 28px rgba(0,0,0,.20);
+  }
+  .d-ring1{
+    position:absolute; right:-70px; top:-86px; width:190px; height:190px; border-radius:50%;
+    border:1.5px solid var(--ring);
+    box-shadow:0 0 0 26px rgba(255,255,255,0), 0 0 0 27.5px var(--ring), 0 0 0 54px rgba(255,255,255,0), 0 0 0 55.5px var(--ring);
+  }
+  .d-blob{position:absolute; left:-40px; bottom:-70px; width:140px; height:140px; border-radius:50%; background:var(--ring); opacity:.55;}
+  .d-hero-top, .d-hero-amt, .d-hero-sub, .d-split{position:relative; z-index:1;}
+  .d-hero-top{display:flex; justify-content:space-between; align-items:center;}
+  .d-hero-label{font-size:13px; font-weight:600; opacity:.88;}
+  .d-year{background:var(--pill); border-radius:20px; padding:4px 11px; font-size:11.5px; font-weight:700;}
+  .d-hero-amt{font-size:41px; line-height:1.1; margin-top:8px; letter-spacing:-.015em;}
+  .d-hero-sub{font-size:12px; opacity:.82; margin-top:5px;}
+  .d-split{display:flex; align-items:center; margin-top:15px; background:var(--hero-band); border-radius:14px; padding:10px 14px;}
+  .d-split > div{flex:1;}
+  .d-split .k{display:flex; align-items:center; gap:5px; font-size:11px; font-weight:700; opacity:.95;}
+  .d-split .v{display:block; font-size:15.5px; font-weight:700; margin-top:3px;}
+  .d-split .sep{width:1px; height:30px; background:currentColor; opacity:.22; margin:0 14px;}
+
+  .d-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:20px;
+    padding:16px 18px; margin-top:14px; position:relative; box-shadow:0 1px 2px rgba(35,28,26,.04);
+  }
+  .d-head{display:flex; justify-content:space-between; align-items:center;}
+  .d-head h3{font-size:15px; font-weight:700;}
+  .d-sub{font-size:11.5px; color:var(--text-muted); margin-top:2px;}
+  .d-pill{font-size:11.5px; font-weight:700; border-radius:20px; padding:5px 11px; white-space:nowrap;}
+  .d-pill.pos{background:var(--success-bg); color:var(--success);}
+  .d-pill.neg{background:var(--danger-bg); color:var(--danger);}
+  .d-bar{height:9px; border-radius:6px; background:var(--border); margin:13px 0 14px; overflow:hidden;}
+  .d-bar i{display:block; height:100%; border-radius:6px; background:linear-gradient(90deg, var(--primary), var(--primary-hover));}
+  .d-trio{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;}
+  .d-duo{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; padding-top:14px; border-top:1px dashed var(--border);}
+  .d-k{display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text-muted); font-weight:600; white-space:nowrap;}
+  .d-v{display:block; font-size:15.5px; font-weight:700; margin-top:4px; letter-spacing:-.01em;}
+  .d-dot{width:7px; height:7px; border-radius:50%; display:inline-block; flex-shrink:0;}
+  .d-pos{color:var(--success);} .d-neg{color:var(--danger);} .d-warn{color:var(--warning);}
+
+  .d-bud-top{display:flex; justify-content:space-between; align-items:center; gap:10px;}
+  .d-k2{font-size:12px; color:var(--text-muted); font-weight:600;}
+  .d-bud-total{font-size:29px; margin-top:4px; letter-spacing:-.01em;}
+  .d-ring{width:88px; height:88px; border-radius:50%; position:relative; flex-shrink:0;}
+  .d-ring-hole{position:absolute; inset:11px; border-radius:50%; background:var(--surface); display:flex; flex-direction:column; align-items:center; justify-content:center;}
+  .d-ring-hole b{font-size:18px; line-height:1;}
+  .d-ring-hole small{font-size:9.5px; color:var(--text-muted); margin-top:3px;}
+  .d-link{
+    display:flex; align-items:center; justify-content:flex-end; gap:2px; width:100%;
+    margin-top:13px; padding:0; font-size:12px; font-weight:700; color:var(--primary);
+    background:none; border:none; cursor:pointer; font-family:inherit;
+  }
+
+  .d-cat{display:flex; align-items:center; gap:14px; margin-top:14px;}
+  .d-donut-wrap{position:relative; width:112px; height:112px; flex-shrink:0;}
+  .d-donut{width:100%; height:100%; border-radius:50%;}
+  .d-donut-hole{position:absolute; inset:18px; border-radius:50%; background:var(--surface); display:flex; flex-direction:column; align-items:center; justify-content:center;}
+  .d-donut-hole b{font-size:13.5px; line-height:1.05;}
+  .d-donut-hole small{font-size:9.5px; color:var(--text-muted); margin-top:2px;}
+  .d-legend{flex:1; min-width:0; display:flex; flex-direction:column; gap:12px;}
+  .d-lrow-top{display:flex; align-items:center; flex-wrap:wrap; gap:1px 7px;}
+  .d-lname{flex:1 1 auto; min-width:0; font-size:12px; font-weight:600;}
+  .d-lamt{flex:0 0 auto; margin-left:auto; font-size:12.5px; font-weight:700; white-space:nowrap;}
+  .d-lsub{display:flex; flex-direction:column; gap:4px; margin-top:5px;}
+  .d-lsub span{font-size:10px; color:var(--text-muted);}
+  .d-minibar{height:4px; border-radius:3px; background:var(--border); overflow:hidden;}
+  .d-minibar i{display:block; height:100%; border-radius:3px;}
+  .d-empty{font-size:12.5px; color:var(--text-muted); padding:14px 2px 4px;}
+
+  /* ---- Today: two collapsible sections with a divider between them ---- */
+  .t-top{display:flex; justify-content:space-between; align-items:center;}
+  .t-sec{margin-top:14px;}
+  .t-head{
+    width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px;
+    background:var(--surface-alt); border:1px solid var(--border); border-radius:12px;
+    padding:9px 12px; cursor:pointer; font-family:inherit; color:var(--text); text-align:left;
+  }
+  .t-title{display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700;}
+  .t-right{display:flex; align-items:center; gap:8px;}
+  .t-sum{display:none; font-size:12.5px; font-weight:700;}
+  .t-sec[data-open="0"] .t-sum{display:inline;}
+  .t-count{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1px 8px; font-size:11px; font-weight:700;}
+  .t-chev{transition:transform .2s; color:var(--text-muted); flex-shrink:0;}
+  .t-sec[data-open="0"] .t-chev{transform:rotate(-90deg);}
+  .t-body{padding:2px 2px 0;}
+  .t-sec[data-open="0"] .t-body{display:none;}
+  .t-item{display:flex; align-items:center; gap:11px; padding:10px 0; border-bottom:1px solid var(--border);}
+  .t-item:last-child{border-bottom:none;}
+  .t-av{width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:12px; font-weight:700;}
+  .t-av.in{background:var(--success-bg); color:var(--success);}
+  .t-av.out{background:var(--danger-bg); color:var(--danger);}
+  .t-im{flex:1; min-width:0;}
+  .t-n1{font-size:13.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .t-n2{font-size:11px; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .t-amt{font-size:13.5px; font-weight:700; white-space:nowrap;}
+  .t-total{display:flex; justify-content:space-between; align-items:center; margin-top:2px; padding-top:11px; border-top:1.5px dashed var(--border); font-size:13px; font-weight:700;}
+  .t-total b{font-size:14.5px;}
+  .t-divider{height:1px; background:var(--border); margin:18px -2px 0;}
+  .t-empty{font-size:12.5px; color:var(--text-muted); padding:12px 2px 10px;}
+
+  /* ---- Screenshot preview sheet ---- */
+  .shot-img{width:100%; display:block; border-radius:14px; border:1px solid var(--border); margin-bottom:14px;}
+  .shot-actions{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .shot-actions.single{grid-template-columns:1fr;}
+  .shot-actions .btn-primary{margin-top:0;}
+  .btn-primary.alt{background:var(--surface-alt); color:var(--text); border:1px solid var(--border);}
+  .shot-hint{font-size:11.5px; color:var(--text-muted); text-align:center; margin-top:12px;}
+</style>
+</head>
+<body>
+
+<div id="phone">
+  <header>
+    <span id="headerTitle">Dashboard</span>
+    <div class="hdr-btns">
+      <button class="icon-btn" id="shotBtn" aria-label="Save dashboard as an image">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.2h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+      </button>
+      <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode"></button>
+    </div>
+  </header>
+
+  <div id="connBanner" class="conn-banner hidden">
+    <span>Showing previously loaded data — couldn't reach the sheet.</span>
+    <button id="connReloadBtn">Reload</button>
+  </div>
+
+  <main>
+    <!-- DASHBOARD -->
+    <section class="view active" id="view-dashboard"></section>
+    <!-- DONATIONS -->
+    <section class="view" id="view-donations"></section>
+    <!-- EXPENSES -->
+    <section class="view" id="view-expenses"></section>
+    <!-- BUDGET -->
+    <section class="view" id="view-budget"></section>
+  </main>
+
+  <div class="bottom-bar">
+    <nav id="tabbar">
+      <button class="tab active" data-tab="dashboard" aria-label="Dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 3l9 8.5"/><path d="M5.5 10v10h13V10"/></svg>
+      </button>
+      <button class="tab" data-tab="donations" aria-label="Donations">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.2s-7.6-4.6-9.3-9.6A5 5 0 0 1 12 7.6a5 5 0 0 1 9.3 3c-1.7 5-9.3 9.6-9.3 9.6z"/></svg>
+      </button>
+      <button class="tab" data-tab="expenses" aria-label="Expenses">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/></svg>
+      </button>
+      <button class="tab" data-tab="budget" aria-label="Budget">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9h9A9 9 0 1 1 12 3z"/><path d="M15.5 3.6A9 9 0 0 1 20.4 8.5H15.5z"/></svg>
+      </button>
+    </nav>
+    <button class="fab" id="fabBtn" aria-label="Add">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="sheet" id="sheet"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   THEME
+========================================================= */
+const THEME_ICONS = {
+  light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8L6 18M18 6l1.8-1.8"/></svg>',
+  dark:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 14.9A8.2 8.2 0 1 1 9.1 3.3a9 9 0 1 0 11.6 11.6z"/></svg>'
+};
+function applyTheme(mode){
+  if(mode === 'light' || mode === 'dark') document.documentElement.setAttribute('data-theme', mode);
+  else document.documentElement.removeAttribute('data-theme');
+  const isDark = mode === 'dark' || (mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.getElementById('themeToggle').innerHTML = isDark ? THEME_ICONS.light : THEME_ICONS.dark;
+}
+function initTheme(){
+  let saved = null;
+  try { saved = localStorage.getItem('pf-theme'); } catch(e){}
+  applyTheme(saved);
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark' ||
+      (!document.documentElement.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const next = isDark ? 'light' : 'dark';
+    applyTheme(next);
+    try { localStorage.setItem('pf-theme', next); } catch(e){}
+  });
+}
+initTheme();
+
+/* =========================================================
+   INSTALLABLE ICON + MANIFEST (single-file PWA trick)
+========================================================= */
+const LOGO_URI = "data:image/jpeg;base64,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";
+
+(function setupManifest(){
+  document.getElementById('icon-link').href = LOGO_URI;
+  document.getElementById('touch-icon-link').href = LOGO_URI;
+
+  // Apps Script serves one HTML document — no separate manifest.json file is
+  // possible, so build it in-page. "Add to Home Screen" still works from this.
+  const manifest = {
+    name: "Parbon Sanskritik Samity — Fund Tracker", short_name: "Parbon Fund",
+    start_url: ".", scope: ".", display: "standalone",
+    background_color: "#F5F3F0", theme_color: "#7E2A3B",
+    icons: [{ src: LOGO_URI, sizes: "192x192", type: "image/jpeg", purpose: "any" }]
+  };
+  try{
+    const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+    document.getElementById('manifest-link').href = URL.createObjectURL(blob);
+  }catch(e){}
+})();
+
+/* =========================================================
+   FORMATTERS
+========================================================= */
+function fmtINR(n){
+  n = Number(n) || 0;
+  const sign = n < 0 ? '-' : '';
+  return sign + '₹' + Math.abs(Math.round(n)).toLocaleString('en-IN');
+}
+function fmtDate(iso){
+  if(!iso) return '—';
+  const d = new Date(iso);
+  if(isNaN(d)) return '—';
+  return d.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
+}
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function todayISO(){ const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
+function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function initials(name){
+  if(!name) return '?';
+  // "Tithi & Souvik" -> "TS" (skip "&" / "and" instead of using them as an initial)
+  const parts = name.trim().split(/\s+/).filter(w => /[A-Za-z\u0980-\u09FF]/.test(w) && w.toLowerCase() !== 'and');
+  if(!parts.length) return '?';
+  return (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+}
+function escapeHtml(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* =========================================================
+   STATE
+========================================================= */
+// Access control is handled by the Apps Script deployment's "Who has access" setting.
+let categories = [];     // [{name, budgetAmount, actualSpent}]
+let donations = [];      // [{row, id, donorName, category, committedAmount, receivedAmount, paymentDate, ...}]
+let expenses = [];       // [{row, id, date, category, vendor, stage, amount, fundedBy, donorName, ...}]
+let openingBalance = 0;  // carried forward from last year (Bank Ledger opening row)
+let receiptsCash = 0;    // all cash ever received (from the Payments Log); the rest of what came in is bank money
+let payments = [];       // recent rows of the Payments Log: [{date, donorName, category, amount, mode, type}]
+let currentTab = 'dashboard';
+let donationFilter = 'all';
+let expenseFilter = 'all';
+let donationTimeFilter = '48h';
+let expenseTimeFilter = '48h';
+const todayOpen = {don:true, exp:true};  // which Today sections are expanded
+let donationSearch = '';
+let expenseSearch = '';
+let editingDonationId = null;
+let editingExpenseId = null;
+
+const TIME_WINDOWS = [
+  {key:'48h', label:'48 hours', hours:48},
+  {key:'7d', label:'7 days', hours:24*7},
+  {key:'1mo', label:'1 month', hours:24*30},
+  {key:'all', label:'All time', hours:Infinity},
+];
+/** No date on a record (e.g. a pledge with nothing received yet) always
+ *  passes — there's no "recency" to judge it by, and it's still an open
+ *  action item the treasurer should keep seeing regardless of the window. */
+function withinWindow(dateStr, windowKey){
+  if(!dateStr) return true;
+  const w = TIME_WINDOWS.find(w => w.key === windowKey);
+  if(!w || w.hours === Infinity) return true;
+  const d = new Date(dateStr + 'T00:00:00');
+  if(isNaN(d)) return true;
+  return (Date.now() - d.getTime()) <= w.hours * 3600 * 1000;
+}
+
+const DONOR_CATEGORIES = ['Internal Volunteer', 'External Devotee', 'Sponsorship'];
+const PAY_MODES = ['UPI', 'Cash', 'Bank Transfer', 'Cheque'];
+const PAY_STAGES = ['Advance', 'Partial Payment', 'Final Payment', 'Full Payment'];
+
+function donationReceived(d){ return (Number(d.receivedAmount)||0); }
+function donationStatus(d){
+  const bal = (Number(d.committedAmount)||0) - donationReceived(d);
+  if(bal <= 0) return 'full';
+  if(donationReceived(d) > 0) return 'partial';
+  return 'pending';
+}
+
+/* =========================================================
+   BACKEND WIRING — Google Apps Script (google.script.run)
+   Apps Script has no realtime push, so we load on open, after every
+   save, and on a short poll so other devices' changes show up too.
+========================================================= */
+function gsRun(fnName, ...args){
+  return new Promise((resolve, reject) => {
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fnName](...args);
+  });
+}
+
+let loading = false;
+let hasLoadedOnce = false;
+let loadFailStreak = 0;
+
+async function loadAll(){
+  if(loading) return;
+  loading = true;
+  try{
+    const result = await gsRun('getAllData');
+    categories = (result.categories || []).map((c, i) => ({...c, order: i}));
+    donations = (result.donations || []).map(d => ({...d, id: d.row}));
+    expenses = (result.expenses || []).map(e => ({...e, id: e.row}));
+    openingBalance = Number(result.openingBalance) || 0;
+    receiptsCash = Number(result.receiptsCash) || 0;
+    payments = result.payments || [];
+    renderAll();
+    hasLoadedOnce = true;
+    loadFailStreak = 0;
+    hideConnBanner();
+  }catch(e){
+    console.error('load failed', e);
+    loadFailStreak++;
+    if(!hasLoadedOnce){
+      // Nothing loaded yet at all — there's no "old page" to fall back to,
+      // so this is the one case that still needs a real error + manual retry.
+      document.getElementById('view-dashboard').innerHTML =
+        '<div class="empty" style="margin-top:40px"><p>Could not load the sheet.<br>' + escapeHtml(String(e && e.message || e)) + '</p>' +
+        '<button class="btn-primary" style="margin-top:14px; width:auto; padding:10px 24px;" onclick="location.reload()">Reload</button></div>';
+    } else if(loadFailStreak <= 2){
+      // Likely just a transient blip — quietly retry without touching what's
+      // already on screen. Most "channel got interrupted" cases recover here.
+      setTimeout(loadAll, 2500);
+    } else {
+      // Several retries failed in a row — the google.script.run channel is
+      // very likely dead (Chrome suspended the tab and never restored it).
+      // Keep showing the last good data exactly as it was; just offer a
+      // small, non-blocking way to reconnect instead of forcing a reload.
+      showConnBanner();
+    }
+  } finally {
+    loading = false;
+  }
+}
+
+function showConnBanner(){
+  const b = document.getElementById('connBanner');
+  if(b) b.classList.remove('hidden');
+}
+function hideConnBanner(){
+  const b = document.getElementById('connBanner');
+  if(b) b.classList.add('hidden');
+}
+
+let pollTimer = null;
+function initDb(){
+  document.getElementById('connReloadBtn').addEventListener('click', () => location.reload());
+  loadAll();
+  pollTimer = setInterval(() => { if(!document.hidden) loadAll(); }, 25000);
+  // The moment the app comes back into view (screen unlocked, tab switched
+  // back to), refresh right away instead of waiting for the next poll tick —
+  // most of the time this quietly succeeds and the banner (if it was ever
+  // shown) never needs to appear.
+  document.addEventListener('visibilitychange', () => {
+    if(!document.hidden) loadAll();
+  });
+}
+
+/* =========================================================
+   AGGREGATES
+========================================================= */
+function isCashMode(m){ return String(m || '').trim().toLowerCase() === 'cash'; }
+function dashTotals(){
+  const pledged   = donations.reduce((s,d)=>s+(Number(d.committedAmount)||0),0);
+  const collected = donations.reduce((s,d)=>s+donationReceived(d),0);
+  const pending   = pledged - collected;
+  const spent     = expenses.reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const carried   = Number(openingBalance) || 0;
+  const balance   = carried + collected - spent;
+  const budget    = categories.reduce((s,c)=>s+(Number(c.budgetAmount)||0),0);
+  const remaining = budget - spent;
+  const pctCollected = pledged > 0 ? Math.round(collected/pledged*100) : 0;
+  const pctUtil      = budget  > 0 ? Math.round(spent/budget*100)      : 0;
+  // Cash in hand = cash received - cash paid out. Money a donor paid straight to a
+  // vendor never touched the bank or the cash box, so it is in neither figure.
+  // Bank is simply whatever is left of the total, so the two always add up to it.
+  const receivedViaBankOrCash = donations.reduce((s,d)=>s+(Number(d.receivedBankAmount)||0),0);
+  const cashIn  = Math.max(0, Math.min(Number(receiptsCash)||0, receivedViaBankOrCash));
+  const cashOut = expenses.filter(e => e.fundedBy !== 'Direct Donor Payment' && isCashMode(e.mode))
+                          .reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const cash = cashIn - cashOut;
+  const bank = balance - cash;
+  return {pledged, collected, pending, spent, carried, balance, cash, bank, budget, remaining, pctCollected, pctUtil};
+}
+function categoryBreakdown(){
+  return DONOR_CATEGORIES.map(cat => {
+    const rows = donations.filter(d=>d.category===cat);
+    return {
+      cat,
+      committed: rows.reduce((s,d)=>s+(Number(d.committedAmount)||0),0),
+      received: rows.reduce((s,d)=>s+donationReceived(d),0)
+    };
+  }).filter(r => r.committed > 0 || r.received > 0);
+}
+
+/* What happened TODAY (device's local date). Donations come from the
+   Payments Log (one row per payment, so instalments are exact); money a
+   donor paid straight to a vendor is a donation AND an expense, exactly as
+   the Bank Ledger treats it. */
+function signedINR(n){ n = Number(n) || 0; return (n < 0 ? '\u2212' : '+') + fmtINR(Math.abs(n)); }
+function minusINR(n){ return '\u2212' + fmtINR(Math.abs(Number(n) || 0)); }
+function todayItems(){
+  const today = todayISO();
+  const don = [];
+  payments.filter(p => p.date === today).forEach(p => {
+    don.push({
+      name: p.donorName || 'Donor',
+      sub: [p.category, p.mode].filter(Boolean).join(' \u00b7 ') + (p.type === 'Adjustment' ? ' \u00b7 Correction' : ''),
+      amount: Number(p.amount) || 0
+    });
+  });
+  expenses.filter(e => e.date === today && e.fundedBy === 'Direct Donor Payment').forEach(e => {
+    don.push({
+      name: e.donorName || 'Donor',
+      sub: 'Paid ' + (e.vendor || 'vendor') + ' directly \u00b7 ' + (e.category || ''),
+      amount: Number(e.amount) || 0
+    });
+  });
+  const exp = expenses.filter(e => e.date === today).sort((a,b) => b.row - a.row).map(e => ({
+    name: e.vendor || e.category || 'Expense',
+    sub: [e.category, e.stage, e.mode].filter(Boolean).join(' \u00b7 ') +
+         (e.fundedBy === 'Direct Donor Payment' ? ' \u00b7 by ' + (e.donorName || 'donor') : ''),
+    amount: Number(e.amount) || 0
+  }));
+  const totalIn  = don.reduce((s,x)=>s+x.amount,0);
+  const totalOut = exp.reduce((s,x)=>s+x.amount,0);
+  return {don, exp, totalIn, totalOut, net: totalIn - totalOut};
+}
+
+/* =========================================================
+   RENDER: DASHBOARD
+========================================================= */
+const ICONS = {
+  in:    '<path d="M17 7 7 17"/><path d="M7 9v8h8"/>',
+  out:   '<path d="M7 17 17 7"/><path d="M9 7h8v8"/>',
+  chev:  '<path d="M6 9l6 6 6-6"/>',
+  chevR: '<path d="M9 6l6 6-6 6"/>',
+  bank:  '<path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18"/>',
+  cash:  '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/>'
+};
+function ic(path, size, sw, cls){
+  size = size || 16; sw = sw || 2;
+  return '<svg' + (cls ? ' class="' + cls + '"' : '') + ' width="' + size + '" height="' + size +
+    '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw +
+    '" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+}
+const CAT_COLORS = {'Internal Volunteer':'var(--primary)', 'External Devotee':'var(--accent)', 'Sponsorship':'var(--success)'};
+
+function donutGradient(cats){
+  const live = cats.filter(c => c.received > 0);
+  const total = live.reduce((s,c)=>s+c.received,0);
+  if(total <= 0) return 'var(--border) 0 100%';
+  if(live.length === 1) return CAT_COLORS[live[0].cat] + ' 0 100%';
+  const gap = 1.1; let cur = 0; const stops = [];
+  live.forEach(c => {
+    const share = c.received / total * 100;
+    stops.push(CAT_COLORS[c.cat] + ' ' + cur.toFixed(2) + '% ' + (cur + share - gap).toFixed(2) + '%');
+    stops.push('var(--surface) ' + (cur + share - gap).toFixed(2) + '% ' + (cur + share).toFixed(2) + '%');
+    cur += share;
+  });
+  return stops.join(', ');
+}
+
+function cellHtml(dot, label, value, cls){
+  return '<div><span class="d-k ' + cls + '"><span class="d-dot" style="background:' + dot + '"></span>' + label +
+    '</span><span class="d-v ' + cls + '">' + fmtINR(value) + '</span></div>';
+}
+
+function todaySection(key, o){
+  const open = todayOpen[key] ? '1' : '0';
+  const rows = o.items.length
+    ? '<div class="t-list">' + o.items.map(it =>
+        '<div class="t-item"><div class="t-av ' + o.avCls + '">' + o.avatar(it) + '</div>' +
+        '<div class="t-im"><div class="t-n1">' + escapeHtml(it.name) + '</div><div class="t-n2">' + escapeHtml(it.sub) + '</div></div>' +
+        '<div class="t-amt ' + o.amtCls + '">' + o.fmt(it.amount) + '</div></div>').join('') + '</div>'
+    : '<div class="t-empty">' + o.empty + '</div>';
+  return '<div class="t-sec" data-sec="' + key + '" data-open="' + open + '">' +
+    '<button class="t-head" data-toggle="' + key + '" aria-expanded="' + (open === '1') + '">' +
+      '<span class="t-title">' + ic(o.icon, 14, 2.2) + ' ' + o.title + '</span>' +
+      '<span class="t-right"><span class="t-sum ' + o.amtCls + '">' + o.fmt(o.total) + '</span>' +
+        '<span class="t-count">' + o.items.length + '</span>' + ic(ICONS.chev, 16, 2.2, 't-chev') + '</span>' +
+    '</button>' +
+    '<div class="t-body">' + rows +
+      '<div class="t-total"><span>' + o.totalLabel + '</span><b class="' + o.amtCls + '">' + o.fmt(o.total) + '</b></div>' +
+    '</div></div>';
+}
+
+function renderDashboard(){
+  const t = dashTotals();
+  const now = new Date();
+  const year = now.getFullYear();
+  const weekday  = now.toLocaleDateString('en-IN', {weekday:'long'});
+  const dateLong = now.toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'});
+  const dayMonth = now.toLocaleDateString('en-IN', {day:'numeric', month:'short'});
+  const timeStr  = now.toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'});
+  const cats = categoryBreakdown();
+  const tt = todayItems();
+  let h = '';
+
+  // ---- Brand + date (the date/time makes a saved snapshot self-explanatory)
+  h += '<div class="d-brand"><img class="d-logo" src="' + LOGO_URI + '" alt="Parbon Sanskritik Samity">' +
+    '<div class="d-bt"><div class="d-name display">Parbon</div><div class="d-tag">Sanskritik Samity</div></div>' +
+    '<div class="d-dt">' + weekday + '<b>' + dateLong + '</b>as of ' + timeStr + '</div></div>';
+
+  // ---- 1. Fund balance
+  h += '<div class="d-hero-wrap"><div class="d-hero"><span class="d-ring1"></span><span class="d-blob"></span>' +
+    '<div class="d-hero-top"><span class="d-hero-label">Available Fund Balance</span><span class="d-year">FY ' + year + '</span></div>' +
+    '<div class="d-hero-amt display">' + fmtINR(t.balance) + '</div>' +
+    '<div class="d-hero-sub">' + (t.carried > 0
+        ? 'Includes ' + fmtINR(t.carried) + ' carried forward from ' + (year - 1)
+        : 'Collected minus spent so far') + '</div>' +
+    '<div class="d-split">' +
+      '<div><span class="k">' + ic(ICONS.bank, 13, 2.2) + ' In Bank</span><span class="v">' + fmtINR(t.bank) + '</span></div><i class="sep"></i>' +
+      '<div><span class="k">' + ic(ICONS.cash, 13, 2.2) + ' Cash in hand</span><span class="v">' + fmtINR(t.cash) + '</span></div>' +
+    '</div></div></div>';
+
+  // ---- 2-4. Pledged / collected / yet to collect
+  h += '<div class="d-card">' +
+    '<div class="d-head"><h3>Donations</h3><span class="d-pill pos">' + t.pctCollected + '% collected</span></div>' +
+    '<div class="d-bar"><i style="width:' + Math.min(100, t.pctCollected) + '%"></i></div>' +
+    '<div class="d-trio">' +
+      cellHtml('var(--text)', 'Total Pledged', t.pledged, '') +
+      cellHtml('var(--success)', 'Collected', t.collected, 'd-pos') +
+      cellHtml('var(--warning)', 'Yet to Collect', t.pending, 'd-warn') +
+    '</div></div>';
+
+  // ---- 5-6. Budget: approved, spent, remaining
+  h += '<div class="d-card">' +
+    '<div class="d-bud-top"><div><div class="d-k2">Approved Budget \u00b7 FY ' + year + '</div>' +
+      '<div class="d-bud-total display">' + fmtINR(t.budget) + '</div></div>' +
+      '<div class="d-ring" style="background:conic-gradient(var(--primary) 0 ' + Math.min(100, t.pctUtil) + '%, var(--border) 0)">' +
+        '<div class="d-ring-hole"><b>' + t.pctUtil + '%</b><small>utilised</small></div></div></div>' +
+    '<div class="d-duo">' +
+      cellHtml('var(--primary)', 'Spent', t.spent, '') +
+      cellHtml('var(--danger)', 'Remaining', t.remaining, 'd-neg') +
+    '</div>' +
+    '<button class="d-link" data-goto="budget">See category breakdown ' + ic(ICONS.chevR, 14, 2.4) + '</button></div>';
+
+  // ---- 7. Donations by category
+  h += '<div class="d-card"><div class="d-head"><h3>Donations by Category</h3></div>';
+  if(!cats.length){
+    h += '<div class="d-empty">No donations recorded yet.</div>';
+  } else {
+    h += '<div class="d-cat"><div class="d-donut-wrap">' +
+      '<div class="d-donut" style="background:conic-gradient(' + donutGradient(cats) + ')"></div>' +
+      '<div class="d-donut-hole"><b class="display">' + fmtINR(t.collected) + '</b><small>collected</small></div></div>' +
+      '<div class="d-legend">' + cats.map(r => {
+        const pct = r.committed > 0 ? Math.round(r.received / r.committed * 100) : 0;
+        const col = CAT_COLORS[r.cat] || 'var(--primary)';
+        return '<div><div class="d-lrow-top"><span class="d-dot" style="background:' + col + '"></span>' +
+          '<span class="d-lname">' + escapeHtml(r.cat) + '</span><span class="d-lamt">' + fmtINR(r.received) + '</span></div>' +
+          '<div class="d-lsub"><div class="d-minibar"><i style="width:' + Math.min(100, pct) + '%; background:' + col + '"></i></div>' +
+          '<span>' + pct + '% of ' + fmtINR(r.committed) + ' pledged</span></div></div>';
+      }).join('') + '</div></div>';
+  }
+  h += '</div>';
+
+  // ---- 8. Today: donations + expenses, each collapsible, with a divider between
+  h += '<div class="d-card"><div class="t-top"><div><h3 style="font-size:15px; font-weight:700;">Today</h3>' +
+    '<div class="d-sub">' + weekday + ', ' + dayMonth + '</div></div>' +
+    '<span class="d-pill ' + (tt.net >= 0 ? 'pos' : 'neg') + '">Net ' + signedINR(tt.net) + '</span></div>' +
+    todaySection('don', {
+      title: 'Donations received', icon: ICONS.in, items: tt.don, total: tt.totalIn, totalLabel: 'Total received',
+      avCls: 'in', amtCls: 'd-pos', fmt: signedINR, avatar: it => escapeHtml(initials(it.name)),
+      empty: 'No donations recorded today.'
+    }) +
+    '<div class="t-divider"></div>' +
+    todaySection('exp', {
+      title: 'Expenses paid', icon: ICONS.out, items: tt.exp, total: tt.totalOut, totalLabel: 'Total spent',
+      avCls: 'out', amtCls: 'd-neg', fmt: minusINR, avatar: () => ic(ICONS.out, 16, 2.2),
+      empty: 'No expenses recorded today.'
+    }) +
+    '</div>';
+
+  document.getElementById('view-dashboard').innerHTML = h;
+}
+
+/* =========================================================
+   RENDER: BUDGET TAB (per-category detail, moved off the Dashboard)
+========================================================= */
+function renderBudgetTab(){
+  const t = dashTotals();
+  const year = new Date().getFullYear();
+  let h = '<div class="d-card" style="margin-top:2px;">' +
+    '<div class="d-head"><h3>Budget \u00b7 FY ' + year + '</h3>' +
+      '<span class="d-pill ' + (t.remaining >= 0 ? 'pos' : 'neg') + '">' + t.pctUtil + '% utilised</span></div>' +
+    '<div class="d-bar"><i style="width:' + Math.min(100, t.pctUtil) + '%"></i></div>' +
+    '<div class="d-trio">' +
+      cellHtml('var(--text)', 'Approved', t.budget, '') +
+      cellHtml('var(--primary)', 'Spent', t.spent, '') +
+      cellHtml('var(--danger)', 'Remaining', t.remaining, 'd-neg') +
+    '</div></div>';
+
+  if(!categories.length){
+    h += emptyState('No budget categories yet \u2014 add them in the Budget sheet.');
+  } else {
+    const sorted = categories.slice().sort((a,b) => (Number(b.budgetAmount)||0) - (Number(a.budgetAmount)||0));
+    h += '<div class="section-head"><h2>By category</h2>' +
+      '<span style="font-size:11.5px; color:var(--text-muted);">Highest budget first</span></div>';
+    h += '<div class="chart-card"><div class="budget-grid">' + sorted.map(c => {
+      const budget = Number(c.budgetAmount)||0;
+      const spent = Number(c.actualSpent)||0;
+      const pct = budget > 0 ? Math.round(spent/budget*100) : (spent>0?100:0);
+      const over = budget > 0 && spent > budget;
+      return '<div class="budget-cell">' +
+        '<div class="bname" title="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) + '</div>' +
+        '<div class="bamt"><span class="spent-num">' + fmtINR(spent) + '</span>' + (budget ? ' / ' + fmtINR(budget) : '') + '</div>' +
+        '<div style="display:flex; align-items:center; margin-top:7px;">' +
+          '<div class="budget-track" style="flex:1"><div class="budget-fill' + (over?' over':'') + '" style="width:' + Math.min(100, pct) + '%"></div></div>' +
+          '<span class="budget-pct-tag' + (over?' over':'') + '">' + pct + '%</span>' +
+        '</div></div>';
+    }).join('') + '</div></div>';
+  }
+  document.getElementById('view-budget').innerHTML = h;
+}
+
+function emptyState(text){
+  return '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg><p>' + text + '</p></div>';
+}
+
+/* =========================================================
+   SCREENSHOT — the whole dashboard as one PNG, for daily reports
+   Draws the page into an SVG <foreignObject> and paints that onto a
+   canvas, so it needs no outside library (a CDN script didn't load in
+   Apps Script earlier). Fonts are embedded from Google Fonts when
+   reachable; if not, the image still comes out, just in fallback fonts.
+========================================================= */
+let fontCssCache = null;
+async function embeddedFontCss(){
+  if(fontCssCache !== null) return fontCssCache;
+  try{
+    const link = document.querySelector('link[href*="fonts.googleapis.com/css2"]');
+    if(!link) throw new Error('font stylesheet link not found');
+    const css = await (await fetch(link.href)).text();
+    const blocks = [];
+    const re = /\/\*\s*([a-z-]+)\s*\*\/\s*(@font-face\s*\{[^}]*\})/g;
+    let m;
+    while((m = re.exec(css))){ if(m[1] === 'latin' || m[1] === 'latin-ext') blocks.push(m[2]); }
+    const urls = Array.from(new Set(blocks.flatMap(b => Array.from(b.matchAll(/url\((https:[^)]+)\)/g)).map(x => x[1]))));
+    const dataUrls = {};
+    await Promise.all(urls.map(async u => {
+      const blob = await (await fetch(u)).blob();
+      dataUrls[u] = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+    }));
+    fontCssCache = blocks.map(b => b.replace(/url\((https:[^)]+)\)/g, (_, u) => 'url(' + dataUrls[u] + ')')).join('\n');
+  }catch(err){
+    console.warn('Font embedding skipped:', err);
+    fontCssCache = '';
+  }
+  return fontCssCache;
+}
+
+function cloneWithStyles(src){
+  const dst = src.cloneNode(false);
+  if(src.nodeType === 1){
+    const cs = getComputedStyle(src);
+    let css = '';
+    for(let i = 0; i < cs.length; i++){
+      const p = cs[i];
+      if(p.indexOf('animation') === 0 || p.indexOf('transition') === 0) continue; // a static picture must not start mid-fade
+      css += p + ':' + cs.getPropertyValue(p) + ';';
+    }
+    dst.setAttribute('style', css);
+  }
+  src.childNodes.forEach(ch => dst.appendChild(cloneWithStyles(ch)));
+  return dst;
+}
+
+async function nodeToPng(node, opts){
+  const scale = (opts && opts.scale) || 2, pad = (opts && opts.pad) || 16;
+  const rect = node.getBoundingClientRect();
+  const w = Math.ceil(rect.width), h = Math.ceil(rect.height);
+  const W = w + pad * 2, H = h + pad * 2;
+  const bg = getComputedStyle(document.getElementById('phone')).backgroundColor;
+
+  const wrap = document.createElement('div');
+  wrap.setAttribute('style', 'width:' + W + 'px;height:' + H + 'px;padding:' + pad + 'px;box-sizing:border-box;background:' + bg + ';');
+  wrap.appendChild(cloneWithStyles(node));
+
+  const fontCss = await embeddedFontCss();
+  const xhtml = new XMLSerializer().serializeToString(wrap);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '">' +
+    '<defs><style><![CDATA[' + fontCss + ']]></style></defs>' +
+    '<foreignObject x="0" y="0" width="100%" height="100%">' + xhtml + '</foreignObject></svg>';
+
+  const img = new Image();
+  await new Promise((res, rej) => {
+    img.onload = res;
+    img.onerror = () => rej(new Error('The browser could not render the snapshot'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W * scale; canvas.height = H * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.drawImage(img, 0, 0, W, H);                 // first pass lets embedded fonts finish decoding
+  await new Promise(r => setTimeout(r, 160));
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(img, 0, 0, W, H);
+  return await new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('Could not encode the image')), 'image/png'));
+}
+
+async function captureDashboard(){
+  const btn = document.getElementById('shotBtn');
+  if(btn.classList.contains('busy')) return;
+  btn.classList.add('busy');
+  const root = document.getElementById('view-dashboard');
+  // A report should show everything, whatever is collapsed on screen right now.
+  const secs = Array.from(root.querySelectorAll('.t-sec'));
+  const prev = secs.map(s => s.dataset.open);
+  secs.forEach(s => { s.dataset.open = '1'; });
+  try{
+    const blob = await nodeToPng(root);
+    showShotSheet(blob);
+  }catch(err){
+    console.error(err);
+    alert('Could not create the snapshot: ' + (err && err.message || err));
+  }finally{
+    secs.forEach((s, i) => { s.dataset.open = prev[i]; });
+    btn.classList.remove('busy');
+  }
+}
+
+function showShotSheet(blob){
+  const url = URL.createObjectURL(blob);
+  const name = 'Parbon-Dashboard-' + todayISO() + '.png';
+  let file = null, canShare = false;
+  try{
+    file = new File([blob], name, {type:'image/png'});
+    canShare = !!(navigator.canShare && navigator.canShare({files:[file]}));
+  }catch(e){}
+  openSheet(
+    '<div class="sheet-title">Dashboard snapshot</div>' +
+    '<img class="shot-img" src="' + url + '" alt="Dashboard snapshot">' +
+    '<div class="shot-actions' + (canShare ? '' : ' single') + '">' +
+      (canShare ? '<button class="btn-primary" id="shotShare">Share</button>' : '') +
+      '<button class="btn-primary' + (canShare ? ' alt' : '') + '" id="shotSave">Save image</button></div>' +
+    '<div class="shot-hint">You can also press and hold the picture to save or share it.</div>'
+  );
+  const shareBtn = document.getElementById('shotShare');
+  if(shareBtn) shareBtn.addEventListener('click', async () => {
+    try{ await navigator.share({files:[file], title:'Parbon fund snapshot'}); }
+    catch(e){ /* closed the share sheet, or sharing isn't permitted here — Save still works */ }
+  });
+  document.getElementById('shotSave').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+}
+
+/* One set of listeners for the dashboard, attached once — the page's HTML
+   is rebuilt on every refresh, but this container is not. */
+function initDashboardUi(){
+  try{
+    const saved = JSON.parse(localStorage.getItem('pf-today-open') || 'null');
+    if(saved){ todayOpen.don = saved.don !== false; todayOpen.exp = saved.exp !== false; }
+  }catch(e){}
+  document.getElementById('view-dashboard').addEventListener('click', e => {
+    const go = e.target.closest('[data-goto]');
+    if(go){ switchTab(go.dataset.goto); return; }
+    const head = e.target.closest('[data-toggle]');
+    if(head){
+      const key = head.dataset.toggle;
+      todayOpen[key] = !todayOpen[key];
+      const sec = head.closest('.t-sec');
+      if(sec) sec.dataset.open = todayOpen[key] ? '1' : '0';
+      head.setAttribute('aria-expanded', String(todayOpen[key]));
+      try{ localStorage.setItem('pf-today-open', JSON.stringify(todayOpen)); }catch(err){}
+    }
+  });
+  document.getElementById('shotBtn').addEventListener('click', captureDashboard);
+}
+
+/* =========================================================
+   RENDER: DONATIONS LIST
+========================================================= */
+function searchIcon(){
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>';
+}
+
+function renderDonations(){
+  let html = '<div class="search-wrap">' + searchIcon() +
+    '<input type="text" id="donSearchInput" placeholder="Search by name or amount" value="' + escapeHtml(donationSearch) + '">' +
+    (donationSearch ? '<button class="clear-btn" id="donSearchClear">&times;</button>' : '') + '</div>';
+
+  const dateless = donationFilter === 'pending' || donationFilter === 'outstanding';
+  html += '<div class="filter-row"' + (dateless ? ' style="opacity:.4; pointer-events:none;" title="No payment date to judge recency by here"' : '') + '>' +
+    TIME_WINDOWS.map(w =>
+      '<button class="chip' + (donationTimeFilter===w.key?' active':'') + '" data-dontime="' + w.key + '">' + w.label + '</button>'
+    ).join('') + '</div>';
+
+  const filters = ['all', ...DONOR_CATEGORIES, 'outstanding', 'pending', 'partial', 'full'];
+  const filterLabels = {all:'All', outstanding:'Outstanding', pending:'Pending', partial:'Partial', full:'Fully Received'};
+  html += '<div class="filter-row">' + filters.map(f =>
+    '<button class="chip' + (donationFilter===f?' active':'') + '" data-donfilter="' + f + '">' +
+      (filterLabels[f] || f) + '</button>'
+  ).join('') + '</div>';
+
+  // "Pending" and "Outstanding" (pending + partial together — everyone who
+  // still owes something) are deliberate who-hasn't-paid views with no
+  // payment date to judge recency by, so the time-window chips don't apply
+  // and they're sorted by balance due instead. Every OTHER view (All / a
+  // category / Partial / Full) is about money that's actually moved, so
+  // pending pledges are excluded there entirely, sorted by payment date.
+  let rows = donations;
+  if(donationSearch.trim()){
+    const q = donationSearch.trim().toLowerCase();
+    rows = rows.filter(d =>
+      String(d.donorName||'').toLowerCase().includes(q) ||
+      String(d.committedAmount||'').includes(q) ||
+      String(d.receivedAmount||'').includes(q) ||
+      String(d.balanceDue||'').includes(q)
+    );
+  }
+  let timeWindowApplies = true;
+  if(donationFilter === 'pending' || donationFilter === 'outstanding'){
+    rows = rows.filter(d => donationFilter === 'outstanding'
+      ? (donationStatus(d) === 'pending' || donationStatus(d) === 'partial')
+      : donationStatus(d) === 'pending');
+    timeWindowApplies = false;
+  } else {
+    rows = rows.filter(d => donationStatus(d) !== 'pending');
+    if(donationFilter === 'partial' || donationFilter === 'full') rows = rows.filter(d => donationStatus(d) === donationFilter);
+    else if(donationFilter !== 'all') rows = rows.filter(d => d.category === donationFilter);
+  }
+
+  let hiddenCount = 0;
+  if(timeWindowApplies){
+    const before = rows.length;
+    rows = rows.filter(d => withinWindow(d.paymentDate, donationTimeFilter));
+    hiddenCount = before - rows.length;
+  }
+  rows = timeWindowApplies
+    ? rows.slice().sort((a,b) => new Date(b.paymentDate||0) - new Date(a.paymentDate||0))
+    : rows.slice().sort((a,b) => (Number(b.balanceDue)||0) - (Number(a.balanceDue)||0));
+
+  if(rows.length === 0 && hiddenCount > 0){
+    html += emptyState(hiddenCount + ' donation' + (hiddenCount===1?'':'s') + ' outside this time range — try "All time".');
+  } else if(rows.length === 0){
+    html += emptyState('No donations here yet.');
+  } else {
+    if(hiddenCount > 0){
+      html += '<div class="readonly-banner">' + hiddenCount + ' older donation' + (hiddenCount===1?'':'s') + ' hidden — switch to a wider range above to see ' + (hiddenCount===1?'it':'them') + '.</div>';
+    }
+    html += '<div>' + rows.map(d => {
+      const status = donationStatus(d);
+      const statusLabel = status === 'full' ? 'Received in Full' : status === 'partial' ? 'Partially Received' : 'Pending';
+      return '<div class="list-row" data-editdon="' + d.id + '">' +
+        '<div class="avatar">' + initials(d.donorName) + '</div>' +
+        '<div class="list-main"><div class="list-title">' + escapeHtml(d.donorName || 'Donor') + '</div>' +
+        '<div class="list-sub">' + escapeHtml(d.category || '') + '</div></div>' +
+        '<div class="list-right"><div class="list-amt">' + fmtINR(donationReceived(d)) + ' / ' + fmtINR(d.committedAmount) + '</div>' +
+        '<span class="badge ' + status + '">' + statusLabel + '</span></div></div>';
+    }).join('') + '</div>';
+  }
+  document.getElementById('view-donations').innerHTML = html;
+  const donSearchInput = document.getElementById('donSearchInput');
+  if(donSearchInput){
+    donSearchInput.addEventListener('input', () => {
+      donationSearch = donSearchInput.value;
+      renderDonations();
+      const el = document.getElementById('donSearchInput');
+      if(el){ el.focus(); const pos = el.value.length; el.setSelectionRange(pos, pos); }
+    });
+  }
+  const donSearchClear = document.getElementById('donSearchClear');
+  if(donSearchClear) donSearchClear.addEventListener('click', () => { donationSearch = ''; renderDonations(); });
+  document.querySelectorAll('[data-dontime]').forEach(el =>
+    el.addEventListener('click', () => { donationTimeFilter = el.dataset.dontime; renderDonations(); }));
+  document.querySelectorAll('[data-donfilter]').forEach(el =>
+    el.addEventListener('click', () => { donationFilter = el.dataset.donfilter; renderDonations(); }));
+  document.querySelectorAll('[data-editdon]').forEach(el =>
+    el.addEventListener('click', () => openDonationSheet(el.dataset.editdon)));
+}
+
+/* =========================================================
+   RENDER: EXPENSES LIST
+========================================================= */
+function renderExpenses(){
+  let html = '<div class="search-wrap">' + searchIcon() +
+    '<input type="text" id="expSearchInput" placeholder="Search by vendor, category or amount" value="' + escapeHtml(expenseSearch) + '">' +
+    (expenseSearch ? '<button class="clear-btn" id="expSearchClear">&times;</button>' : '') + '</div>';
+
+  html += '<div class="filter-row">' + TIME_WINDOWS.map(w =>
+    '<button class="chip' + (expenseTimeFilter===w.key?' active':'') + '" data-exptime="' + w.key + '">' + w.label + '</button>'
+  ).join('') + '</div>';
+
+  const cats = ['all', ...Array.from(new Set(expenses.map(e=>e.category).filter(Boolean)))];
+  html += '<div class="filter-row">' + cats.map(f =>
+    '<button class="chip' + (expenseFilter===f?' active':'') + '" data-expfilter="' + escapeHtml(f) + '">' +
+      (f==='all'?'All':escapeHtml(f)) + '</button>'
+  ).join('') + '</div>';
+
+  let rows = expenses;
+  if(expenseFilter !== 'all') rows = rows.filter(e => e.category === expenseFilter);
+  if(expenseSearch.trim()){
+    const q = expenseSearch.trim().toLowerCase();
+    rows = rows.filter(e =>
+      String(e.vendor||'').toLowerCase().includes(q) ||
+      String(e.category||'').toLowerCase().includes(q) ||
+      String(e.amount||'').includes(q) ||
+      String(e.donorName||'').toLowerCase().includes(q)
+    );
+  }
+
+  const beforeTimeFilter = rows.length;
+  rows = rows.filter(e => withinWindow(e.date, expenseTimeFilter));
+  const hiddenCount = beforeTimeFilter - rows.length;
+  rows = rows.slice().sort((a,b) => new Date(b.date||0) - new Date(a.date||0));
+
+  if(rows.length === 0 && hiddenCount > 0){
+    html += emptyState(hiddenCount + ' expense' + (hiddenCount===1?'':'s') + ' outside this time range — try "All time".');
+  } else if(rows.length === 0){
+    html += emptyState('No expenses logged yet.');
+  } else {
+    if(hiddenCount > 0){
+      html += '<div class="readonly-banner">' + hiddenCount + ' older expense' + (hiddenCount===1?'':'s') + ' hidden — switch to a wider range above to see ' + (hiddenCount===1?'it':'them') + '.</div>';
+    }
+    html += '<div>' + rows.map(e => {
+      const direct = e.fundedBy === 'Direct Donor Payment';
+      return '<div class="list-row" data-editexp="' + e.id + '">' +
+        '<div class="avatar">' + (direct ? '🤝' : '💳') + '</div>' +
+        '<div class="list-main"><div class="list-title">' + escapeHtml(e.vendor || e.category || 'Expense') + '</div>' +
+        '<div class="list-sub">' + escapeHtml(e.category||'') + ' &middot; ' + fmtDate(e.date) +
+          (direct ? ' &middot; via ' + escapeHtml(e.donorName||'donor') : '') + '</div></div>' +
+        '<div class="list-right"><div class="list-amt">' + fmtINR(e.amount) + '</div>' +
+        '<span class="badge partial">' + escapeHtml(e.stage||'') + '</span></div></div>';
+    }).join('') + '</div>';
+  }
+  document.getElementById('view-expenses').innerHTML = html;
+  const expSearchInput = document.getElementById('expSearchInput');
+  if(expSearchInput){
+    expSearchInput.addEventListener('input', () => {
+      expenseSearch = expSearchInput.value;
+      renderExpenses();
+      const el = document.getElementById('expSearchInput');
+      if(el){ el.focus(); const pos = el.value.length; el.setSelectionRange(pos, pos); }
+    });
+  }
+  const expSearchClear = document.getElementById('expSearchClear');
+  if(expSearchClear) expSearchClear.addEventListener('click', () => { expenseSearch = ''; renderExpenses(); });
+  document.querySelectorAll('[data-exptime]').forEach(el =>
+    el.addEventListener('click', () => { expenseTimeFilter = el.dataset.exptime; renderExpenses(); }));
+  document.querySelectorAll('[data-expfilter]').forEach(el =>
+    el.addEventListener('click', () => { expenseFilter = el.dataset.expfilter; renderExpenses(); }));
+  document.querySelectorAll('[data-editexp]').forEach(el =>
+    el.addEventListener('click', () => openExpenseSheet(el.dataset.editexp)));
+}
+
+function renderAll(){
+  renderDashboard();
+  renderDonations();
+  renderExpenses();
+  renderBudgetTab();
+}
+
+/* =========================================================
+   NAVIGATION
+========================================================= */
+const TAB_TITLES = {dashboard:'Dashboard', donations:'Donations', expenses:'Expenses', budget:'Budget'};
+function switchTab(tab){
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + tab));
+  document.getElementById('headerTitle').textContent = TAB_TITLES[tab] || '';
+  document.getElementById('shotBtn').style.display = tab === 'dashboard' ? '' : 'none';
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+
+document.getElementById('fabBtn').addEventListener('click', () => {
+  if(currentTab === 'expenses') openExpenseSheet(null);
+  else if(currentTab === 'donations') openDonationSheet(null);
+  else openChoiceSheet();
+});
+
+/* =========================================================
+   SHEET INFRASTRUCTURE
+========================================================= */
+const overlay = document.getElementById('overlay');
+const sheetEl = document.getElementById('sheet');
+function openSheet(html){
+  sheetEl.innerHTML = '<div class="sheet-handle"></div>' + html;
+  overlay.classList.add('open');
+}
+function closeSheet(){
+  overlay.classList.remove('open');
+  editingDonationId = null;
+  editingExpenseId = null;
+}
+overlay.addEventListener('click', e => { if(e.target === overlay) closeSheet(); });
+
+function openChoiceSheet(){
+  openSheet(
+    '<div class="sheet-title">What would you like to log?</div>' +
+    '<button class="btn-primary" id="choiceDonation">Log a Donation</button>' +
+    '<button class="btn-primary" id="choiceExpense" style="background:var(--surface-alt); color:var(--text); border:1px solid var(--border);">Log an Expense</button>'
+  );
+  {
+    document.getElementById('choiceDonation').addEventListener('click', () => openDonationSheet(null));
+    document.getElementById('choiceExpense').addEventListener('click', () => openExpenseSheet(null));
+  }
+}
+
+/* =========================================================
+   DONATION FORM
+========================================================= */
+/** Case/whitespace-insensitive existing-donor lookup, used both for the
+ *  live hint while typing and to decide what the save button should say. */
+/** Custom autocomplete — replaces native <datalist>, which Android Chrome
+ *  renders as a full-screen-covering overlay with no way to style it.
+ *  This is a small, themed, in-page suggestion panel instead: filters
+ *  `candidates` live as the user types, caps at 8 matches, and calls
+ *  onPick (if given) after the input's own value is updated — so anything
+ *  already listening to the input's 'input' event (like the donor-match
+ *  hint) still fires normally when a suggestion is tapped. */
+function attachAutocomplete(inputId, listId, candidates){
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
+  if(!input || !list) return;
+
+  function render(){
+    const q = input.value.trim().toLowerCase();
+    if(!q){ list.classList.remove('open'); list.innerHTML = ''; return; }
+    const matches = candidates.filter(c => c.toLowerCase().includes(q)).slice(0, 8);
+    if(matches.length === 0){ list.classList.remove('open'); list.innerHTML = ''; return; }
+    list.innerHTML = matches.map(m => '<div class="ac-item">' + escapeHtml(m) + '</div>').join('');
+    list.classList.add('open');
+  }
+  input.addEventListener('input', render);
+  input.addEventListener('focus', render);
+  // mousedown (not click) fires before the input's blur — otherwise the
+  // list would already be hidden by the time a tap on it registers.
+  list.addEventListener('mousedown', (e) => {
+    const item = e.target.closest('.ac-item');
+    if(!item) return;
+    input.value = item.textContent;
+    list.classList.remove('open'); list.innerHTML = '';
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+  input.addEventListener('blur', () => {
+    setTimeout(() => { list.classList.remove('open'); list.innerHTML = ''; }, 120);
+  });
+}
+
+function findDonorMatch(name){
+  const norm = String(name || '').trim().toLowerCase();
+  if(!norm) return null;
+  return donations.find(d => String(d.donorName).trim().toLowerCase() === norm) || null;
+}
+
+function openDonationSheet(id){
+  editingDonationId = id ? Number(id) : null;
+  const existing = editingDonationId ? donations.find(d => d.id === editingDonationId) : null;
+  const catOptions = DONOR_CATEGORIES.map(c =>
+    '<option value="' + c + '"' + (existing && existing.category===c ? ' selected':'') + '>' + c + '</option>').join('');
+  const modeOptions = ['', ...PAY_MODES].map(m =>
+    '<option value="' + m + '"' + (existing && existing.paymentMode===m ? ' selected':'') + '>' + (m||'—') + '</option>').join('');
+  const donorNames = Array.from(new Set(donations.map(d=>d.donorName).filter(Boolean)));
+
+  openSheet(
+    '<div class="sheet-title">' + (existing ? 'Edit Donation' : 'Log a Donation') + '</div>' +
+    (existing ? '' : '<div class="readonly-banner">Typing an existing donor\'s name adds this payment to their pledge — it won\'t create a duplicate.</div>') +
+    '<div class="field"><label>Donor Name</label>' +
+      '<div class="ac-wrap"><input id="f-donorName" type="text" autocomplete="off" placeholder="e.g. Malay &amp; Powlomi" value="' + escapeHtml(existing?existing.donorName:'') + '">' +
+      '<div class="ac-list" id="f-donorName-ac"></div></div>' +
+      '<div id="donorMatchHint"></div>' +
+    '</div>' +
+    '<div class="field"><label>Donor Category</label><select id="f-category">' + catOptions + '</select></div>' +
+    '<div class="field-row">' +
+      '<div class="field"><label id="committedLabel">Committed (₹)</label><input id="f-committed" type="number" inputmode="numeric" placeholder="0" value="' + (existing?existing.committedAmount:'') + '"></div>' +
+      '<div class="field"><label id="receivedLabel">Received (₹)</label><input id="f-received" type="number" inputmode="numeric" placeholder="0" value="' + (existing ? (existing.receivedBankAmount != null ? existing.receivedBankAmount : existing.receivedAmount) : 0) + '"></div>' +
+    '</div>' +
+    '<div class="field-row">' +
+      '<div class="field"><label>Payment Date</label><input id="f-date" type="date" value="' + (existing ? (existing.paymentDate || '') : todayISO()) + '"></div>' +
+      '<div class="field"><label>Payment Mode</label><select id="f-mode">' + modeOptions + '</select></div>' +
+    '</div>' +
+    '<div class="field"><label>Notes (optional)</label><textarea id="f-notes" rows="2" placeholder="Anything worth remembering">' + escapeHtml(existing?existing.notes:'') + '</textarea></div>' +
+    '<button class="btn-primary" id="saveDonation">' + (existing?'Save Changes':'Log Donation') + '</button>' +
+    (existing ? '<button class="btn-danger-text" id="deleteDonation">Delete this entry</button>' : '')
+  );
+
+  if(!existing){
+    attachAutocomplete('f-donorName', 'f-donorName-ac', donorNames);
+    const nameInput = document.getElementById('f-donorName');
+    const updateHint = () => {
+      const match = findDonorMatch(nameInput.value);
+      const hint = document.getElementById('donorMatchHint');
+      const receivedLabel = document.getElementById('receivedLabel');
+      const committedLabel = document.getElementById('committedLabel');
+      if(match){
+        hint.innerHTML = '<div class="readonly-banner" style="margin-top:8px; margin-bottom:0;">Existing pledge found: ' +
+          fmtINR(match.receivedAmount) + ' of ' + fmtINR(match.committedAmount) + ' already received. ' +
+          'The amount below will be <b>added</b> to their total.</div>';
+        receivedLabel.textContent = 'Payment now (₹)';
+        committedLabel.textContent = 'Committed (leave as-is unless it changed)';
+      } else {
+        hint.innerHTML = '';
+        receivedLabel.textContent = 'Received (₹)';
+        committedLabel.textContent = 'Committed (₹)';
+      }
+    };
+    nameInput.addEventListener('input', updateHint);
+    updateHint();
+  }
+
+  {
+    document.getElementById('saveDonation').addEventListener('click', saveDonation);
+    if(existing) document.getElementById('deleteDonation').addEventListener('click', () => deleteDonation(existing.id));
+  }
+}
+
+async function saveDonation(){
+  const donorName = document.getElementById('f-donorName').value.trim();
+  if(!donorName){ alert('Please enter a donor name.'); return; }
+  const data = {
+    donorName,
+    category: document.getElementById('f-category').value,
+    committedAmount: Number(document.getElementById('f-committed').value) || 0,
+    receivedAmount: Number(document.getElementById('f-received').value) || 0,
+    paymentDate: (Number(document.getElementById('f-received').value) || 0) > 0 ? (document.getElementById('f-date').value || null) : null,
+    paymentMode: document.getElementById('f-mode').value || null,
+    notes: document.getElementById('f-notes').value.trim() || null,
+  };
+  const btn = document.getElementById('saveDonation');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try{
+    if(editingDonationId){
+      await gsRun('updateDonation', editingDonationId, data);
+    } else {
+      const result = await gsRun('addDonation', data);
+      if(result && result.merged){
+        await loadAll();
+        closeSheet();
+        alert('Added ' + fmtINR(result.addedNow) + ' to ' + result.donorName + '\u2019s pledge \u2014 now ' +
+          fmtINR(result.newReceivedTotal) + ' of ' + fmtINR(result.committedTotal) + ' received.');
+        return;
+      }
+    }
+    closeSheet();
+    await loadAll();
+  }catch(e){
+    alert('Could not save: ' + (e && e.message ? e.message : e));
+    btn.disabled = false; btn.textContent = editingDonationId ? 'Save Changes' : 'Log Donation';
+  }
+}
+async function deleteDonation(id){
+  if(!confirm('Delete this donation entry? This cannot be undone.')) return;
+  try{ await gsRun('deleteDonation', id); closeSheet(); await loadAll(); }
+  catch(e){ alert('Could not delete: ' + (e && e.message ? e.message : e)); }
+}
+
+/* =========================================================
+   EXPENSE FORM
+========================================================= */
+function openExpenseSheet(id){
+  editingExpenseId = id ? Number(id) : null;
+  const existing = editingExpenseId ? expenses.find(e => e.id === editingExpenseId) : null;
+  const catNames = categories.length ? categories.map(c=>c.name) : Array.from(new Set(expenses.map(e=>e.category).filter(Boolean)));
+  const catOptions = ['', ...catNames].map(c =>
+    '<option value="' + escapeHtml(c) + '"' + (existing && existing.category===c ? ' selected':'') + '>' + (c||'Select a category') + '</option>').join('');
+  const modeOptions = ['', ...PAY_MODES].map(m =>
+    '<option value="' + m + '"' + (existing && existing.paymentMode===m ? ' selected':'') + '>' + (m||'—') + '</option>').join('');
+  const stageOptions = PAY_STAGES.map(s =>
+    '<option value="' + s + '"' + (existing && existing.stage===s ? ' selected':'') + '>' + s + '</option>').join('');
+  const donorList = Array.from(new Set(donations.map(d=>d.donorName).filter(Boolean)));
+  const isDirect = existing && existing.fundedBy === 'Direct Donor Payment';
+
+  openSheet(
+    '<div class="sheet-title">' + (existing ? 'Edit Expense' : 'Log an Expense') + '</div>' +
+    '<div class="field"><label>Category</label><select id="f-ecat">' + catOptions + '</select></div>' +
+    '<div class="field"><label>Vendor / Paid To</label><input id="f-vendor" type="text" placeholder="e.g. Tara Maa Shilpalaya" value="' + escapeHtml(existing?existing.vendor:'') + '"></div>' +
+    '<div class="field-row">' +
+      '<div class="field"><label>Amount (₹)</label><input id="f-amount" type="number" inputmode="numeric" placeholder="0" value="' + (existing?existing.amount:'') + '"></div>' +
+      '<div class="field"><label>Date</label><input id="f-edate" type="date" value="' + (existing&&existing.date?existing.date:todayISO()) + '"></div>' +
+    '</div>' +
+    '<div class="field"><label>Payment Stage</label><select id="f-stage">' + stageOptions + '</select></div>' +
+    '<div class="field"><label>Payment Mode</label><select id="f-emode">' + modeOptions + '</select></div>' +
+    '<div class="field"><label>Funded By</label><div class="seg">' +
+      '<button type="button" data-funded="Bank Account" class="' + (!isDirect?'active':'') + '">Bank Account</button>' +
+      '<button type="button" data-funded="Direct Donor Payment" class="' + (isDirect?'active':'') + '">Direct Donor Payment</button>' +
+    '</div></div>' +
+    '<div class="field' + (isDirect?'':' hidden') + '" id="donorField"><label>Donor</label>' +
+      '<div class="ac-wrap"><input id="f-edonor" type="text" autocomplete="off" placeholder="Who paid the vendor directly?" value="' + escapeHtml(existing?existing.donorName||'':'') + '">' +
+      '<div class="ac-list" id="f-edonor-ac"></div></div>' +
+    '</div>' +
+    '<div class="field"><label>Notes (optional)</label><textarea id="f-enotes" rows="2" placeholder="Voucher number, anything worth remembering">' + escapeHtml(existing?existing.notes:'') + '</textarea></div>' +
+    '<button class="btn-primary" id="saveExpense">' + (existing?'Save Changes':'Log Expense') + '</button>' +
+    (existing ? '<button class="btn-danger-text" id="deleteExpense">Delete this entry</button>' : '')
+  );
+
+  attachAutocomplete('f-edonor', 'f-edonor-ac', donorList);
+
+  let fundedBy = isDirect ? 'Direct Donor Payment' : 'Bank Account';
+  document.querySelectorAll('[data-funded]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      fundedBy = btn.dataset.funded;
+      document.querySelectorAll('[data-funded]').forEach(b => b.classList.toggle('active', b === btn));
+      document.getElementById('donorField').classList.toggle('hidden', fundedBy !== 'Direct Donor Payment');
+    });
+  });
+
+  {
+    document.getElementById('saveExpense').addEventListener('click', () => saveExpense(fundedBy));
+    if(existing) document.getElementById('deleteExpense').addEventListener('click', () => deleteExpense(existing.id));
+  }
+}
+
+async function saveExpense(fundedByRef){
+  const category = document.getElementById('f-ecat').value;
+  const amount = Number(document.getElementById('f-amount').value) || 0;
+  if(!category){ alert('Please choose a category.'); return; }
+  if(!amount){ alert('Please enter an amount.'); return; }
+  const fundedBy = document.querySelector('[data-funded].active') ? document.querySelector('[data-funded].active').dataset.funded : fundedByRef;
+  const donorName = fundedBy === 'Direct Donor Payment' ? (document.getElementById('f-edonor').value.trim() || null) : null;
+  const data = {
+    category,
+    vendor: document.getElementById('f-vendor').value.trim() || null,
+    amount,
+    date: document.getElementById('f-edate').value || todayISO(),
+    stage: document.getElementById('f-stage').value,
+    mode: document.getElementById('f-emode').value || null,
+    fundedBy,
+    donorName,
+    notes: document.getElementById('f-enotes').value.trim() || null,
+  };
+  const btn = document.getElementById('saveExpense');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try{
+    if(editingExpenseId){
+      await gsRun('updateExpense', editingExpenseId, data);
+    } else {
+      await gsRun('addExpense', data);
+    }
+    closeSheet();
+    await loadAll();
+  }catch(e){
+    alert('Could not save: ' + (e && e.message ? e.message : e));
+    btn.disabled = false; btn.textContent = editingExpenseId ? 'Save Changes' : 'Log Expense';
+  }
+}
+async function deleteExpense(id){
+  if(!confirm('Delete this expense entry? This cannot be undone.')) return;
+  try{ await gsRun('deleteExpense', id); closeSheet(); await loadAll(); }
+  catch(e){ alert('Could not delete: ' + (e && e.message ? e.message : e)); }
+}
+
+/* =========================================================
+   BOOT
+========================================================= */
+initDashboardUi();
+renderAll();
+initDb();
+</script>
+</body>
+</html>

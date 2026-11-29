@@ -1,0 +1,21 @@
+# The Apps Script side of the app. Code.gs carries the spreadsheet's file ID and
+# Api.gs is the gate in front of the data, so neither belongs in a repository
+# that has to be public for GitHub Pages to serve it. Kept here only as a local
+# working copy — paste it into script.google.com by hand.
+apps-script/
+*.gs
+
+# Never commit a passcode, a token, or a local endpoint override.
+.env
+.env.*
+config.local.js
+
+# Per-machine editor/agent settings, which can contain local paths and tokens.
+.claude/settings.local.json
+
+# Test + tooling noise
+node_modules/
+test-results/
+playwright-report/
+.playwright/
+.DS_Store
