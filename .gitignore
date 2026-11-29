@@ -10,6 +10,9 @@ apps-script/
 .env.*
 config.local.js
 
+# Per-machine editor/agent settings, which can contain local paths and tokens.
+.claude/settings.local.json
+
 # Test + tooling noise
 node_modules/
 test-results/

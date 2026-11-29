@@ -183,7 +183,10 @@ async function navigationStrategy(request) {
   const timer = new Promise((resolve) => setTimeout(() => resolve('timeout'), NAV_TIMEOUT_MS));
   const winner = await Promise.race([network, timer]);
 
-  if (winner && winner !== 'timeout') return winner;
+  // Only hand over a response that is actually the app. GitHub Pages can serve
+  // a 404 for a few seconds in the middle of a deploy, and showing that instead
+  // of the perfectly good cached copy would be the worst possible moment for it.
+  if (winner && winner !== 'timeout' && winner.ok) return winner;
 
   const cached = (await cache.match(request)) || (await cache.match('./')) || (await cache.match('./index.html'));
   if (cached) return cached;

@@ -212,6 +212,34 @@ test('a new deployment raises a banner, and tapping it loads the new version', a
   , { timeout: 15000 }).toBe('9.9.9');
 });
 
+test('a 404 mid-deploy still opens the app from the cache', async ({ page }) => {
+  // GitHub Pages can serve a 404 for a few seconds while a deploy lands. The
+  // worker must prefer its cached copy over handing that 404 to the user.
+  await mockApi(page);
+  await seedCredentials(page);
+  await page.goto('./');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const name = (await caches.keys()).find((n) => n.startsWith('pf-shell-'));
+          if (!name) return 0;
+          return (await caches.open(name)).keys().then((k) => k.length);
+        }),
+      { timeout: 10000 }
+    )
+    .toBeGreaterThan(5);
+
+  await page.request.post(CONTROL, { data: { path: 'index.html', content: 'Not Found', status: 404 } });
+
+  await page.reload();
+  // The real app, not the 404 body.
+  await expect(page.locator('#phone')).toBeVisible();
+  await expect(page.locator('.bottom-bar')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Not Found');
+});
+
 test('the banner can be dismissed without updating', async ({ page }) => {
   await mockApi(page);
   await seedCredentials(page);

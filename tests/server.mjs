@@ -9,9 +9,11 @@
  *     be exercised and a broken deploy would still pass every test.
  *  2. It sets the right Content-Type for .webmanifest, which several simple
  *     servers get wrong — and Chrome ignores a manifest served as text/plain.
- *  3. It can pretend a new version has been deployed. POST /__test__/override
- *     replaces one file's bytes in memory, which is how the "update available"
- *     banner is tested without editing the real sw.js on disk.
+ *  3. It can pretend things have gone wrong on the hosting side. POST
+ *     /__test__/override replaces one file's bytes (and optionally its status)
+ *     in memory, which is how the "update available" banner and the
+ *     404-in-the-middle-of-a-deploy case are tested without editing the real
+ *     files on disk. GET /__test__/override clears every override.
  *
  * Nothing in here ships; it exists only so the tests can be honest.
  */
@@ -58,8 +60,8 @@ const server = createServer(async (req, res) => {
   // --- control plane -------------------------------------------------
   if (url.pathname === '/__test__/override') {
     if (req.method === 'POST') {
-      const { path, content } = JSON.parse(await readBody(req));
-      overrides.set(path, content);
+      const { path, content, status } = JSON.parse(await readBody(req));
+      overrides.set(path, { content: content ?? '', status: status || 200 });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true, path }));
     } else {
@@ -89,9 +91,9 @@ const server = createServer(async (req, res) => {
   };
 
   if (overrides.has(safe)) {
-    const body = overrides.get(safe);
-    res.writeHead(200, { ...headers, 'Content-Length': Buffer.byteLength(body) });
-    res.end(body);
+    const { content, status } = overrides.get(safe);
+    res.writeHead(status, { ...headers, 'Content-Length': Buffer.byteLength(content) });
+    res.end(content);
     return;
   }
 
