@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { read, manifest, swShellPaths } from './helpers.mjs';
 
-const OWN_FILES = ['index.html', 'config.js', 'js/api.js', 'js/pwa.js', 'sw.js', 'manifest.webmanifest'];
+const OWN_FILES = ['index.html', 'config.js', 'js/google.js', 'js/backend.js', 'js/pwa.js', 'sw.js', 'manifest.webmanifest'];
 
 test('no file hard-codes a github.io URL', () => {
   // Explaining the move in a comment is fine; fetching from a fixed host is not.
@@ -69,10 +69,26 @@ test('config.js is fetched network-first so a changed API URL can reach phones',
   assert.match(read('sw.js'), /const NETWORK_FIRST = \['config\.js'\];/);
 });
 
-test('every write carries a request id, so a retry cannot double-enter it', () => {
-  const api = read('js/api.js');
-  assert.match(api, /requestId: requestId/);
-  assert.match(api, /function newRequestId\(\)/);
+test('the app has no Apps Script backend any more', () => {
+  const shipped = ['index.html', 'js/google.js', 'js/backend.js', 'js/pwa.js', 'config.js'].map(read).join('\n');
+  assert.ok(!/script\.google\.com\/macros/.test(shipped), 'something still points at an Apps Script web app');
+  assert.ok(!/google\.script\.run/.test(shipped.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|<!--[\s\S]*?-->/gm, '')));
+});
+
+test('every Sheets call goes to the Sheets API over the signed-in token', () => {
+  const g = read('js/google.js');
+  assert.match(g, /sheets\.googleapis\.com\/v4\/spreadsheets/);
+  assert.match(g, /Authorization: 'Bearer '/);
+  assert.match(g, /spreadsheets'\s*;?/); // the one scope requested
+  assert.ok(!/drive/i.test(g.match(/var SCOPE = [^;]+;/)[0]), 'must not ask for Drive access');
+});
+
+test('the sheet logic only writes input cells, never the formula columns', () => {
+  const b = read('js/backend.js');
+  // Donations formulas: I (Balance Due), L (Status), N (direct payments), O (total).
+  for (const bad of [/Donations!I\d?['" +]/, /Donations!L['" +]/, /Donations!N['" +]/, /Donations!O['" +]/]) {
+    assert.ok(!bad.test(b.replace(/Donations!A2:O/g, '')), `writes to a formula column: ${bad}`);
+  }
 });
 
 test('the Google Fonts stylesheet is requested with CORS', () => {

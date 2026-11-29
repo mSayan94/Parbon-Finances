@@ -166,7 +166,7 @@ test('API writes are never served from the cache', async ({ page }) => {
       const cache = await caches.open(n);
       for (const req of await cache.keys()) urls.push(req.url);
     }
-    return urls.filter((u) => u.includes('script.google.com'));
+    return urls.filter((u) => u.includes('googleapis.com'));
   });
   expect(cachedApiEntries).toEqual([]);
 });

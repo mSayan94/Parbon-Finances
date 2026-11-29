@@ -58,16 +58,16 @@ test('every file the service worker precaches actually exists', () => {
 
 test('the service worker precaches the files index.html actually loads', () => {
   const shell = swShellPaths();
-  for (const required of ['./', './index.html', './config.js', './js/api.js', './js/pwa.js', './manifest.webmanifest']) {
+  for (const required of ['./', './index.html', './config.js', './js/google.js', './js/backend.js', './js/pwa.js', './manifest.webmanifest']) {
     assert.ok(shell.includes(required), `sw.js should precache ${required}`);
   }
 });
 
-test('index.html loads config, api and pwa, in that order', () => {
+test('index.html loads config, google, backend and pwa, in that order', () => {
   const html = read('index.html');
-  const order = ['./config.js', './js/api.js', './js/pwa.js'].map((src) => html.indexOf(`<script src="${src}"></script>`));
+  const order = ['./config.js', './js/google.js', './js/backend.js', './js/pwa.js'].map((src) => html.indexOf(`<script src="${src}"></script>`));
   assert.ok(order.every((i) => i !== -1), 'all three scripts must be referenced');
-  assert.deepEqual([...order].sort((a, b) => a - b), order, 'config.js must come before api.js, which must come before pwa.js');
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'scripts must load in dependency order');
 });
 
 test('index.html points at the real manifest and icon files', () => {
@@ -87,8 +87,8 @@ test('nothing is still calling google.script.run', () => {
   assert.ok(!/google\.script\.run/.test(code), 'a live google.script.run call survived the migration');
 });
 
-test('gsRun is defined exactly once, in js/api.js', () => {
-  assert.ok(/self\.gsRun = function gsRun\(/.test(read('js/api.js')), 'api.js must define gsRun');
+test('gsRun is defined exactly once, in js/backend.js', () => {
+  assert.ok(/self\.gsRun = function gsRun\(/.test(read('js/backend.js')), 'backend.js must define gsRun');
   assert.ok(!/function gsRun\s*\(/.test(read('index.html')), 'index.html must not define its own gsRun');
 });
 

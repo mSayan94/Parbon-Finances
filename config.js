@@ -1,26 +1,21 @@
 /**
- * Parbon Fund Tracker — build + endpoint configuration.
+ * Parbon Fund Tracker — build + Google configuration.
  *
- * This file is PUBLIC. It is committed to the repository and served to every
- * visitor. Never put the passcode, a session token, the Google Sheet ID, or
- * anything about a donor in here.
+ * This file is PUBLIC (it is committed and served to every visitor). Nothing in
+ * it is a secret, and nothing in it opens anything by itself:
+ *   - GOOGLE_CLIENT_ID only identifies this app to Google.
+ *   - SHEET_ID only names a spreadsheet; Google opens it solely for an account
+ *     the spreadsheet is shared with.
+ * Never put an access token, a password, or any donor data here.
  *
- * Loaded both by the page (as a plain <script>) and, in spirit, by the service
- * worker — hence `self` rather than `window`.
+ * Loaded by the page as a plain <script>, hence `self` rather than `window`.
  */
 self.PF_CONFIG = {
-  /**
-   * The Apps Script API deployment's /exec URL.
-   *
-   * Paste it here after "Deploy > New deployment > Web app" and it applies to
-   * everyone. Leave it empty and the app asks for it once on first launch and
-   * remembers it on that device (localStorage 'pf-api-url') — useful while
-   * testing, and the only option if you would rather the endpoint not sit in a
-   * public repository at all.
-   *
-   * Must end in /exec (not /dev — /dev only ever works for you, while signed in).
-   */
-  API_BASE_URL: '',
+  /** OAuth client ID from Google Cloud (see DEPLOY.md). Empty = ask once on first launch. */
+  GOOGLE_CLIENT_ID: '',
+
+  /** The spreadsheet's ID. Empty = ask once on first launch (paste the link). */
+  SHEET_ID: '',
 
   /**
    * Shown to the user and used to name the service worker's cache. Bump it on
@@ -32,6 +27,6 @@ self.PF_CONFIG = {
   /** How often to re-read the sheet while the app is on screen. */
   POLL_INTERVAL_MS: 25000,
 
-  /** Give up on one API call after this long and treat it as a network blip. */
+  /** Give up on one Google call after this long and treat it as a network blip. */
   REQUEST_TIMEOUT_MS: 25000,
 };

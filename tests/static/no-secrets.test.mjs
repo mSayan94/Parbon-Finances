@@ -93,6 +93,6 @@ test('no file the browser is served hard-codes a passcode', () => {
 test('the test rig is not shipped', () => {
   // The check above is only safe because of this: nothing in tests/ is
   // referenced by the app or precached by the service worker.
-  const shipped = [read('index.html'), read('sw.js'), read('js/api.js'), read('js/pwa.js')].join('\n');
+  const shipped = [read('index.html'), read('sw.js'), read('js/google.js'), read('js/pwa.js')].join('\n');
   assert.ok(!/['"]\.?\/?tests\//.test(shipped), 'something the browser loads points into tests/');
 });

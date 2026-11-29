@@ -11,24 +11,24 @@ through a small Apps Script API.
 
 ```
 Phone (installed PWA)
-  └─ index.html + js/ + sw.js          ← this repository, on GitHub Pages
-        │  POST text/plain, one shared passcode
+  └─ index.html + js/ + sw.js     <- this repository, on GitHub Pages
+        │  Google sign-in, then the Google Sheets API
         ▼
-     Apps Script web app (Api.gs → Code.gs)   ← NOT in this repository
-        ▼
-     Google Sheet                              ← the system of record
+     Google Sheet                 <- the system of record
 ```
 
-The spreadsheet is the only place data lives. The app caches the last figures
-it loaded so it opens offline, but it never treats that copy as authoritative.
+There is no backend. The page signs in to Google and calls the Sheets API
+directly; Google's own access control decides who can read or write. See
+[DEPLOY.md](DEPLOY.md) for the one-time setup.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
 | `index.html` | the whole app — markup, styles, and the dashboard/list/form logic |
-| `config.js` | the API address and the version number. **Public. No secrets.** |
-| `js/api.js` | `gsRun()` over `fetch`, and the passcode lock screen |
+| `config.js` | Google client ID, sheet ID (both optional) and the version. **Public. No secrets.** |
+| `js/google.js` | Google sign-in and the Sheets REST client |
+| `js/backend.js` | the spreadsheet logic (ported from the old `Code.gs`); defines `gsRun()` |
 | `js/pwa.js` | service worker registration, update banner, install button |
 | `sw.js` | the service worker: offline shell, and never a stale deploy |
 | `manifest.webmanifest` | makes it installable |
@@ -37,7 +37,7 @@ it loaded so it opens offline, but it never treats that copy as authoritative.
 | `tests/static/` | file-level checks — versions in step, no secrets, nothing absolute |
 | `tests/e2e/` | Playwright: the real app in a real browser against a mocked API |
 | `legacy/` | the previous single-file Apps Script page, kept for reference |
-| `apps-script/` | **gitignored.** Local copy of the Apps Script side |
+| `apps-script/` | **gitignored.** Old local copy of `Code.gs`; no longer used |
 
 There is no build step. The files in the repository root are the files the
 browser gets.
@@ -59,8 +59,7 @@ how GitHub Pages serves a project site. Served from the root, a wrong relative
 path or a wrong service-worker scope would pass every test and only break in
 production.
 
-To use it against the real sheet locally, put the `/exec` URL in `config.js` (or
-leave it empty and paste it into the lock screen on first launch).
+To use it against the real sheet locally, add `http://localhost:8123` as an authorised origin on the OAuth client (see DEPLOY.md), then paste the client ID and sheet link into the sign-in screen.
 
 ## The rules the numbers follow
 
@@ -85,8 +84,5 @@ a fixed dataset.
 
 ## Still to come
 
-1. Real accounts: username + password, then fingerprint. Read §1 of
-   [DEPLOY.md](DEPLOY.md) first — a fingerprint is tied to the web address it
-   was registered at and cannot be moved.
-2. A storage adapter, so the Sheet can be swapped for a database later.
-3. Request de-duplication in `Api.gs` — see §2.6 of [DEPLOY.md](DEPLOY.md).
+1. A storage adapter, so the Sheet can be swapped for a database later.
+2. Optionally, a lock on writes if more than one person starts entering data.

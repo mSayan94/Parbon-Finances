@@ -664,7 +664,7 @@
         <button class="foot-install" id="installBtn" hidden>Install this app on your phone</button>
         <div class="foot-meta">Parbon Fund Tracker &middot; <span id="appVersion">v…</span></div>
         <button class="foot-link" id="updateCheckBtn">Check for updates</button>
-        <button class="foot-link" id="lockBtn">Lock this device</button>
+        <button class="foot-link" id="lockBtn">Sign out of Google</button>
       </footer>
     </section>
   </main>
@@ -696,8 +696,9 @@
 
 <!-- Endpoint + version. Public by design: no secrets in here. -->
 <script src="./config.js"></script>
-<!-- Replaces google.script.run. Defines gsRun() and the passcode lock screen. -->
-<script src="./js/api.js"></script>
+<!-- Google sign-in + Sheets API client, then the sheet logic. Defines gsRun(). -->
+<script src="./js/google.js"></script>
+<script src="./js/backend.js"></script>
 <!-- Service worker registration, update banner, install button. -->
 <script src="./js/pwa.js"></script>
 <script>
@@ -853,7 +854,7 @@ async function loadAll(){
   }catch(e){
     console.error('load failed', e);
     if(e && e.handled){
-      // Wrong or expired passcode: api.js is already showing the lock screen,
+      // Sign-in needed again: js/google.js is already showing the sign-in screen,
       // and the call will be retried once the right one is in. Painting an
       // error over the top of it would only be confusing.
       return;
@@ -1800,7 +1801,7 @@ async function deleteExpense(id){
 // Forgetting the passcode is the only "sign out" there is while the shared
 // passcode is still the gate. Real accounts replace this.
 document.getElementById('lockBtn').addEventListener('click', () => {
-  if(!confirm('Forget the passcode on this device? You will need to type it in again.')) return;
+  if(!confirm('Sign out on this device? You will need to sign in with Google again.')) return;
   PF.api.lock();
 });
 

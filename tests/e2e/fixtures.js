@@ -18,8 +18,9 @@
  */
 import { expect } from '@playwright/test';
 
-export const API_URL = 'https://script.google.com/macros/s/TEST_DEPLOYMENT_ID/exec';
-export const PASSCODE = 'test-passcode';
+export const SHEET_ID = 'TEST_SHEET_ID_abc123XYZ789qq';
+export const CLIENT_ID = 'test-client.apps.googleusercontent.com';
+export const TOKEN = 'test-access-token';
 
 /** The device's local date, which is what the app means by "today". */
 export function todayISO() {
@@ -128,82 +129,167 @@ export const EXPECTED = {
   todayNet: 'Net +₹0',
 };
 
-/**
- * Stand in for the Apps Script deployment.
- *
- * Returns a handle whose `.requests` holds every parsed request body, so a test
- * can assert on what the app actually sent, and whose `.fail()` / `.restore()`
- * simulate the backend going away.
- */
-export async function mockApi(page, { data = makeData(), passcode = PASSCODE } = {}) {
-  // Every test that mocks the API also wants the fonts served locally; see
-  // mockFonts above for why. Harmless to call twice.
-  await mockFonts(page);
+/* =====================================================================
+   A FAKE GOOGLE
+   Two pieces: Google Identity Services (the sign-in pop-up, which hands out an
+   access token) and an in-memory spreadsheet that answers the real Sheets REST
+   shapes. Because js/backend.js is the code under test, the fake has to behave
+   like the real API where it matters: trailing empty cells and rows are
+   trimmed, dates come back as serial numbers, and a write to an A1 range lands
+   in exactly those cells.
+===================================================================== */
+const toSerial = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / 86400000) + 25569;
+};
 
-  const state = {
-    requests: [],
-    data,
-    mode: 'ok', // 'ok' | 'network' | 'auth' | 'locked' | 'html'
-    writeResult: { ok: true, row: 99 },
+/** The dataset above, laid out as the real tabs lay it out. */
+export function makeSheets(data = makeData()) {
+  const year = new Date().getFullYear();
+  const grid = (rows) => rows.map((r) => r.slice());
+  return {
+    Donations: [['SL', 'Year', 'Category', 'Name'], ...grid(data.donations.map((d) => [
+      d.sl, d.year, d.category, d.donorName, d.block, d.flat, d.committedAmount, d.receivedBankAmount,
+      d.balanceDue, d.paymentDate ? toSerial(d.paymentDate) : '', d.paymentMode, d.status, d.notes,
+      d.receivedDirectAmount, d.receivedAmount]))],
+    Expenses: [['Date', 'Year', 'Category'], ...grid(data.expenses.map((e) => [
+      toSerial(e.date), e.year, e.category, e.vendor, e.stage, e.amount, e.mode, e.voucherRef,
+      e.fundedBy, e.donorName, e.notes]))],
+    Budget: [['Year', 'Category', 'Budgeted', 'Actual'], ...data.categories.map((c) => [year, c.name, c.budgetAmount, c.actualSpent])],
+    'Bank Ledger': [
+      ['Date', 'Year', 'Type', 'Description', 'Party', 'Inflow'],
+      ['', year - 1, 'Opening Balance', 'Carried forward', '', data.openingBalance],
+    ],
+    'Payments Log': [
+      ['Payment ID', 'Date', 'Puja Year', 'Donor', 'Category', 'Amount', 'Mode', 'Type', 'Recorded At', 'Notes'],
+      ...data.payments.map((p) => [p.id, toSerial(p.date), p.year, p.donorName, p.category, p.amount, p.mode,
+        p.type, 45000 + p.recordedAt / 1000, p.notes]),
+    ],
+  };
+}
+
+const colNum = (letters) => letters.split('').reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+
+/** "'Bank Ledger'!C2:F" -> {sheet, c1, r1, c2, r2}. A missing end row means "to the bottom". */
+function parseA1(range) {
+  const [rawSheet, ref] = range.split('!');
+  const sheet = rawSheet.replace(/^'|'$/g, '');
+  const m = ref.match(/^([A-Z]+)(\d*)(?::([A-Z]+)(\d*))?$/);
+  if (!m) throw new Error('fake sheets cannot parse range ' + range);
+  const c1 = colNum(m[1]);
+  const r1 = m[2] ? Number(m[2]) : 1;
+  // "A5:K5" ends at 5; "A2:O" and "A:A" run to the bottom; a lone "H5" is one cell.
+  const r2 = m[4] ? Number(m[4]) : m[3] ? Infinity : r1;
+  return { sheet, c1, r1, c2: m[3] ? colNum(m[3]) : c1, r2 };
+}
+
+export async function mockApi(page, { data = makeData() } = {}) {
+  await mockFonts(page);
+  const state = { sheets: makeSheets(data), nextSheetId: 100, mode: 'ok', requests: [], writes: [], clears: [], structure: [] };
+
+  // --- Google Identity Services -------------------------------------------
+  await page.route('https://accounts.google.com/gsi/client', (route) =>
+    route.fulfill({
+      status: 200,
+      headers: { 'Content-Type': 'text/javascript', 'Access-Control-Allow-Origin': '*' },
+      body: `window.__gsi = { calls: [], revoked: 0 };
+window.google = { accounts: { oauth2: {
+  initTokenClient: function (cfg) { return { requestAccessToken: function (o) {
+    window.__gsi.calls.push({ client_id: cfg.client_id, scope: cfg.scope, prompt: o && o.prompt });
+    setTimeout(function () {
+      if (window.__gsiDeny) cfg.error_callback({ type: 'popup_closed', message: 'Popup window closed' });
+      else cfg.callback({ access_token: '${TOKEN}', expires_in: 3600 });
+    }, 10);
+  } }; },
+  revoke: function (t, cb) { window.__gsi.revoked++; if (cb) cb(); }
+} } };`,
+    })
+  );
+
+  // --- Sheets API ----------------------------------------------------------
+  const read = (a) => {
+    const rows = state.sheets[a.sheet] || [];
+    const out = [];
+    for (let r = a.r1; r <= Math.min(a.r2, rows.length); r++) {
+      const row = [];
+      for (let c = a.c1; c <= a.c2; c++) { const v = (rows[r - 1] || [])[c - 1]; row.push(v === undefined ? '' : v); }
+      out.push(row);
+    }
+    // Real Sheets drops trailing empty cells in each row, and trailing empty rows.
+    out.forEach((row) => { while (row.length && row[row.length - 1] === '') row.pop(); });
+    while (out.length && out[out.length - 1].length === 0) out.pop();
+    return out;
+  };
+  const put = (a, values) => {
+    const rows = (state.sheets[a.sheet] = state.sheets[a.sheet] || []);
+    values.forEach((vr, i) => vr.forEach((v, j) => {
+      const R = a.r1 + i, C = a.c1 + j;
+      while (rows.length < R) rows.push([]);
+      while (rows[R - 1].length < C) rows[R - 1].push('');
+      rows[R - 1][C - 1] = v;
+    }));
+  };
+  const blank = (a) => {
+    const rows = state.sheets[a.sheet] || [];
+    for (let r = a.r1; r <= Math.min(a.r2, rows.length); r++)
+      for (let c = a.c1; c <= a.c2; c++) if (rows[r - 1] && c - 1 < rows[r - 1].length) rows[r - 1][c - 1] = '';
   };
 
-  await page.route('https://script.google.com/**', async (route) => {
-    const request = route.request();
-    let body = {};
-    try {
-      body = JSON.parse(request.postData() || '{}');
-    } catch (e) {
-      /* recorded below as an unparseable request */
-    }
-    state.requests.push({ method: request.method(), headers: request.headers(), body });
+  await page.route('https://sheets.googleapis.com/**', async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const body = req.postData() ? JSON.parse(req.postData()) : null;
+    state.requests.push({ method: req.method(), path: url.pathname, query: url.search, body, headers: req.headers() });
+    const json = (payload, status = 200) => route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
 
     if (state.mode === 'network') return route.abort('failed');
+    if (req.headers().authorization !== 'Bearer ' + TOKEN) return json({ error: { code: 401, message: 'Invalid Credentials' } }, 401);
+    if (state.mode === 'forbidden') return json({ error: { code: 403, message: 'The caller does not have permission' } }, 403);
+    if (!url.pathname.includes(SHEET_ID)) return json({ error: { code: 404, message: 'Requested entity was not found.' } }, 404);
 
-    const json = (payload, status = 200) =>
-      route.fulfill({
-        status,
-        // The real endpoint answers with a wildcard ACAO; without it here the
-        // browser would reject the response and the test would be measuring
-        // the mock rather than the app.
-        headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json; charset=utf-8' },
-        body: JSON.stringify(payload),
-      });
-
-    if (state.mode === 'html') {
-      return route.fulfill({
-        status: 200,
-        headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/html' },
-        body: '<!doctype html><title>Error</title><p>Sorry, the file you have requested does not exist.',
+    const path = url.pathname.replace('/v4/spreadsheets/' + SHEET_ID, '');
+    if (path === '' && req.method() === 'GET') {
+      return json({
+        properties: { timeZone: 'Asia/Kolkata', title: 'Test accounts' },
+        sheets: Object.keys(state.sheets).map((t, i) => ({ properties: { sheetId: i + 1, title: t } })),
       });
     }
-    if (state.mode === 'locked') return json({ ok: false, error: 'locked', message: 'Too many wrong tries. Try again in 5 minutes.' });
-    if (state.mode === 'auth' || body.passcode !== passcode) return json({ ok: false, error: 'auth', message: 'Wrong passcode.' });
-
-    switch (body.action) {
-      case 'ping':
-        return json({ ok: true, data: { service: 'Parbon Fund Tracker API' } });
-      case 'getAllData':
-        return json({ ok: true, data: state.data });
-      case 'addDonation':
-      case 'updateDonation':
-      case 'deleteDonation':
-      case 'addExpense':
-      case 'updateExpense':
-      case 'deleteExpense':
-        return json({ ok: true, data: state.writeResult });
-      default:
-        return json({ ok: false, error: 'unknown_action', message: 'Unknown action: ' + body.action });
+    if (path === '/values:batchGet') {
+      const ranges = url.searchParams.getAll('ranges');
+      return json({ valueRanges: ranges.map((r) => ({ range: r, values: read(parseA1(r)) })) });
     }
+    if (path === '/values:batchUpdate') {
+      body.data.forEach((d) => { state.writes.push({ range: d.range, values: d.values }); put(parseA1(d.range), d.values); });
+      return json({ totalUpdatedCells: 1 });
+    }
+    if (path === '/values:batchClear') {
+      body.ranges.forEach((r) => { state.clears.push(r); blank(parseA1(r)); });
+      return json({ clearedRanges: body.ranges });
+    }
+    if (path === ':batchUpdate') {
+      state.structure.push(...body.requests);
+      const replies = body.requests.map((r) => {
+        if (r.addSheet) { state.sheets[r.addSheet.properties.title] = []; return { addSheet: { properties: { sheetId: state.nextSheetId++, title: r.addSheet.properties.title } } }; }
+        return {};
+      });
+      return json({ replies });
+    }
+    return json({ error: { code: 400, message: 'fake sheets does not handle ' + path } }, 400);
   });
 
   return {
     get requests() { return state.requests; },
-    lastRequest: () => state.requests[state.requests.length - 1],
-    requestsFor: (action) => state.requests.filter((r) => r.body.action === action),
-    setMode: (mode) => { state.mode = mode; },
-    setData: (d) => { state.data = d; },
-    setWriteResult: (r) => { state.writeResult = r; },
-    clear: () => { state.requests.length = 0; },
+    get writes() { return state.writes; },
+    get clears() { return state.clears; },
+    get structure() { return state.structure; },
+    sheets: state.sheets,
+    cells: (sheet) => state.sheets[sheet] || [],
+    reads: () => state.requests.filter((r) => r.path.endsWith('/values:batchGet')),
+    setMode: (m) => { state.mode = m; },
+    setData: (d) => { Object.assign(state.sheets, makeSheets(d)); },
+    clear: () => { state.requests.length = 0; state.writes.length = 0; state.clears.length = 0; },
+    /** Writes that touched a given tab, as {range, values}. */
+    writesTo: (tab) => state.writes.filter((w) => w.range.replace(/^'|'(?=!)/g, '').startsWith(tab + '!')),
   };
 }
 
@@ -249,42 +335,32 @@ export async function mockFonts(page) {
   );
 }
 
-/** Pretend the passcode (and endpoint) were entered on a previous visit. */
-export async function seedCredentials(page, { url = API_URL, passcode = PASSCODE } = {}) {
-  await page.addInitScript(
-    ([u, p]) => {
-      try {
-        localStorage.setItem('pf-api-url', u);
-        localStorage.setItem('pf-passcode', p);
-      } catch (e) {}
-    },
-    [url, passcode]
-  );
+/** Pretend sign-in was done on a previous visit: the IDs are remembered and Google
+ *  will hand back a token silently. */
+export async function seedCredentials(page, { signedIn = true, client = CLIENT_ID, sheet = SHEET_ID } = {}) {
+  await page.addInitScript(([c, sh, si]) => {
+    try {
+      if (c) localStorage.setItem('pf-client-id', c);
+      if (sh) localStorage.setItem('pf-sheet-id', sh);
+      if (si) localStorage.setItem('pf-signed-in', '1');
+    } catch (e) {}
+  }, [client, sheet, signedIn]);
 }
 
-/**
- * Wait until the lock screen has actually gone.
- *
- * Note what is NOT a signal that the app is unlocked: the dashboard being
- * visible. index.html renders the dashboard with zeros at boot, before any
- * request is made, and the lock screen is simply an opaque layer on top of it.
- * So `expect('.d-hero-amt').toBeVisible()` passes even while the app is locked,
- * and any test using it as a gate silently asserts nothing.
- */
+/** The sign-in screen has gone. NOT "the dashboard is visible": index.html paints
+ *  the dashboard with zeros at boot and the sign-in screen sits on top of it. */
 export async function expectUnlocked(page) {
   const lock = page.locator('.pf-lock');
   if (await lock.count()) await expect(lock).not.toHaveClass(/open/);
 }
 
-/** Open the app, already unlocked, and wait for the sheet to have answered. */
+/** Open the app already signed in, and wait for the sheet to have answered. */
 export async function openUnlocked(page, opts = {}) {
-  await mockFonts(page);
   const api = await mockApi(page, opts);
   await seedCredentials(page, opts);
   await page.goto('./');
-  // Wait for a real answer, not for the zero-filled first paint.
-  await expect.poll(() => api.requestsFor('getAllData').length, { timeout: 15000 }).toBeGreaterThan(0);
-  await expect(page.locator('.pf-lock')).toHaveCount(0); // never even built: credentials were already there
+  await expect.poll(() => api.reads().length, { timeout: 15000 }).toBeGreaterThan(0);
+  await expect(page.locator('.pf-lock.open')).toHaveCount(0);
   await expect(page.locator('.d-hero-amt')).toBeVisible();
   return api;
 }
