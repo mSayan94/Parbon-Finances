@@ -562,7 +562,7 @@
   }
 
   /* ---- App footer, at the bottom of the Budget tab: version number,
-     the install button, and a way to forget the passcode on this device. ---- */
+     the install button, and a way to sign out of Google on this device. ---- */
   .app-foot{
     margin:22px 0 10px; padding-top:16px; border-top:1px solid var(--border);
     display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center;
@@ -580,7 +580,7 @@
 
   /* ---- Lock screen. Opaque and full-screen: the dashboard behind it has
      no data in it yet, and nothing of the accounts should be readable
-     until the passcode is in. ---- */
+     until Google sign-in is done. ---- */
   .pf-lock{
     position:fixed; inset:0; z-index:200;
     background:var(--bg); color:var(--text);
@@ -773,7 +773,7 @@ function escapeHtml(s){
 /* =========================================================
    STATE
 ========================================================= */
-// Access control is handled by the Apps Script deployment's "Who has access" setting.
+// Access control is Google's: only an account the spreadsheet is shared with can read it.
 let categories = [];     // [{name, budgetAmount, actualSpent}]
 let donations = [];      // [{row, id, donorName, category, committedAmount, receivedAmount, paymentDate, ...}]
 let expenses = [];       // [{row, id, date, category, vendor, stage, amount, fundedBy, donorName, ...}]
@@ -822,14 +822,13 @@ function donationStatus(d){
 }
 
 /* =========================================================
-   BACKEND WIRING — Apps Script JSON API over fetch
-   gsRun() is defined in js/api.js now: same name, same signature, same
-   promise, but it POSTs to the Apps Script API deployment instead of
-   using google.script.run (which only existed because Apps Script used
-   to serve this page itself).
+   BACKEND WIRING — Google Sheets API, from the browser
+   gsRun() is defined in js/backend.js: same name, same signature, same
+   promise as the old google.script.run wrapper, but it runs the sheet logic
+   in the browser against the Sheets API (js/google.js handles sign-in).
 
-   Apps Script has no realtime push, so we still load on open, after
-   every save, and on a short poll so other devices' changes show up.
+   There is no realtime push, so we load on open, after every save, and on
+   a short poll so other devices' changes show up.
 ========================================================= */
 
 let loading = false;

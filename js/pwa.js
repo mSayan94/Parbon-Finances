@@ -203,8 +203,8 @@
 
   /**
    * Ask the browser not to evict this origin's storage under pressure. The
-   * passcode, the chosen theme and the API address all live in localStorage;
-   * losing them means re-entering the passcode, which is merely annoying — but
+   * client ID, sheet ID and the chosen theme live in localStorage;
+   * losing them means signing in again, which is merely annoying — but
    * it is free to ask. The sheet remains the only system of record either way.
    */
   async function requestPersistentStorage() {
