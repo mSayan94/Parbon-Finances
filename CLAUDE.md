@@ -1,0 +1,30 @@
+# Parbon Fund Tracker: working notes
+
+Treasurer's app for a community's annual Durga Puja. v2 moves it from a Google Sheet to
+Supabase (Postgres) behind an installable PWA. Decisions: `docs/decisions.md`.
+
+## How we work
+- Phased (0-7). Stop for the treasurer's review after each phase. Small commits on branches (`v2/phase-N`). Never touch production, never push without being asked.
+- Never commit secrets, the service-role key, or real donor/financial data (`*.xlsx`, `*.csv`, `import-data/`, `docs/private/` are gitignored). This repo is public.
+- Record decisions in `docs/decisions.md`. Assumptions are provisional until the treasurer confirms.
+
+## Non-negotiables
+1. Posted money is immutable: void/reverse + new entry. No hard deletes on business tables.
+2. The client never writes money tables. Writes go through `SECURITY DEFINER` functions (`set search_path = ''`) that check permission and workflow state.
+3. Maker-checker (verifier/approver != creator) enforced in the database.
+4. RLS on every table, default deny. Permissions come from tables, not JWT claims.
+5. Money `numeric(14,2)`, business dates `date`, instants `timestamptz`. Balances are derived from the append-only ledger.
+6. Schema only as versioned SQL migrations. Separate dev and prod projects.
+7. Hash-chained append-only audit log; must move intact to a later database.
+
+## Golden rule: nothing hard-coded
+Years, donor categories, payment modes, stages, accounts, expense categories, roles, permissions, thresholds, org name, currency, labels are admin-managed data. They may appear as literals only in `seed.sql`, test fixtures and the i18n layer. CI must fail otherwise. Statuses are a fixed state machine in code; their display labels come from settings.
+
+## Code conventions
+- UI talks only to `data.js`; one Supabase adapter sits behind it.
+- Relative paths everywhere; origin-specific values only in `config.js` (anon key + URL; no secrets).
+- Amounts and dates are never parsed from locale text; dates are plain `YYYY-MM-DD`.
+- The previous Sheets-direct implementation lives on branch `pwa-migration`. Reuse its service-worker update flow and PWA shell; do not reuse its Sheets backend.
+
+## Testing
+pgTAP for tables x roles, Playwright on local Supabase, installability via CDP, 360/390/412 px. Say what could not be tested (no real Android phone here).

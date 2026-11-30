@@ -19,3 +19,9 @@ test-results/
 playwright-report/
 .playwright/
 .DS_Store
+
+# v2: real donor / financial data never goes in git (the frontend repo is public).
+*.xlsx
+*.csv
+import-data/
+docs/private/
