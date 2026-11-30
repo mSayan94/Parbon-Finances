@@ -1,0 +1,79 @@
+-- Seed data: the starting point, all of it editable in the app afterwards.
+-- Literals (names, labels, the currency symbol) are allowed here and nowhere else.
+
+insert into public.accounts (name, type, sort_order) values
+  ('Bank', 'bank', 10), ('Cash box', 'cash', 20), ('Donor-paid pass-through', 'pass_through', 90);
+
+insert into public.payment_modes (name, default_account_id, requires_proof, requires_txn_ref, sort_order) values
+  ('Cash',          (select id from public.accounts where name = 'Cash box'), false, false, 10),
+  ('UPI',           (select id from public.accounts where name = 'Bank'),     true,  true,  20),
+  ('Bank Transfer', (select id from public.accounts where name = 'Bank'),     true,  true,  30),
+  ('Cheque',        (select id from public.accounts where name = 'Bank'),     true,  false, 40);
+
+insert into public.payment_stages (name, sort_order) values
+  ('Advance', 10), ('Partial Payment', 20), ('Final Payment', 30), ('Full Payment', 40);
+insert into public.funded_by_types (name, is_donor_funded, sort_order) values
+  ('Bank Account', false, 10), ('Direct Donor Payment', true, 20);
+insert into public.donor_categories (name, sort_order) values
+  ('Internal Volunteer', 10), ('External Devotee', 20), ('Sponsorship', 30);
+insert into public.proof_kinds (name, sort_order) values
+  ('Receipt', 10), ('Bill', 20), ('Screenshot', 30), ('Acknowledgement', 40);
+insert into public.document_kinds (kind, prefix, padding, reset_per_year) values
+  ('donation', 'DON', 4, true), ('expense', 'EXP', 4, true);
+
+insert into public.roles (name, description, is_system_admin) values
+  ('volunteer', 'Records donations and submits expenses; sees totals and their own entries', false),
+  ('committee', 'Volunteer, plus verifies and approves (never their own)', false),
+  ('treasurer', 'Verifies, approves, pays and posts; voids with a reason; reads the audit log', false),
+  ('auditor',   'Read-only on everything, including the audit log', false),
+  ('admin',     'Manages users, roles, lists and settings; read-only on money', true);
+
+-- role -> permissions
+insert into public.role_permissions (role_id, permission_code)
+select r.id, p.code from (values
+  ('volunteer', 'donor.read'), ('volunteer', 'donor.write'), ('volunteer', 'vendor.write'),
+  ('volunteer', 'donation.record'), ('volunteer', 'expense.submit'), ('volunteer', 'proof.upload'), ('volunteer', 'totals.read'),
+
+  ('committee', 'donor.read'), ('committee', 'donor.write'), ('committee', 'vendor.write'),
+  ('committee', 'donation.record'), ('committee', 'expense.submit'), ('committee', 'proof.upload'), ('committee', 'totals.read'),
+  ('committee', 'donation.verify'), ('committee', 'expense.approve'), ('committee', 'budget.approve'), ('committee', 'money.read_all'),
+
+  ('treasurer', 'donor.read'), ('treasurer', 'donor.write'), ('treasurer', 'vendor.write'),
+  ('treasurer', 'donation.record'), ('treasurer', 'expense.submit'), ('treasurer', 'proof.upload'), ('treasurer', 'totals.read'),
+  ('treasurer', 'donation.verify'), ('treasurer', 'expense.approve'), ('treasurer', 'budget.approve'), ('treasurer', 'money.read_all'),
+  ('treasurer', 'expense.pay'), ('treasurer', 'donation.void'), ('treasurer', 'expense.void'), ('treasurer', 'budget.manage'),
+  ('treasurer', 'audit.read'), ('treasurer', 'integrity.read'), ('treasurer', 'year.close'),
+
+  ('auditor', 'donor.read'), ('auditor', 'money.read_all'), ('auditor', 'totals.read'), ('auditor', 'audit.read'), ('auditor', 'integrity.read'),
+
+  ('admin', 'donor.read'), ('admin', 'money.read_all'), ('admin', 'totals.read'), ('admin', 'audit.read'), ('admin', 'integrity.read'),
+  ('admin', 'users.manage'), ('admin', 'settings.manage'), ('admin', 'lookups.manage'), ('admin', 'year.manage'), ('admin', 'year.reopen')
+) as v(role_name, code)
+join public.roles r on r.name = v.role_name
+join public.permissions p on p.code = v.code;
+
+insert into public.settings (key, value, description, is_public) values
+  ('org.name',        '"Parbon Sanskritik Samity"', 'Organisation name', true),
+  ('org.short_name',  '"Parbon"',                   'Short name', true),
+  ('org.tagline',     '"Durga Puja Fund Tracker"',  'Tagline', true),
+  ('org.logo_url',    '"./icons/icon-192.png"',     'Logo path', true),
+  ('event.label',     '"Durga Puja"',               'Event label', true),
+  ('period.label',    '"Puja Year"',                'What a period is called', true),
+  ('currency.code',   '"INR"',                      'Currency code', true),
+  ('currency.symbol', '"₹"',                        'Currency symbol', true),
+  ('locale',          '"en-IN"',                    'Number and date locale', true),
+  ('timezone',        '"Asia/Kolkata"',             'Time zone for "today" and display', true),
+  ('number.grouping', '"en-IN"',                    'Digit grouping', true),
+  ('approval.threshold',      '2000',  'Expenses above this amount need approval', false),
+  ('approval.required_count', '1',     'Approvers needed above the threshold', false),
+  ('amount.min',      '1',        'Smallest amount accepted', false),
+  ('amount.max',      '10000000', 'Largest amount accepted', false),
+  ('date.window_enforced',        'true', 'Business dates must fall inside the year', false),
+  ('date.future_allowance_days',  '0',    'How many days ahead a date may be', false),
+  ('expense.allow_unbudgeted',    'false','Allow an expense in a category with no budget line (it is flagged)', false),
+  ('budget.requires_approval',    'false','Budget lines need a second person to approve', false),
+  ('proof.max_bytes',  '1048576', 'Largest proof file, bytes', false),
+  ('proof.allowed_mime', '["image/webp","image/jpeg","image/png","application/pdf"]', 'Accepted proof file types', false),
+  ('labels.status', '{"pending_verification":"Pending verification","verified":"Verified","rejected":"Rejected","void":"Void","submitted":"Submitted","approved":"Approved","paid":"Paid","cancelled":"Cancelled","draft":"Draft"}', 'Display labels for statuses', true);
+
+insert into public.puja_years (label, start_date, end_date) values ('2026', '2025-11-01', '2026-12-31');

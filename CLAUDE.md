@@ -28,3 +28,9 @@ Years, donor categories, payment modes, stages, accounts, expense categories, ro
 
 ## Testing
 pgTAP for tables x roles, Playwright on local Supabase, installability via CDP, 360/390/412 px. Say what could not be tested (no real Android phone here).
+
+## Database conventions (Phase 1)
+- New table => add it to `20260101000016_rls_and_grants.sql`-style grants and enable RLS; tests fail otherwise. Money tables get no write policy.
+- New workflow function => `security definer`, `set search_path = ''`, `app.require_permission(...)` first, `app.audit_ctx('name', reason)` at start and `app.audit_ctx(null, null)` at the end, then grant execute to `authenticated` (default is revoked).
+- Business values never go in migrations (checked by `tests/static/no-hardcode.test.mjs`); they are seed rows or settings.
+- `npm run test:db` runs the SQL tests on a scratch local Postgres.
