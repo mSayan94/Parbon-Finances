@@ -28,13 +28,18 @@ first, then in `app_settings` / lookups (never in code).
 | A9 | Overpayment is allowed and shown as an `overpaid` indicator. | view |
 | A10 | The Lokkhi Pujo tab is **out of scope** (stays a spreadsheet). | n/a |
 
-## Still open (needed before the matching phase)
+## Answered after Phase 0
 
-- Names for the public frontend repo and the private backend repo; backend visibility.
-- Dev and prod Supabase projects (none created yet) and a container runtime for local Supabase.
+- **Repos:** one repo only (this one, whose frontend is `index.html`; `legacy/index.legacy.html` is the old UI). There is no separate backend repo. `supabase/` (migrations, seed, tests) lives here. Consequence: the repo is public, so it may hold schema, policies and tests but never secrets, the service-role key, donor data or `docs/private/`. Security rests on RLS, not on the schema being secret.
+- **Workbook:** `Durga_Puja_Fund_Tracker_2026.xlsx` (repo copy, identical to the Downloads copy) is the source of truth.
+- **Sheets-direct version:** may be removed. It stays recoverable in git history on `pwa-migration`. Its files (`js/google.js`, `js/backend.js`, their tests) are deleted in Phase 3 when the Supabase adapter replaces them, so the branch keeps working until then.
+- **Database:** one cloud Supabase project (ref `cgcwadfwdlrhzckuxnqc`). Treated as the **dev** project (disposable). A separate prod project comes later. The connection string and password live only in an untracked `.env.local`, never in git or chat.
+- Direct host `db.<ref>.supabase.co:5432` resolves to IPv6 only and this machine has no IPv6, so migrations must use the **Session pooler** string (Dashboard → Connect → Session pooler) or the Supabase CLI.
+
+## Still open
+
 - Real users and their roles (needed for Phase 2).
-- Which copy of the workbook is the latest (the `50_Personal/...` copy differs from the Downloads/repo copy).
-- What to do with the finished Sheets-direct version on `pwa-migration`: archive on a tag or keep running until cut-over.
+- Local Docker is not set up; with a cloud dev project, SQL tests run against it (use a scratch schema, never real data).
 
 ## Verified against current Supabase docs (Phase 0)
 
