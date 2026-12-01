@@ -14,6 +14,9 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000052', 'adm2@test', '{"full_name":"Admin Two"}'),
   ('00000000-0000-0000-0000-000000000099', 'none@test', '{"full_name":"No Roles"}');
 
+-- Unlisted sign-ups start disabled; the fixtures represent already-onboarded people.
+update public.profiles set status = 'active';
+
 insert into public.user_roles (user_id, role_id)
 select v.uid::uuid, r.id from (values
   ('00000000-0000-0000-0000-000000000011', 'volunteer'),
