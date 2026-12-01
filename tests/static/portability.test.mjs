@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { read, manifest, swShellPaths } from './helpers.mjs';
 
-const OWN_FILES = ['index.html', 'config.js', 'js/google.js', 'js/backend.js', 'js/pwa.js', 'sw.js', 'manifest.webmanifest'];
+const OWN_FILES = ['index.html', 'config.js', 'js/data.js', 'js/app.js', 'js/i18n.js', 'js/pwa.js', 'sw.js', 'manifest.webmanifest'];
 
 test('no file hard-codes a github.io URL', () => {
   // Explaining the move in a comment is fine; fetching from a fixed host is not.
@@ -69,42 +69,19 @@ test('config.js is fetched network-first so a changed API URL can reach phones',
   assert.match(read('sw.js'), /const NETWORK_FIRST = \['config\.js'\];/);
 });
 
-test('the app has no Apps Script backend any more', () => {
-  const shipped = ['index.html', 'js/google.js', 'js/backend.js', 'js/pwa.js', 'config.js'].map(read).join('\n');
-  assert.ok(!/script\.google\.com\/macros/.test(shipped), 'something still points at an Apps Script web app');
-  assert.ok(!/google\.script\.run/.test(shipped.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|<!--[\s\S]*?-->/gm, '')));
-});
-
-test('every Sheets call goes to the Sheets API over the signed-in token', () => {
-  const g = read('js/google.js');
-  assert.match(g, /sheets\.googleapis\.com\/v4\/spreadsheets/);
-  assert.match(g, /Authorization: 'Bearer '/);
-  assert.match(g, /spreadsheets'\s*;?/); // the one scope requested
-  assert.ok(!/drive/i.test(g.match(/var SCOPE = [^;]+;/)[0]), 'must not ask for Drive access');
-});
-
-test('the sheet logic only writes input cells, never the formula columns', () => {
-  const b = read('js/backend.js');
-  // Donations formulas: I (Balance Due), L (Status), N (direct payments), O (total).
-  for (const bad of [/Donations!I\d?['" +]/, /Donations!L['" +]/, /Donations!N['" +]/, /Donations!O['" +]/]) {
-    assert.ok(!bad.test(b.replace(/Donations!A2:O/g, '')), `writes to a formula column: ${bad}`);
-  }
-});
-
-test('the Google Fonts stylesheet is requested with CORS', () => {
-  // Without crossorigin the response is opaque: unreadable by the worker, so
-  // never cached, so no fonts offline.
-  assert.match(read('index.html'), /fonts\.googleapis\.com[^"]*"[^>]*crossorigin="anonymous"/);
-});
-
 test('every local asset reference in index.html is relative', () => {
   // Markup only: inside <script> the same pattern matches string concatenation
   // like  '<img src="' + LOGO_URI + '">'  which is not a path at all.
   const markup = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '');
   const refs = [...markup.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(refs.length >= 5, `only found ${refs.length} references — did the markup move?`);
+  assert.ok(refs.length >= 3, `only found ${refs.length} references — did the markup move?`);
   for (const r of refs) {
     if (/^(https?:|data:|mailto:|#)/.test(r)) continue; // external or inline, fine
     assert.match(r, /^\.\//, `"${r}" should be written as ./${r.replace(/^\//, '')}`);
   }
+});
+
+test('the app has no Apps Script or Sheets backend any more', () => {
+  const shipped = ['index.html', 'js/data.js', 'js/app.js', 'js/pwa.js', 'config.js'].map(read).join('\n');
+  assert.ok(!/script\.google\.com|sheets\.googleapis\.com|google\.script\.run/.test(shipped), 'something still points at Google');
 });

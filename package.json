@@ -2,7 +2,7 @@
   "name": "parbon-finances",
   "version": "2.0.0",
   "private": true,
-  "description": "Parbon Sanskritik Samity fund tracker \u2014 installable PWA frontend. Tooling only; the app itself ships as plain static files with no build step.",
+  "description": "Parbon Sanskritik Samity fund tracker — installable PWA frontend. Tooling only; the app itself ships as plain static files with no build step.",
   "type": "module",
   "scripts": {
     "test": "npm run test:static && npm run test:ui",
@@ -13,6 +13,7 @@
     "test:db": "scripts/db-test.sh"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1"
+    "@playwright/test": "^1.65.1",
+    "@supabase/supabase-js": "^2.120.0"
   }
 }

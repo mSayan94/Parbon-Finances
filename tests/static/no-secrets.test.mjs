@@ -39,10 +39,10 @@ function looksLikeGoogleId(run) {
 
 test('no Google Sheets file ID appears in anything publishable', () => {
   const RUN = /[A-Za-z0-9_-]{40,}/g;
-  const allowFile = /^(package-lock\.json|legacy\/index\.legacy\.html|index\.html)$/;
+  const allowFile = /^(package-lock\.json|legacy\/index\.legacy\.html|index\.html|js\/vendor\/.*)$/;
   for (const f of files) {
     if (allowFile.test(f)) continue; // base64 logo / npm integrity hashes
-    const text = readFileSync(`${ROOT}/${f}`, 'utf8');
+    const text = readFileSync(`${ROOT}/${f}`, 'utf8').replace(/sb_publishable_[A-Za-z0-9_-]+/g, '');
     const hits = (text.match(RUN) || []).filter(looksLikeGoogleId);
     assert.deepEqual(hits, [], `${f} contains what looks like a Google file ID: ${hits[0]}`);
   }
@@ -93,6 +93,14 @@ test('no file the browser is served hard-codes a passcode', () => {
 test('the test rig is not shipped', () => {
   // The check above is only safe because of this: nothing in tests/ is
   // referenced by the app or precached by the service worker.
-  const shipped = [read('index.html'), read('sw.js'), read('js/google.js'), read('js/pwa.js')].join('\n');
+  const shipped = [read('index.html'), read('sw.js'), read('js/data.js'), read('js/pwa.js')].join('\n');
   assert.ok(!/['"]\.?\/?tests\//.test(shipped), 'something the browser loads points into tests/');
+});
+
+test('no service-role or secret key is anywhere the browser is served from', () => {
+  for (const f of files.filter((f) => !f.startsWith('tests/') && !f.startsWith('docs/') && !f.startsWith('supabase/') && !f.startsWith('js/vendor/') && f !== 'package-lock.json')) {
+    const text = readFileSync(`${ROOT}/${f}`, 'utf8');
+    assert.ok(!/service_role|sb_secret_/i.test(text.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')), `${f} mentions a service-role or secret key`);
+  }
+  assert.match(read('config.js'), /SUPABASE_KEY:\s*'sb_publishable_/, 'config.js must hold the publishable key only');
 });

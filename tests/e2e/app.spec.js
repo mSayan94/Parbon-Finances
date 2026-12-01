@@ -1,0 +1,122 @@
+/**
+ * UI tests with the Supabase network mocked (no real Supabase, no real people). They prove the
+ * screens, the permission-driven tabs and that writes go through database functions.
+ * Database rules themselves are tested in supabase/tests/database.
+ */
+import { test, expect } from '@playwright/test';
+
+const U = 'https://cgcwadfwdlrhzckuxnqc.supabase.co';
+const YEAR = { id: 'y1', label: 'Test Year', status: 'open', start_date: '2030-01-01', end_date: '2030-12-31' };
+const ROLE = { id: 'r1', name: 'volunteer', description: '', is_system_admin: false, is_active: true };
+const SETTINGS = [
+  { key: 'org.name', value: 'Test Org' }, { key: 'org.short_name', value: 'Org' }, { key: 'org.tagline', value: 'Tagline' },
+  { key: 'currency.code', value: 'INR' }, { key: 'locale', value: 'en-IN' },
+  { key: 'labels.status', value: { pending_verification: 'Pending verification', verified: 'Verified' } },
+];
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) });
+
+async function mock(page, { perms, calls }) {
+  const user = { id: 'u1', email: 'me@test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2030-01-01T00:00:00Z' };
+  await page.route(`${U}/**`, async (route) => {
+    const req = route.request(), url = new URL(req.url()), p = url.pathname;
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    if (p.endsWith('/auth/v1/token')) return json(route, { access_token: 'a.b.c', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user });
+    if (p.endsWith('/auth/v1/user')) return json(route, user);
+    if (p.includes('/rpc/')) {
+      const fn = p.split('/rpc/')[1];
+      calls.push({ fn, body: req.postDataJSON() });
+      if (fn === 'my_permissions') return json(route, perms);
+      if (fn === 'dashboard_totals') return json(route, { fund: { collected: 1500, pending: 500, spent: 200, closing: 1300 }, accounts_all_time: [{ name: 'Bank', balance: 1300 }], by_category: [], budget: [] });
+      return json(route, 'new-id');
+    }
+    const t = p.split('/rest/v1/')[1];
+    if (t === 'settings') return json(route, SETTINGS);
+    if (t === 'profiles') return json(route, (req.headers()['accept'] || '').includes('vnd.pgrst.object') ? { id: 'u1', full_name: 'Me', email: 'me@test', status: 'active' } : [{ id: 'u1', full_name: 'Me', email: 'me@test', status: 'active', created_at: '' }]);
+    if (t === 'puja_years') return json(route, [YEAR]);
+    if (t === 'roles') return json(route, [ROLE]);
+    if (t === 'donors') return json(route, [{ id: 'd1', full_name: 'Asha Roy', block: 'A', flat: '1', donor_category_id: 'c1' }]);
+    if (t === 'donation_payments') return json(route, [{ id: 'p1', doc_no: 'DON-1', amount: 500, status: 'pending_verification', received_on: '2030-02-01', mode_id: 'm1', pledges: { donors: { full_name: 'Asha Roy' } } }]);
+    if (t === 'payment_modes') return json(route, [{ id: 'm1', name: 'Mode One', is_active: true }]);
+    return json(route, []);
+  });
+}
+
+async function signIn(page) {
+  await page.goto('index.html');
+  await page.fill('input[name=email]', 'me@test');
+  await page.fill('input[name=password]', 'longenough1');
+  await page.click('button.primary');
+}
+
+for (const width of [360, 390, 412]) {
+  test(`sign-in screen shows the org name from settings at ${width}px, without horizontal scroll`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mock(page, { perms: [], calls: [] });
+    await page.goto('index.html');
+    await expect(page.locator('h1')).toHaveText('Test Org');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
+
+test('a signed-in person with no permissions sees the not-on-the-list message', async ({ page }) => {
+  await mock(page, { perms: [], calls: [] });
+  await signIn(page);
+  await expect(page.locator('.note')).toContainText('not on the access list');
+});
+
+test('a volunteer sees only their tabs, and recording a donation calls the database function', async ({ page }) => {
+  const calls = [];
+  await mock(page, { perms: ['totals.read', 'donor.read', 'donation.record', 'expense.submit'], calls });
+  await signIn(page);
+  await expect(page.locator('.tabs button')).toHaveText(['Home', 'Donations', 'Expenses']);
+  await expect(page.locator('.tile').first()).toContainText('1,500');
+  await page.click('[data-tab=donations]');
+  await page.click('summary');
+  await page.selectOption('select[name=donor]', 'd1');
+  await page.fill('input[name=amount]', '1,500'); // locale-formatted text must be refused
+  await page.click('#donForm button.primary');
+  await expect(page.locator('#toast')).toContainText('Enter an amount');
+  await page.fill('input[name=amount]', '1500.50');
+  await page.click('#donForm button.primary');
+  await expect.poll(() => calls.some((c) => c.fn === 'record_donation')).toBe(true);
+  const c = calls.find((x) => x.fn === 'record_donation');
+  expect(c.body.p_amount).toBe('1500.50');
+  expect(c.body.p_donor_id).toBe('d1');
+});
+
+test('verify and approve buttons only appear for people who may use them', async ({ page }) => {
+  await mock(page, { perms: ['totals.read', 'donor.read', 'donation.record'], calls: [] });
+  await signIn(page);
+  await page.click('[data-tab=donations]');
+  await expect(page.locator('li', { hasText: 'Asha Roy' })).toBeVisible();
+  await expect(page.locator('[data-a=verify]')).toHaveCount(0);
+});
+
+test('a verifier sees Verify, and it calls verify_donation', async ({ page }) => {
+  const calls = [];
+  await mock(page, { perms: ['totals.read', 'donor.read', 'donation.verify'], calls });
+  await signIn(page);
+  await page.click('[data-tab=donations]');
+  await page.click('[data-a=verify]');
+  await expect.poll(() => calls.some((c) => c.fn === 'verify_donation' && c.body.p_payment_id === 'p1')).toBe(true);
+});
+
+test('only an admin gets the Admin tab, and adding a user calls invite_user', async ({ page }) => {
+  const calls = [];
+  await mock(page, { perms: ['totals.read', 'users.manage'], calls });
+  await signIn(page);
+  await page.click('[data-tab=admin]');
+  await page.fill('#invForm input[name=email]', 'New@Test.com');
+  await page.click('#invForm button.primary');
+  await expect.poll(() => calls.some((c) => c.fn === 'invite_user')).toBe(true);
+  const c = calls.find((x) => x.fn === 'invite_user');
+  expect(c.body.p_email).toBe('New@Test.com'); // normalised by the database, not the client
+  expect(c.body.p_role_id).toBe('r1');
+});
+
+test('the manifest is served', async ({ page, request }) => {
+  await mock(page, { perms: [], calls: [] });
+  await page.goto('index.html');
+  expect((await request.get('manifest.webmanifest')).ok()).toBe(true);
+});

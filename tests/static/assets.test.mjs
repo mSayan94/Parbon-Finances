@@ -58,15 +58,15 @@ test('every file the service worker precaches actually exists', () => {
 
 test('the service worker precaches the files index.html actually loads', () => {
   const shell = swShellPaths();
-  for (const required of ['./', './index.html', './config.js', './js/google.js', './js/backend.js', './js/pwa.js', './manifest.webmanifest']) {
+  for (const required of ['./', './index.html', './config.js', './js/vendor/supabase.js', './js/i18n.js', './js/data.js', './js/pwa.js', './js/app.js', './manifest.webmanifest']) {
     assert.ok(shell.includes(required), `sw.js should precache ${required}`);
   }
 });
 
-test('index.html loads config, google, backend and pwa, in that order', () => {
+test('index.html loads config, client, i18n, data, pwa and app, in that order', () => {
   const html = read('index.html');
-  const order = ['./config.js', './js/google.js', './js/backend.js', './js/pwa.js'].map((src) => html.indexOf(`<script src="${src}"></script>`));
-  assert.ok(order.every((i) => i !== -1), 'all three scripts must be referenced');
+  const order = ['./config.js', './js/vendor/supabase.js', './js/i18n.js', './js/data.js', './js/pwa.js', './js/app.js'].map((src) => html.indexOf(`<script src="${src}"></script>`));
+  assert.ok(order.every((i) => i !== -1), 'all scripts must be referenced');
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'scripts must load in dependency order');
 });
 
@@ -87,17 +87,6 @@ test('nothing is still calling google.script.run', () => {
   assert.ok(!/google\.script\.run/.test(code), 'a live google.script.run call survived the migration');
 });
 
-test('gsRun is defined exactly once, in js/backend.js', () => {
-  assert.ok(/self\.gsRun = function gsRun\(/.test(read('js/backend.js')), 'backend.js must define gsRun');
-  assert.ok(!/function gsRun\s*\(/.test(read('index.html')), 'index.html must not define its own gsRun');
-});
-
-test('the logo stays inline, because the dashboard snapshot needs it to', () => {
-  // An <img src="./icons/..."> inside the SVG <foreignObject> the snapshot
-  // builds would come out blank: that context cannot load external images.
-  assert.match(read('index.html'), /const LOGO_URI = "data:image\/jpeg;base64,/);
-});
-
 test('the service worker never touches a write', () => {
   const sw = read('sw.js');
   assert.match(sw, /if \(request\.method !== 'GET'\) return;/, 'POSTs must pass straight through to the network');
@@ -105,4 +94,20 @@ test('the service worker never touches a write', () => {
 
 test('.nojekyll is present so GitHub Pages serves every path verbatim', () => {
   assert.ok(exists('.nojekyll'));
+});
+
+test('the UI talks only to data.js: no Supabase client calls anywhere else', () => {
+  assert.ok(/createClient\(/.test(read('js/data.js')), 'data.js must create the client');
+  for (const f of ['js/app.js', 'js/pwa.js', 'js/i18n.js', 'index.html']) {
+    const code = read(f);
+    assert.ok(!/createClient\(|\.rpc\(|\.from\(/.test(code), `${f} must go through PF.data, not call Supabase directly`);
+  }
+});
+
+test('the client never writes a money table directly', () => {
+  const d = read('js/data.js');
+  for (const t of ['donation_payments', 'expenses', 'expense_payments', 'ledger_entries', 'pledges', 'attachments', 'audit_log']) {
+    assert.ok(!new RegExp(`from\\('${t}'\\)\\.(insert|update|delete|upsert)`).test(d), `data.js writes ${t} directly`);
+    assert.ok(!new RegExp(`table\\('${t}',[^)]*\\.(insert|update|delete|upsert)\\(`).test(d), `data.js writes ${t} directly`);
+  }
 });
