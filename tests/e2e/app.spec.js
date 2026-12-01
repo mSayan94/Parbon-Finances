@@ -23,6 +23,7 @@ async function mock(page, { perms, calls }) {
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (p.endsWith('/auth/v1/token')) return json(route, { access_token: 'a.b.c', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user });
     if (p.endsWith('/auth/v1/user')) return json(route, user);
+    if (p.includes('/storage/v1/object/')) { calls.push({ fn: 'storage_upload', path: p }); return json(route, { Key: 'proofs/x', Id: 'x' }); }
     if (p.includes('/rpc/')) {
       const fn = p.split('/rpc/')[1];
       calls.push({ fn, body: req.postDataJSON() });
@@ -37,6 +38,7 @@ async function mock(page, { perms, calls }) {
     if (t === 'roles') return json(route, [ROLE]);
     if (t === 'donors') return json(route, [{ id: 'd1', full_name: 'Asha Roy', block: 'A', flat: '1', donor_category_id: 'c1' }]);
     if (t === 'donation_payments') return json(route, [{ id: 'p1', doc_no: 'DON-1', amount: 500, status: 'pending_verification', received_on: '2030-02-01', mode_id: 'm1', pledges: { donors: { full_name: 'Asha Roy' } } }]);
+    if (t === 'proof_kinds') return json(route, [{ id: 'k1', name: 'Screenshot', is_active: true }]);
     if (t === 'payment_modes') return json(route, [{ id: 'm1', name: 'Mode One', is_active: true }]);
     return json(route, []);
   });
@@ -119,4 +121,33 @@ test('the manifest is served', async ({ page, request }) => {
   await mock(page, { perms: [], calls: [] });
   await page.goto('index.html');
   expect((await request.get('manifest.webmanifest')).ok()).toBe(true);
+});
+
+test('adding proof uploads the file to private storage, then registers it with attach_proof', async ({ page }) => {
+  const calls = [];
+  await mock(page, { perms: ['totals.read', 'donor.read', 'donation.record', 'proof.upload'], calls });
+  await signIn(page);
+  await page.click('[data-tab=donations]');
+  await page.click('[data-a=padd]');
+  await page.selectOption('#proofForm select[name=kind]', 'k1');
+  await page.setInputFiles('#proofForm input[type=file]', { name: 'slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+  await page.click('#proofForm button.primary');
+  await expect.poll(() => calls.some((c) => c.fn === 'attach_proof')).toBe(true);
+  const up = calls.find((c) => c.fn === 'storage_upload');
+  expect(up.path).toMatch(/\/storage\/v1\/object\/proofs\/u1\//); // inside the uploader's own folder
+  const a = calls.find((c) => c.fn === 'attach_proof').body;
+  expect(a.p_donation_payment_id).toBe('p1');
+  expect(a.p_mime).toBe('application/pdf');
+  expect(a.p_sha256).toMatch(/^[0-9a-f]{64}$/);
+});
+
+test('installable: a service worker controls the page and Chrome reports no installability errors', async ({ page, context }) => {
+  await mock(page, { perms: [], calls: [] });
+  await page.goto('index.html');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  const cdp = await context.newCDPSession(page);
+  const res = await cdp.send('Page.getInstallabilityErrors');
+  expect(res.installabilityErrors).toEqual([]);
 });

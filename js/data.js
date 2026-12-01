@@ -49,8 +49,9 @@
         q('donor_categories'), q('payment_modes'), q('payment_stages'), q('funded_by_types'), q('expense_categories'),
         table('vendors', function (t) { return t.select('*').eq('is_active', true).order('name'); }),
         table('roles', function (t) { return t.select('id,name,description,is_system_admin,is_active').eq('is_active', true).order('name'); }),
+        q('proof_kinds'),
       ]).then(function (a) {
-        return { years: a[0], donorCategories: a[1], modes: a[2], stages: a[3], fundedBy: a[4], expenseCategories: a[5], vendors: a[6], roles: a[7] };
+        return { years: a[0], donorCategories: a[1], modes: a[2], stages: a[3], fundedBy: a[4], expenseCategories: a[5], vendors: a[6], roles: a[7], proofKinds: a[8] };
       });
     },
     donors: function () { return table('donors', function (t) { return t.select('id,full_name,block,flat,donor_category_id').eq('is_active', true).order('full_name'); }); },
@@ -103,6 +104,25 @@
     },
     voidExpensePayment: function (id, reason) { return rpc('void_expense_payment', { p_payment_id: id, p_reason: reason }); },
 
+    /* ---------------- proofs (files in private storage, registered through attach_proof) */
+    attachments: function () {
+      return table('attachments', function (t) {
+        return t.select('id,kind_id,file_name,storage_path,donation_payment_id,expense_id,expense_payment_id').is('removed_at', null).is('superseded_by', null);
+      });
+    },
+    uploadProof: async function (file, kindId, parent, maxBytes) {
+      var p = await prepare(file, maxBytes);
+      var sha = hex(await crypto.subtle.digest('SHA-256', await p.blob.arrayBuffer()));
+      var uid = (await sb.auth.getUser().then(ok)).user.id;
+      var path = uid + '/' + sha.slice(0, 16) + '-' + Date.now() + '.' + p.ext;
+      var up = await sb.storage.from('proofs').upload(path, p.blob, { contentType: p.mime, upsert: false });
+      if (up.error) throw new Error(up.error.message);
+      return rpc('attach_proof', { p_kind_id: kindId, p_storage_path: path, p_file_name: file.name || ('proof.' + p.ext), p_mime: p.mime,
+        p_size_bytes: p.blob.size, p_sha256: sha, p_donation_payment_id: parent.donationPaymentId || null, p_expense_id: parent.expenseId || null,
+        p_expense_payment_id: parent.expensePaymentId || null, p_supersedes: null });
+    },
+    proofUrl: function (path) { return sb.storage.from('proofs').createSignedUrl(path, 120).then(ok).then(function (r) { return r.signedUrl; }); },
+
     /* ---------------- admin */
     inviteUser: function (email, name, roleId) { return rpc('invite_user', { p_email: email, p_full_name: name || '', p_role_id: roleId }); },
     cancelInvite: function (id, reason) { return rpc('cancel_invite', { p_invite_id: id, p_reason: reason }); },
@@ -113,6 +133,23 @@
     logEvent: function (type, detail) { return rpc('log_event', { p_type: type, p_detail: detail || {} }).catch(function () {}); },
   };
 
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  /** Photos are shrunk to WebP so a phone picture fits the size limit; PDFs pass through untouched. */
+  async function prepare(file, maxBytes) {
+    if (!/^image\//.test(file.type) || file.type === 'image/webp' && (!maxBytes || file.size <= maxBytes)) {
+      return { blob: file, mime: file.type, ext: (file.type.split('/')[1] || 'bin').replace('jpeg', 'jpg') };
+    }
+    var bmp = await createImageBitmap(file), scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    var c = document.createElement('canvas'); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    var blob = null;
+    for (var q = 0.82; q >= 0.4; q -= 0.14) {
+      blob = await new Promise(function (r) { c.toBlob(r, 'image/webp', q); });
+      if (!maxBytes || (blob && blob.size <= maxBytes)) break;
+    }
+    if (!blob) throw new Error('This browser could not prepare the image.');
+    return { blob: blob, mime: 'image/webp', ext: 'webp' };
+  }
   function toMap(rows) { var m = {}; (rows || []).forEach(function (r) { m[r.key] = r.value; }); return m; }
 
   self.PF = self.PF || {};

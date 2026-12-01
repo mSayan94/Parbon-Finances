@@ -17,5 +17,6 @@ self.PF.T = {
   users: 'Users', invites: 'Invites', inviteUser: 'Add a user', role: 'Role', remove: 'Remove', removeUser: 'Remove user', pendingInvite: 'Waiting for sign-up',
   active: 'Active', disabled: 'Removed', you: 'you', addRole: 'Add role',
   budgetVsActual: 'Budget vs spent', flags: 'Needs attention', installApp: 'Install this app on your phone', checkUpdates: 'Check for updates',
+  addProof: 'Add proof', proofType: 'Proof type', file: 'File', upload: 'Upload', viewProof: 'View proof', proofs: 'proof',
   offline: 'You are offline. Showing nothing new.', saved: 'Saved.', invalidAmount: 'Enter an amount like 1500 or 1500.50.', invalidDate: 'Pick a date.', required: 'This is required.',
 };

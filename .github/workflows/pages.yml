@@ -1,0 +1,42 @@
+# Test, then publish the static app to GitHub Pages. Pages must be enabled once:
+# Settings -> Pages -> Source: GitHub Actions. Nothing secret is involved: config.js holds only the
+# public project URL and publishable key.
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run test:static
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage only what the browser needs
+        run: |
+          mkdir site
+          cp -r index.html config.js sw.js manifest.webmanifest .nojekyll icons js site/
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deployment
+        uses: actions/deploy-pages@v4

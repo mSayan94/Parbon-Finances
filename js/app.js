@@ -99,9 +99,29 @@
       '<h3>' + T.byCategory + '</h3><ul class="rows">' + (t.by_category || []).map(function (c) { return '<li><span>' + esc(c.name) + '</span><span>' + money(c.received) + ' / ' + money(c.committed) + '</span></li>'; }).join('') + '</ul>';
   }
 
+  /** Proof buttons for one record: view what is attached, add more. */
+  function proofBtns(field, id) {
+    var mine = (S.att || []).filter(function (a) { return a[field] === id; }), out = '';
+    mine.forEach(function (a, i) { out += '<button class="ghost" data-a="pview" data-path="' + esc(a.storage_path) + '">' + T.viewProof + (mine.length > 1 ? ' ' + (i + 1) : '') + '</button>'; });
+    if (can('proof.upload')) out += '<button class="ghost" data-a="padd" data-field="' + field + '" data-id="' + id + '">' + T.addProof + '</button>';
+    return out;
+  }
+  function proofDialog(field, id) {
+    var dlg = $('#proofDlg'), f = $('#proofForm'), maxBytes = Number(S.settings['proof.max_bytes']) || 0;
+    f.innerHTML = '<h3>' + T.addProof + '</h3><label>' + T.proofType + '<select name="kind">' + S.lookups.proofKinds.filter(function (k) { return k.is_active; }).map(function (k) { return '<option value="' + k.id + '">' + esc(k.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label>' + T.file + '<input name="file" type="file" accept="image/*,application/pdf" required></label><div class="acts" style="margin-top:12px"><button class="primary" style="width:auto;margin:0">' + T.upload + '</button><button type="button" class="ghost" id="proofCancel">' + T.cancel + '</button></div>';
+    $('#proofCancel').onclick = function () { dlg.close(); };
+    f.onsubmit = function (ev) {
+      ev.preventDefault(); var file = f.file.files[0]; if (!file) return; dlg.close();
+      var parent = { donation_payment_id: { donationPaymentId: id }, expense_id: { expenseId: id }, expense_payment_id: { expensePaymentId: id } }[field];
+      act(function () { return D.uploadProof(file, f.kind.value, parent, maxBytes); });
+    };
+    dlg.showModal();
+  }
+
   /* ============================================================ donations */
   async function donations() {
-    S.donors = await D.donors(); var rows = await D.donations(S.year), L = S.lookups;
+    S.donors = await D.donors(); var rows = await D.donations(S.year), L = S.lookups; S.att = await D.attachments();
     var form = can('donation.record') ? '<details class="card"><summary>' + T.newDonation + '</summary><form id="donForm">' +
       '<label>' + T.donor + '<select name="donor" required><option value="">—</option>' + S.donors.map(function (d) { return '<option value="' + d.id + '">' + esc(d.full_name) + (d.flat ? ' · ' + esc(d.block || '') + esc(d.flat) : '') + '</option>'; }).join('') + '<option value="__new">' + T.newDonor + '</option></select></label>' +
       '<div id="newDonor" class="hidden"><label>' + T.name + '<input name="dname"></label><label>' + T.category + '<select name="dcat">' + L.donorCategories.filter(function (c) { return c.is_active; }).map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('') + '</select></label>' +
@@ -115,6 +135,7 @@
       var acts = '';
       if (r.status === 'pending_verification' && can('donation.verify')) acts += '<button data-a="verify" data-id="' + r.id + '">' + T.verify + '</button><button class="ghost" data-a="reject" data-id="' + r.id + '">' + T.reject + '</button>';
       if (r.status === 'verified' && can('donation.void')) acts += '<button class="ghost" data-a="void" data-id="' + r.id + '">' + T.void + '</button>';
+      acts += proofBtns('donation_payment_id', r.id);
       return '<li><div><b>' + esc(who) + '</b> <span class="pill ' + esc(r.status) + '">' + esc(label(r.status)) + '</span><br><small class="muted">' + esc(r.doc_no || '') + ' · ' + esc(r.received_on) + ' · ' + esc(byId(L.modes, r.mode_id)) + '</small></div><div class="r"><b>' + money(r.amount) + '</b>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div></li>';
     }).join('');
     return form + '<ul class="rows big">' + (list || '<li class="muted">' + T.none + '</li>') + '</ul>';
@@ -122,7 +143,7 @@
 
   /* ============================================================ expenses */
   async function expenses() {
-    var rows = await D.expenses(S.year), L = S.lookups;
+    var rows = await D.expenses(S.year), L = S.lookups; S.att = await D.attachments();
     S.donors = can('expense.pay') ? await D.donors() : [];
     var form = can('expense.submit') ? '<details class="card"><summary>' + T.newExpense + '</summary><form id="expForm">' +
       '<label>' + T.category + '<select name="cat" required>' + L.expenseCategories.filter(function (c) { return c.is_active; }).map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('') + '</select></label>' +
@@ -137,6 +158,7 @@
       if (r.status === 'submitted' && can('expense.approve') && r.requested_by !== uid) acts += '<button data-a="eapprove" data-id="' + r.id + '">' + T.approve + '</button><button class="ghost" data-a="ereject" data-id="' + r.id + '">' + T.reject + '</button>';
       if ((r.status === 'approved') && can('expense.pay')) acts += '<button data-a="epay" data-id="' + r.id + '" data-amt="' + (Number(r.bill_amount) - paid).toFixed(2) + '">' + T.pay + '</button>';
       if (['draft', 'submitted', 'approved'].indexOf(r.status) >= 0 && (r.requested_by === uid || can('expense.void'))) acts += '<button class="ghost" data-a="ecancel" data-id="' + r.id + '">' + T.cancelExpense + '</button>';
+      acts += proofBtns('expense_id', r.id);
       return '<li><div><b>' + esc(r.description) + '</b> <span class="pill ' + esc(r.status) + '">' + esc(label(r.status)) + '</span><br><small class="muted">' + esc(r.doc_no || '') + ' · ' + esc(r.bill_date) + ' · ' + esc(r.expense_categories ? r.expense_categories.name : '') + (r.vendors ? ' · ' + esc(r.vendors.name) : '') + (r.auto_approved ? ' · ' + T.autoApproved : '') + '</small></div><div class="r"><b>' + money(r.bill_amount) + '</b><small class="muted">' + money(paid) + ' paid</small>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div></li>';
     }).join('');
     return form + '<ul class="rows big">' + (list || '<li class="muted">' + T.none + '</li>') + '</ul>';
@@ -200,6 +222,8 @@
     if (a === 'eapprove') return act(function () { return D.approveExpense(id, null); });
     if (a === 'ereject') { r = await ask(T.reject, T.reason, true); return r && act(function () { return D.rejectExpense(id, r); }); }
     if (a === 'ecancel') { r = await ask(T.cancelExpense, T.reason, true); return r && act(function () { return D.cancelExpense(id, r); }); }
+    if (a === 'padd') return proofDialog(btn.dataset.field, id);
+    if (a === 'pview') { try { window.open(await D.proofUrl(btn.dataset.path), '_blank', 'noopener'); } catch (e) { toast(nice(e), true); } return; }
     if (a === 'epay') return payDialog(id, btn.dataset.amt);
     if (a === 'uremove') { r = await ask(T.removeUser, T.reason, true); return r && act(function () { return D.removeUser(id, r); }); }
     if (a === 'icancel') { r = await ask(T.cancel, T.reason, true); return r && act(function () { return D.cancelInvite(id, r); }); }

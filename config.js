@@ -9,5 +9,5 @@ self.PF_CONFIG = {
   SUPABASE_URL: 'https://cgcwadfwdlrhzckuxnqc.supabase.co',
   SUPABASE_KEY: 'sb_publishable_elFNX4chmwz3cVcFrqNQPA_sPY6BprT',
   /** Keep in step with sw.js (./scripts/release.sh <version>). */
-  APP_VERSION: '2.0.0',
+  APP_VERSION: '2.1.0',
 };

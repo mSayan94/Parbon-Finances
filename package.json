@@ -1,6 +1,6 @@
 {
   "name": "parbon-finances",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Parbon Sanskritik Samity fund tracker — installable PWA frontend. Tooling only; the app itself ships as plain static files with no build step.",
   "type": "module",
