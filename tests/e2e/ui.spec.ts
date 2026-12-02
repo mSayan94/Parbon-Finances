@@ -80,3 +80,20 @@ test('share: the Share button and the quick-action chips are left out of the pic
   await mock(page, FULL); await page.goto('/home/'); await expect(page.getByText('Income received')).toBeVisible();
   await expect(page.locator('[data-no-capture]')).toHaveCount(2); // Share button + quick-action chips
 });
+
+test('view as: an admin previews another user read-only, and can exit', async ({ page }, info) => {
+  await mock(page, [...FULL, 'users.manage']); await page.goto('/account/');
+  await page.getByRole('button', { name: 'View as Other Person' }).click();
+  const banner = page.getByRole('status'); await expect(banner).toContainText('Viewing as Other Person (Role Two) · read only');
+  await page.goto('/home/'); await expect(page.getByRole('status')).toBeVisible(); // survives moving around and reloading
+  const scope = info.project.name === 'desktop' ? page.locator('aside[aria-label="Main"]') : page.locator('nav[aria-label="Main"]');
+  await expect(scope.getByRole('link', { name: 'Expenses' })).toHaveCount(0); // that user cannot see expenses
+  await expect(scope.getByRole('link', { name: 'Receipts' })).toBeVisible();
+  await page.getByRole('button', { name: 'Exit' }).click(); await expect(page.getByRole('status')).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Expenses' })).toBeVisible();
+});
+
+test('view as: people who may not manage users never see the picker', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/account/'); await expect(page.getByText('This phone')).toBeVisible();
+  await expect(page.getByText('View as another user')).toHaveCount(0);
+});

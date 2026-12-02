@@ -2,11 +2,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, setActiveOrg } from './supabase';
+import { supabase, setActiveOrg, setReadOnlyView } from './supabase';
 import { data } from './data';
 import { biometric } from './biometric';
 import { moneyFormatter } from './format';
-import type { Org, PendingWork, Settings, Year } from './types';
+import type { Org, PendingWork, Settings, ViewAs, Year } from './types';
 
 type Status = 'loading' | 'out' | 'locked' | 'in';
 interface Ctx {
@@ -18,6 +18,8 @@ interface Ctx {
   orgName: string; unlock: () => Promise<boolean>; signOut: () => Promise<void>; ready: boolean;
   /** First thing that failed while opening the app (network, permissions), so the loading screen can say so and offer a retry. */
   bootError: Error | null; retry: () => void;
+  /** An admin may preview another user's screens, read only. `perms`/`can` then reflect that user. */
+  viewAs: ViewAs | null; canViewAs: boolean; startViewAs: (v: ViewAs) => void; stopViewAs: () => void;
 }
 const C = createContext<Ctx | null>(null);
 export const useSession = () => { const v = useContext(C); if (!v) throw new Error('useSession outside provider'); return v; };
@@ -50,6 +52,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [qc]);
 
+  const [viewAs, setViewAs] = useState<ViewAs | null>(() => {
+    try { const v = sessionStorage.getItem('nidhi.viewas'); return v ? (JSON.parse(v) as ViewAs) : null; } catch { return null; }
+  });
   const uid = session?.user.id ?? null;
   const unlocked = !!session && !locked;
 
@@ -71,15 +76,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const year = useMemo(() => years.find((y) => y.id === yearId) ?? years.find((y) => y.id === ls.get(`nidhi.year.${oid}`))
     ?? years.find((y) => y.status === 'open') ?? years[0] ?? null, [years, yearId, oid]);
   const settings = useMemo<Settings>(() => settingsQ.data ?? {}, [settingsQ.data]);
-  const perms = useMemo(() => permsQ.data ?? [], [permsQ.data]);
+  const realPerms = useMemo(() => permsQ.data ?? [], [permsQ.data]);
+  const canViewAs = realPerms.includes('users.manage');
+  const viewing = canViewAs && viewAs && viewAs.userId !== uid ? viewAs : null;   // never honoured for someone who may not manage users
+  setReadOnlyView(!!viewing);                                                    // set during render, before any query in this pass runs
+  const perms = viewing ? viewing.perms : realPerms;
   const money = useMemo(() => moneyFormatter(settings), [settings]);
 
   const switchOrg = useCallback((id: string) => {
-    ls.set('nidhi.org', id); setYearId(null); setActiveOrg(id); qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'orgs' }); setOrgId(id);
+    ls.set('nidhi.org', id); try { sessionStorage.removeItem('nidhi.viewas'); } catch { /* ignore */ } setViewAs(null); setYearId(null); setActiveOrg(id); qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'orgs' }); setOrgId(id);
   }, [qc]);
   const setYear = useCallback((id: string) => { ls.set(`nidhi.year.${oid}`, id); setYearId(id); }, [oid]);
   const unlock = useCallback(async () => { const okk = await biometric.verify(); if (okk) setLocked(false); return okk; }, []);
-  const signOut = useCallback(async () => { await supabase.auth.signOut(); }, []);
+  const signOut = useCallback(async () => { try { sessionStorage.removeItem('nidhi.viewas'); } catch { /* ignore */ } setViewAs(null); setReadOnlyView(false); await supabase.auth.signOut(); }, []);
+  const startViewAs = useCallback((v: ViewAs) => {
+    try { sessionStorage.setItem('nidhi.viewas', JSON.stringify(v)); } catch { /* ignore */ }
+    setViewAs(v); void data.logViewAs('view_as.start', v.userId).catch(() => undefined);
+  }, []);
+  const stopViewAs = useCallback(() => {
+    const was = viewAs; try { sessionStorage.removeItem('nidhi.viewas'); } catch { /* ignore */ }
+    setViewAs(null); setReadOnlyView(false); if (was) void data.logViewAs('view_as.stop', was.userId).catch(() => undefined);
+  }, [viewAs]);
 
   const bootError = (orgsQ.error ?? yearsQ.error ?? permsQ.error ?? settingsQ.error) as Error | null;
   const retry = useCallback(() => { void qc.invalidateQueries(); }, [qc]);
@@ -99,7 +116,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     status, session, recovery, orgs, org, switchOrg, years, year, setYear, settings, perms,
     can: (...c) => c.every((x) => perms.includes(x)), canAny: (...c) => c.some((x) => perms.includes(x)),
     pending: pendingQ.data ?? [], money, orgName: typeof settings['org.name'] === 'string' ? (settings['org.name'] as string) : (org?.name ?? ''),
-    unlock, signOut, ready, bootError, retry,
+    unlock, signOut, ready, bootError, retry, viewAs: viewing, canViewAs, startViewAs, stopViewAs,
   };
   return <C.Provider value={value}>{children}</C.Provider>;
 }

@@ -10,3 +10,6 @@ export interface Totals {
 export interface CashFlowRow { month: string; received: number; paid: number; net: number; closing: number }
 export interface PendingWork { kind: string; subject_id: string }
 export type Settings = Record<string, unknown>;
+
+/** Another user whose screens an admin is previewing. Only their permissions are applied; nothing is written. */
+export interface ViewAs { userId: string; name: string; email: string | null; roles: string[]; perms: string[] }

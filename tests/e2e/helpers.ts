@@ -33,7 +33,7 @@ export const FIXTURE: Record<string, unknown> = {
       expenses: null, donation_payments: { doc_no: 'DON-1', amount: 400 }, sponsorship_payments: null, expense_payments: null }],
   v_account_balances: [{ account_id: 'a1', name: 'Account One', type: 'bank', balance: 900, is_active: true, sort_order: 1 }],
   account_transfers: [], v_advance_status: [], v_reconciliation_status: [], journal_entries: [], v_budget_position: [{ category_id: 'c1', category: 'Category One', approved_budget: 10000, actual: 2000, committed: 3000, available: 5000, utilisation: 0.5 }],
-  budget_lines: [], v_event_summary: [], v_restricted_funds: [], fund_allocations: [], platform_admins: [], roles: [], user_roles: [], user_invites: [], notifications: [],
+  budget_lines: [], v_event_summary: [], v_restricted_funds: [], fund_allocations: [], platform_admins: [], roles: [], user_roles: [{ user_id: 'u2', roles: { name: 'Role Two', role_permissions: [{ permission_code: 'donation.record' }, { permission_code: 'donor.read' }] } }], user_invites: [], notifications: [],
 };
 export const RPC: Record<string, unknown> = {
   my_pending_work: [{ kind: 'expense', subject_id: 'e1' }, { kind: 'expense', subject_id: 'e2' }],

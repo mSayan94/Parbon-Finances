@@ -7,6 +7,7 @@ import { CONFIG } from '@/lib/config';
 import { usePwa } from '@/components/pwa';
 import { Card, CardTitle, PageTitle } from '@/components/ui';
 import { ThemePicker } from '@/components/theme-toggle';
+import { ViewAsPicker } from '@/components/view-as';
 
 const btn = 'rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-onprimary';
 const row = 'flex items-center justify-between gap-3 py-3';
@@ -72,6 +73,7 @@ export default function Account() {
         </div>
         {msg && <p role="alert" className="mt-2 text-sm text-bad">{msg}</p>}
       </Card>
+      <ViewAsPicker />
       <button onClick={s.signOut} className="mt-4 rounded-xl bg-alt px-4 py-2 text-sm font-medium">Sign out</button>
     </>
   );
