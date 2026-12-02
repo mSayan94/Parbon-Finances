@@ -3,6 +3,8 @@
 \set vol1 '00000000-0000-0000-0000-000000000011'
 \set com1 '00000000-0000-0000-0000-000000000021'
 \set tre  '00000000-0000-0000-0000-000000000031'
+\set adm  '00000000-0000-0000-0000-000000000051'
+\set adm2 '00000000-0000-0000-0000-000000000052'
 
 -- A promise alone moves no money.
 select t.as_user(:'vol1');
@@ -28,7 +30,7 @@ select t.throws(format($$select public.pay_expense(%L, 1500, %L, %L, %L, date '2
   'only an approved expense', 'a donor''s direct payment still needs the expense to be approved first');
 select t.as_owner();
 select t.is((select balance_due from public.v_pledge_status where pledge_id = :'pl'), 4000.00, 'so the promise has not moved yet');
-select t.as_user(:'com1'); select public.approve_expense(:'ex');
+select t.as_user(:'adm'); select public.approve_expense(:'ex');
 select t.as_user(:'tre');
 select public.pay_expense(:'ex', 1500, :'m_cash', :'st_adv', :'f_donor', date '2026-03-03', :'d_asha', null, 'donor paid vendor') as epay \gset
 select t.as_owner();
@@ -57,7 +59,7 @@ select t.as_user(:'vol1');
 select public.create_sponsorship(:'y', :'spr', 10000) as sps \gset
 select public.record_sponsorship_payment(:'sps', 1000, :'m_cash', date '2026-03-05') as sp1 \gset
 select public.submit_expense(:'y', :'c_banq', :'v1', 'Catering paid by the sponsor', 3000, null, date '2026-03-06') as ex2 \gset
-select t.as_user(:'com1'); select public.approve_expense(:'ex2');
+select t.as_user(:'adm'); select public.approve_expense(:'ex2');
 select t.as_user(:'tre');
 select t.throws(format($$select public.pay_expense(%L, 2000, %L, %L, %L, date '2026-03-07', %L, null, 'x', %L)$$, :'ex2', :'m_cash', :'st_adv', :'f_donor', :'d_asha', :'spr'),
   'not both', 'a payment is by a donor or a sponsor, not both');

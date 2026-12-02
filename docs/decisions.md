@@ -43,6 +43,11 @@ first, then in `app_settings` / lookups (never in code).
 - Promises are separate from payments: donors via `set_pledge`, sponsors via `create_sponsorship`. Part payments are normal. Overpayment is allowed and flagged.
 - A donor who pays a vendor directly is counted against their pledge (derived from the posted expense payment, so voiding that payment restores the promise). The same applies to a sponsor paying a vendor directly (migration 032): it reduces what they promised, is booked as sponsorship income, and with several sponsorships in a year it is applied to the oldest first.
 
+## Approvers, push (2026-12-02, treasurer's decisions)
+
+- Only the Treasurer and Admin can approve expenses (`expense.approve`; the senior step `expense.approve_high` is Admin only). Committee no longer approves. There is no delegation; whoever holds the role approves. Never their own.
+- Reminders go out as **push notifications to phones only** (Android or iOS installed app). No email. Desktop browsers cannot register.
+
 ## Still open
 
 - Real users and their roles (needed for Phase 2).

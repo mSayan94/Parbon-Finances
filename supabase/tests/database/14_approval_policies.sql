@@ -5,6 +5,7 @@
 \set com2 '00000000-0000-0000-0000-000000000022'
 \set tre  '00000000-0000-0000-0000-000000000031'
 \set adm  '00000000-0000-0000-0000-000000000051'
+\set adm2 '00000000-0000-0000-0000-000000000052'
 
 -- The admin writes the policy (a treasurer cannot).
 select t.as_user(:'tre');
@@ -37,11 +38,11 @@ select t.as_user(:'vol1');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'flowers', 5000, 'I-2', date '2026-03-02') as e_small \gset
 select t.as_owner();
 select t.is((select status from public.expenses where id = :'e_small'), 'submitted', 'a small expense waits for approval');
-select t.as_user(:'com1');
+select t.as_user(:'tre');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'own claim', 5000, 'I-3', date '2026-03-02') as e_own \gset
 select t.throws(format($$select public.approve_expense(%L)$$, :'e_own'), 'maker-checker', 'nobody approves their own expense');
 select t.as_owner();
-select t.as_user(:'com2'); select public.approve_expense(:'e_small'); select t.as_owner();
+select t.as_user(:'adm2'); select public.approve_expense(:'e_small'); select t.as_owner();
 select t.is((select status from public.expenses where id = :'e_small'), 'approved', 'one approval is enough for a small expense');
 
 -- Medium: two sequential steps; the high step cannot go first.
@@ -52,21 +53,21 @@ select t.as_user(:'tre');
 select public.approve_expense(:'e_med');
 select t.as_owner();
 select t.is((select status from public.expenses where id = :'e_med'), 'submitted', 'step 1 alone does not approve');
-select t.as_user(:'com1'); select public.approve_expense(:'e_med'); select t.as_owner();
+select t.as_user(:'adm'); select public.approve_expense(:'e_med'); select t.as_owner();
 select t.is((select status from public.expenses where id = :'e_med'), 'approved', 'step 2 completes approval');
 select t.is((select array_agg(step_no order by step_no) from public.expense_approvals where expense_id = :'e_med'), array[1, 2], 'each approval is recorded against its step');
 
--- Large: two committee approvals.
+-- Large: two admin approvals.
 select t.as_user(:'vol1');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'pandal', 60000, 'I-5', date '2026-03-02') as e_big \gset
 select t.as_owner();
 select t.as_user(:'tre');
-select t.throws(format($$select public.approve_expense(%L)$$, :'e_big'), 'available to you', 'the treasurer cannot approve a committee-level expense');
+select t.throws(format($$select public.approve_expense(%L)$$, :'e_big'), 'available to you', 'the treasurer cannot approve an admin-level expense');
 select t.as_owner();
-select t.as_user(:'com1'); select public.approve_expense(:'e_big'); select t.as_owner();
-select t.is((select status from public.expenses where id = :'e_big'), 'submitted', 'one committee approval of two is not enough');
-select t.as_user(:'com2'); select public.approve_expense(:'e_big'); select t.as_owner();
-select t.is((select status from public.expenses where id = :'e_big'), 'approved', 'two committee approvals approve it');
+select t.as_user(:'adm'); select public.approve_expense(:'e_big'); select t.as_owner();
+select t.is((select status from public.expenses where id = :'e_big'), 'submitted', 'one admin approval of two is not enough');
+select t.as_user(:'adm2'); select public.approve_expense(:'e_big'); select t.as_owner();
+select t.is((select status from public.expenses where id = :'e_big'), 'approved', 'two admin approvals approve it');
 
 -- Unplanned: stricter approval, applied before any decision.
 select t.as_user(:'vol1');
@@ -77,18 +78,18 @@ select t.as_user(:'vol1');
 select public.classify_expense(:'e_unp', false, 'not in the plan', null, null, false);
 select t.as_owner();
 select t.is((select version from public.expense_approval_plans where expense_id = :'e_unp' and is_current), 2, 'classifying as unplanned re-plans');
-select t.is((select (steps -> 0 ->> 'permission') from public.expense_approval_plans where expense_id = :'e_unp' and is_current), 'expense.approve_high', 'the unplanned plan asks for committee approval');
+select t.is((select (steps -> 0 ->> 'permission') from public.expense_approval_plans where expense_id = :'e_unp' and is_current), 'expense.approve_high', 'the unplanned plan asks for admin approval');
 select t.is((select count(*)::int from public.expense_approval_plans where expense_id = :'e_unp'), 2, 'the first plan is kept as history');
 select t.as_user(:'tre');
 select t.throws(format($$select public.approve_expense(%L)$$, :'e_unp'), 'available to you', 'the treasurer cannot approve an unplanned expense');
 select t.as_owner();
-select t.as_user(:'com1'); select public.approve_expense(:'e_unp'); select t.as_owner();
-select t.is((select status from public.expenses where id = :'e_unp'), 'approved', 'a committee member approves it');
+select t.as_user(:'adm'); select public.approve_expense(:'e_unp'); select t.as_owner();
+select t.is((select status from public.expenses where id = :'e_unp'), 'approved', 'an admin approves it');
 -- Once decisions exist, a stricter classification is refused.
 select t.as_user(:'vol1');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'late', 3000, 'I-7', date '2026-03-02') as e_late \gset
 select t.as_owner();
-select t.as_user(:'com2'); select public.approve_expense(:'e_late'); select t.as_owner();
+select t.as_user(:'adm2'); select public.approve_expense(:'e_late'); select t.as_owner();
 select t.as_user(:'vol1');
 select t.as_owner();
 

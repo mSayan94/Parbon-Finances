@@ -5,6 +5,7 @@
 \set com2 '00000000-0000-0000-0000-000000000022'
 \set tre  '00000000-0000-0000-0000-000000000031'
 \set adm  '00000000-0000-0000-0000-000000000051'
+\set adm2 '00000000-0000-0000-0000-000000000052'
 
 create function t.proof(p_kind uuid, p_n text) returns jsonb language sql as $$
   select jsonb_build_object('kind_id', p_kind, 'storage_path', 'x/' || p_n || '.webp', 'file_name', p_n || '.webp', 'mime', 'image/webp', 'size_bytes', 1000, 'sha256', repeat('a', 64)) $$;
@@ -48,11 +49,11 @@ update public.settings set value = 'true' where key = 'proof.required.sponsorshi
 select t.as_user(:'vol1');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'Needs a bill', 3000, null, date '2026-03-01') as e1 \gset
 select public.submit_expense(:'y', :'c_idol', :'v1', 'Small, auto approved', 1500, null, date '2026-03-01') as e2 \gset
-select t.as_user(:'com1');
+select t.as_user(:'adm');
 select t.throws(format($$select public.approve_expense(%L)$$, :'e1'), 'proof is required', 'an expense cannot be approved without its bill');
 select t.as_user(:'vol1');
 select public.attach_proof(:'k_bill', 'x/e1.webp', 'e1.webp', 'image/webp', 1000, repeat('c', 64), null, :'e1') is not null;
-select t.as_user(:'com1');
+select t.as_user(:'adm');
 select public.approve_expense(:'e1');
 select t.as_owner();
 select t.is((select status from public.expenses where id = :'e1'), 'approved', 'with the bill, the expense is approved');
@@ -73,17 +74,17 @@ select t.as_user(:'vol1');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'Waiting for approval', 4000, null, date '2026-03-03') as e3 \gset
 select public.attach_proof(:'k_bill', 'x/e3.webp', 'e3.webp', 'image/webp', 1000, repeat('e', 64), null, :'e3') is not null;
 select t.is((select count(*)::int from public.my_pending_work() where kind = 'expense'), 0, 'the person who submitted it is not asked to approve it');
-select t.as_user(:'com2');
-select t.is((select count(*)::int from public.my_pending_work() where kind = 'expense'), 1, 'a committee member sees the expense waiting');
+select t.as_user(:'adm2');
+select t.is((select count(*)::int from public.my_pending_work() where kind = 'expense'), 1, 'an approver sees the expense waiting');
 select t.is((select count(*)::int from public.my_pending_work() where kind <> 'expense'), 0, 'receipts never wait, so only expenses are ever pending');
 select t.as_owner();
 select set_config('request.jwt.claims', '', true);
 
 select t.ok(app.send_approval_reminders() >= 2, 'the reminder run notifies the people who have something waiting');
 select t.is(app.send_approval_reminders(), 0, 'running again straight away sends nothing (the interval has not passed)');
-select t.as_user(:'com2');
+select t.as_user(:'adm2');
 select t.is((select (counts ->> 'expenses')::int from public.notifications where kind = 'approval_reminder' and dismissed_at is null), 1, 'the reminder says how many expenses wait');
-select t.is((select count(*)::int from public.notifications where user_id <> :'com2'), 0, 'nobody reads anyone else''s reminders');
+select t.is((select count(*)::int from public.notifications where user_id <> :'adm2'), 0, 'nobody reads anyone else''s reminders');
 select t.as_user(:'vol1');
 select t.is((select count(*)::int from public.notifications where counts ->> 'expenses' <> '0'), 0, 'the submitter has no expense reminder');
 select t.as_owner();
@@ -91,7 +92,7 @@ select set_config('request.jwt.claims', '', true);
 
 update public.notifications set created_at = created_at - interval '3 hours';
 select t.ok(app.send_approval_reminders() >= 2, 'after the interval the reminder is sent again');
-select t.is((select count(*)::int from public.notifications where user_id = :'com2' and kind = 'approval_reminder' and dismissed_at is null), 1, 'the old unread reminder is replaced, not piled up');
+select t.is((select count(*)::int from public.notifications where user_id = :'adm2' and kind = 'approval_reminder' and dismissed_at is null), 1, 'the old unread reminder is replaced, not piled up');
 
 update public.settings set value = '4' where key = 'reminder.interval_hours';
 update public.notifications set created_at = created_at - interval '3 hours';
@@ -100,14 +101,14 @@ update public.settings set value = 'false' where key = 'reminder.enabled';
 update public.notifications set created_at = created_at - interval '5 hours';
 select t.is(app.send_approval_reminders(), 0, 'reminders can be switched off');
 update public.settings set value = 'true' where key = 'reminder.enabled';
-select t.as_user(:'com2');
+select t.as_user(:'adm2');
 select t.ok(public.mark_notifications_read() >= 1, 'a person can mark their reminders read');
 select t.is((select count(*)::int from public.notifications where read_at is null), 0, 'and none are left unread');
 select t.as_owner();
 select set_config('request.jwt.claims', '', true);
 
 -- everything handled: nothing left to remind about
-select t.as_user(:'com1'); select public.approve_expense(:'e3');
+select t.as_user(:'adm'); select public.approve_expense(:'e3');
 select t.as_owner();
 select set_config('request.jwt.claims', '', true);
 update public.notifications set created_at = created_at - interval '9 hours';

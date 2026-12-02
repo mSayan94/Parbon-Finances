@@ -23,10 +23,10 @@ insert into public.document_kinds (kind, prefix, padding, reset_per_year) values
 
 insert into public.roles (name, description, is_system_admin) values
   ('volunteer', 'Records donations and submits expenses; sees totals and their own entries', false),
-  ('committee', 'Volunteer, plus verifies and approves (never their own)', false),
-  ('treasurer', 'Verifies, approves, pays and posts; voids with a reason; reads the audit log', false),
+  ('committee', 'Volunteer, plus read access to all money', false),
+  ('treasurer', 'Approves (never their own), pays and posts; voids with a reason; reads the audit log', false),
   ('auditor',   'Read-only on everything, including the audit log', false),
-  ('admin',     'Manages users, roles, lists and settings; read-only on money', true);
+  ('admin',     'Manages users, roles, lists and settings; approves expenses (never their own); otherwise read-only on money', true);
 
 -- role -> permissions
 insert into public.role_permissions (role_id, permission_code)
@@ -36,7 +36,7 @@ select r.id, p.code from (values
 
   ('committee', 'donor.read'), ('committee', 'donor.write'), ('committee', 'vendor.write'),
   ('committee', 'donation.record'), ('committee', 'expense.submit'), ('committee', 'proof.upload'), ('committee', 'totals.read'),
-  ('committee', 'donation.verify'), ('committee', 'expense.approve'), ('committee', 'budget.approve'), ('committee', 'money.read_all'),
+  ('committee', 'donation.verify'), ('committee', 'budget.approve'), ('committee', 'money.read_all'),
 
   ('treasurer', 'donor.read'), ('treasurer', 'donor.write'), ('treasurer', 'vendor.write'),
   ('treasurer', 'donation.record'), ('treasurer', 'expense.submit'), ('treasurer', 'proof.upload'), ('treasurer', 'totals.read'),
@@ -51,12 +51,12 @@ select r.id, p.code from (values
 
   -- Nidhi (Releases 1-3)
   ('volunteer', 'sponsorship.record'),
-  ('committee', 'sponsorship.record'), ('committee', 'sponsorship.verify'), ('committee', 'report.read'), ('committee', 'expense.approve_high'),
+  ('committee', 'sponsorship.record'), ('committee', 'sponsorship.verify'), ('committee', 'report.read'),
   ('treasurer', 'sponsorship.record'), ('treasurer', 'sponsorship.verify'), ('treasurer', 'sponsorship.void'), ('treasurer', 'event.manage'),
   ('treasurer', 'fund.manage'), ('treasurer', 'journal.post'), ('treasurer', 'account.transfer'), ('treasurer', 'advance.manage'),
   ('treasurer', 'reconcile.manage'), ('treasurer', 'report.read'),
   ('auditor', 'report.read'),
-  ('admin', 'org.manage'), ('admin', 'event.manage'), ('admin', 'policy.manage'), ('admin', 'report.read'), ('admin', 'report.publish')
+  ('admin', 'expense.approve'), ('admin', 'expense.approve_high'), ('admin', 'org.manage'), ('admin', 'event.manage'), ('admin', 'policy.manage'), ('admin', 'report.read'), ('admin', 'report.publish')
 ) as v(role_name, code)
 join public.roles r on r.name = v.role_name
 join public.permissions p on p.code = v.code;

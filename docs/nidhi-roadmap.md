@@ -16,8 +16,8 @@ Source spec: `Project Nidhi (নিধি).md`. Decisions made with the treasure
 
 ## Status by release (honest)
 
-Legend: **DB** = schema, rules and functions, tested on a scratch Postgres (`npm run test:db`, 434 assertions).
-No release has any UI in the new stack yet. Migrations 022-027 are **applied to the dev project** (books reconcile: 340 cash-book entries, 340 balanced journals, 0 failing checks); 031 and 032 too; 028-032 are applied.
+Legend: **DB** = schema, rules and functions, tested on a scratch Postgres (`npm run test:db`, 456 assertions).
+No release has any UI in the new stack yet. Migrations 022-027 are **applied to the dev project** (books reconcile: 340 cash-book entries, 340 balanced journals, 0 failing checks); 031-034 too; 028-034 are applied.
 
 | Release | Item | State |
 |---|---|---|
@@ -36,14 +36,15 @@ No release has any UI in the new stack yet. Migrations 022-027 are **applied to 
 | 2 | Budget available = approved - actual - committed (026) | DB done |
 | 2 | Duplicate-expense and missing-receipt flags (027) | DB done (flags only) |
 | 2 | Approver reminders: everyone with an expense to approve or a donation/sponsorship payment to verify is notified every 2 hours (interval and on/off are settings) until the queue is empty (029) | DB done. Notifications are rows (`notifications`); showing them in the app and sending email/push is not built. Needs pg_cron to run hourly (scheduled automatically where the extension exists) |
-| 2 | Delegated approvals, request-more-information | **Not built** |
+| 2 | Only Treasurer and Admin approve (no delegation); push reminders to phones only: subscriptions, outbox, sender function `supabase/functions/send-push` (033) | DB done and applied. The sender is written but **not deployed or tested on a phone** (needs VAPID keys and a schedule). The app must register the phone |
+| 2 | Request-more-information | Not built (a possible later addition) |
 | 2 | Proof mandatory for donations, sponsorship payments and expenses, enforced on verify/approve/pay; per-kind switch in settings; sponsorship payments can now carry proof (028) | DB done. The legacy PWA has no upload step for sponsorship payments (it has none for sponsorships at all) |
 | 3 | Year carry-forward: a new year opens with the previous closing balance of every account; gap view and sync if the previous year changes; fund opening/closing by year (030) | DB done |
 | 2 | Documents UI, internal dashboards beyond the existing totals | **Not built** |
 | 3 | Chart of accounts, balanced append-only journals, auto-journal of every cash-book entry, idempotent posting, reversals, manual journals (024) | DB done |
 | 3 | Transfers (not income/expense), volunteer advances and settlements (025) | DB done |
 | 3 | Bank statement import (rows), auto/manual matching with history, duplicate lines, close only when it adds up (025) | DB done. CSV parsing/column mapping is a client job and is not built |
-| 3 | Income & expenditure, balance sheet, trial balance, books-integrity view (024) | DB done. Cash-flow, event-wise, payables, restricted-fund and year-on-year reports: not built |
+| 3 | Income & expenditure, balance sheet, trial balance, books-integrity view (024) | DB done. Cash-flow, event-wise, payables, restricted-fund and year-on-year reports: DB done (034); no screens yet |
 | 3 | Period locking | Uses the existing closed-year lock; no finer periods |
 | 3 | Bank-charge/interest reconciliation adjustments | **Not built** |
 

@@ -4,6 +4,7 @@
 \set com2 '00000000-0000-0000-0000-000000000022'
 \set tre  '00000000-0000-0000-0000-000000000031'
 \set adm  '00000000-0000-0000-0000-000000000051'
+\set adm2 '00000000-0000-0000-0000-000000000052'
 
 -- Up to the threshold (2000): no approval step.
 select t.as_user(:'vol1');
@@ -19,13 +20,13 @@ select t.is((select doc_no from public.expenses where id = :'e2'), 'EXP-2026-000
 select t.as_user(:'vol1');
 select t.throws(format($$select public.approve_expense(%L)$$, :'e2'), 'permission denied', 'a volunteer cannot approve');
 select t.as_owner();
-select t.as_user(:'com1');
-select public.submit_expense(:'y', :'c_banq', :'v1', 'Committee bill', 5000, 'INV3', date '2026-03-01') as e3 \gset
+select t.as_user(:'tre');
+select public.submit_expense(:'y', :'c_banq', :'v1', 'Treasurer bill', 5000, 'INV3', date '2026-03-01') as e3 \gset
 select t.throws(format($$select public.approve_expense(%L)$$, :'e3'), 'maker-checker', 'you cannot approve your own expense');
 select public.approve_expense(:'e2', 'ok');
 select t.as_owner();
 select t.is((select status from public.expenses where id = :'e2'), 'approved', 'one approval is enough by default');
-select t.as_user(:'com1');
+select t.as_user(:'adm');
 select t.throws(format($$select public.approve_expense(%L)$$, :'e2'), 'only a submitted', 'an approved expense cannot be approved again');
 select t.as_owner();
 
@@ -37,12 +38,12 @@ select t.is((select value #>> '{}' from public.settings where key = 'approval.re
 select t.as_user(:'vol1');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'Needs two', 3000, null, date '2026-03-01') as e4 \gset
 select t.as_owner();
-select t.as_user(:'com1'); select public.approve_expense(:'e4'); select t.as_owner();
+select t.as_user(:'adm'); select public.approve_expense(:'e4'); select t.as_owner();
 select t.is((select status from public.expenses where id = :'e4'), 'submitted', 'still waiting after one of two approvals');
-select t.as_user(:'com1');
+select t.as_user(:'adm');
 select t.throws(format($$select public.approve_expense(%L)$$, :'e4'), 'duplicate', 'the same approver cannot count twice');
 select t.as_owner();
-select t.as_user(:'com2'); select public.approve_expense(:'e4'); select t.as_owner();
+select t.as_user(:'adm2'); select public.approve_expense(:'e4'); select t.as_owner();
 select t.is((select status from public.expenses where id = :'e4'), 'approved', 'approved after two distinct approvers');
 
 -- Reject and cancel.
@@ -52,7 +53,7 @@ select public.submit_expense(:'y', :'c_idol', :'v1', 'To cancel', 4000, null, da
 select public.cancel_expense(:'e6', 'not needed');
 select t.as_owner();
 select t.is((select status from public.expenses where id = :'e6'), 'cancelled', 'the requester can withdraw their own expense');
-select t.as_user(:'com1');
+select t.as_user(:'adm');
 select t.throws(format($$select public.reject_expense(%L, '')$$, :'e5'), 'reason', 'rejecting needs a reason');
 select public.reject_expense(:'e5', 'duplicate bill');
 select t.as_owner();

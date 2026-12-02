@@ -8,7 +8,7 @@ select t.ok(public.my_permissions() @> array['totals.read'], 'volunteer sees tot
 select t.as_owner();
 
 select t.as_user('00000000-0000-0000-0000-000000000021');
-select t.ok(app.has_permission('donation.verify') and app.has_permission('expense.approve'), 'committee verifies and approves');
+select t.ok(not app.has_permission('expense.approve'), 'committee can no longer approve expenses (only treasurer and admin)');
 select t.ok(not app.has_permission('expense.pay') and not app.has_permission('donation.void'), 'committee cannot pay or void');
 select t.as_owner();
 
