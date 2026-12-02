@@ -41,7 +41,7 @@ first, then in `app_settings` / lookups (never in code).
 - A donation or sponsorship payment is recorded and posted to the cash book in one step. There is no "pending" and no verifier. This **replaces non-negotiable 3 (maker-checker) for receipts only**; expenses keep approval by someone other than the requester.
 - Proof is mandatory and arrives with the receipt (`p_proof`), so a receipt cannot exist without it. A mistake is corrected by voiding (a reversing cash-book entry).
 - Promises are separate from payments: donors via `set_pledge`, sponsors via `create_sponsorship`. Part payments are normal. Overpayment is allowed and flagged.
-- A donor who pays a vendor directly is counted against their pledge (derived from the posted expense payment, so voiding that payment restores the promise). Not done for sponsors.
+- A donor who pays a vendor directly is counted against their pledge (derived from the posted expense payment, so voiding that payment restores the promise). The same applies to a sponsor paying a vendor directly (migration 032): it reduces what they promised, is booked as sponsorship income, and with several sponsorships in a year it is applied to the oldest first.
 
 ## Still open
 

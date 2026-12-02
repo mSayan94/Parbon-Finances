@@ -16,8 +16,8 @@ Source spec: `Project Nidhi (নিধি).md`. Decisions made with the treasure
 
 ## Status by release (honest)
 
-Legend: **DB** = schema, rules and functions, tested on a scratch Postgres (`npm run test:db`, 426 assertions).
-No release has any UI in the new stack yet. Migrations 022-027 are **applied to the dev project** (books reconcile: 340 cash-book entries, 340 balanced journals, 0 failing checks); 031 too; 028-031 are applied.
+Legend: **DB** = schema, rules and functions, tested on a scratch Postgres (`npm run test:db`, 434 assertions).
+No release has any UI in the new stack yet. Migrations 022-027 are **applied to the dev project** (books reconcile: 340 cash-book entries, 340 balanced journals, 0 failing checks); 031 and 032 too; 028-032 are applied.
 
 | Release | Item | State |
 |---|---|---|
@@ -27,6 +27,7 @@ No release has any UI in the new stack yet. Migrations 022-027 are **applied to 
 | 1 | Financial years | Exist as `puja_years`; no rename |
 | 1 | Next.js app, sign-in, org switcher, PWA shell, org settings screens | **Not started** |
 | 2 | Donations and sponsorship payments post to the cash book the moment they are recorded (no pending, no verifier); proof must come with them; part payments; a donor paying a vendor directly reduces their promise (031) | DB done, applied to dev. Old app updated (proof fields on donation forms); not tested in a browser |
+| 2 | A sponsor paying a vendor directly reduces their commitment, like a donor (032) | DB done, applied to dev. No screen in the old app (it has no sponsorship screens) |
 | 2 | Pledges, expenses, maker-checker on expenses, budgets | DB done (pre-Nidhi) |
 | 2 | Funds (restricted/unrestricted/contingency), event allocations with history, fund designation (023) | DB done |
 | 2 | Planned/unplanned/emergency classification; restricted money blocked for unrelated purposes (023) | DB done |

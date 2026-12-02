@@ -47,4 +47,32 @@ select t.as_user(:'vol1');
 select public.record_donation(:'y', :'d_asha', 4500, :'m_cash', date '2026-03-04') as pay2 \gset
 select t.as_owner();
 select t.is((select status from public.v_pledge_status where pledge_id = :'pl'), 'overpaid', 'more than promised is shown as overpaid');
+
+-- ---------------------------------------------------------------- the same for a sponsor paying a vendor directly
+select t.as_user(:'vol1');
+insert into public.sponsors (name) values ('Direct Sweets');
+select t.as_owner();
+select id as spr from public.sponsors where name = 'Direct Sweets' \gset
+select t.as_user(:'vol1');
+select public.create_sponsorship(:'y', :'spr', 10000) as sps \gset
+select public.record_sponsorship_payment(:'sps', 1000, :'m_cash', date '2026-03-05') as sp1 \gset
+select public.submit_expense(:'y', :'c_banq', :'v1', 'Catering paid by the sponsor', 3000, null, date '2026-03-06') as ex2 \gset
+select t.as_user(:'com1'); select public.approve_expense(:'ex2');
+select t.as_user(:'tre');
+select t.throws(format($$select public.pay_expense(%L, 2000, %L, %L, %L, date '2026-03-07', %L, null, 'x', %L)$$, :'ex2', :'m_cash', :'st_adv', :'f_donor', :'d_asha', :'spr'),
+  'not both', 'a payment is by a donor or a sponsor, not both');
+select t.throws(format($$select public.pay_expense(%L, 2000, %L, %L, %L, date '2026-03-07', null, null, 'x', %L)$$, :'ex2', :'m_cash', :'st_adv', :'f_bank', :'spr'),
+  'only be given for a payment made directly', 'a sponsor cannot be named on an ordinary payment');
+select public.pay_expense(:'ex2', 2000, :'m_cash', :'st_adv', :'f_donor', date '2026-03-07', null, null, 'sponsor paid caterer', :'spr') as ep2 \gset
+select t.as_owner();
+select t.is((select outstanding from public.v_sponsorship_status where sponsorship_id = :'sps'), 7000.00, 'the sponsor''s direct payment is deducted from what they promised');
+select t.is((select received from public.v_sponsorship_status where sponsorship_id = :'sps'), 3000.00, 'and counts as received from them (1000 to us + 2000 to the caterer)');
+select t.is((select paid_to_vendors from public.v_sponsorship_status where sponsorship_id = :'sps'), 2000.00, 'the view shows how much went straight to vendors');
+select t.is((select count(*)::int from public.v_books_integrity where not ok), 0, 'the double-entry books still balance');
+select t.ok(exists (select 1 from public.journal_lines jl join public.journal_entries je on je.id = jl.entry_id join public.ledger_accounts la on la.id = jl.ledger_account_id
+                     where je.source_id = :'ep2' and la.system_key = 'sponsorship_income'), 'it is booked as sponsorship income, not donation income');
+select t.as_user(:'tre');
+select public.void_expense_payment(:'ep2', 'wrong sponsor');
+select t.as_owner();
+select t.is((select outstanding from public.v_sponsorship_status where sponsorship_id = :'sps'), 9000.00, 'voiding it restores the promise');
 rollback;
