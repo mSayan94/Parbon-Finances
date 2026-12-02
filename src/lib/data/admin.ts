@@ -8,7 +8,24 @@ export interface RuleStep { id: string; rule_id: string; step_no: number; permis
 export interface AuditRow { id: number; occurred_at: string; actor_user_id: string | null; action: string; table_name: string; record_id: string | null; reason: string | null; changed_fields: string[] | null }
 export interface Notice { id: string; kind: string; title: string; body: string | null; created_at: string; read_at: string | null }
 
+export interface ViewAsCandidate { userId: string; name: string; email: string | null; status: string; roles: string[]; perms: string[] }
+
 export const admin = {
+  /** Everyone in this organisation with the roles they hold and what those roles allow, for the admin's "View as" picker. */
+  async viewAsCandidates(): Promise<ViewAsCandidate[]> {
+    const [people, rows] = await Promise.all([
+      supabase.from('profiles').select('id,full_name,email,status').order('full_name'),
+      supabase.from('user_roles').select('user_id,roles(name,role_permissions(permission_code))').is('revoked_at', null),
+    ]);
+    const held = new Map<string, { roles: string[]; perms: Set<string> }>();
+    (ok(rows) as unknown as { user_id: string; roles: { name: string; role_permissions: { permission_code: string }[] } | null }[]).forEach((r) => {
+      if (!r.roles) return; const h = held.get(r.user_id) ?? { roles: [], perms: new Set<string>() };
+      h.roles.push(r.roles.name); r.roles.role_permissions.forEach((p) => h.perms.add(p.permission_code)); held.set(r.user_id, h);
+    });
+    return (ok(people) as unknown as { id: string; full_name: string; email: string | null; status: string }[]).filter((p) => held.has(p.id)).map((p) => ({
+      userId: p.id, name: p.full_name || p.email || 'Unnamed', email: p.email, status: p.status, roles: held.get(p.id)!.roles, perms: [...held.get(p.id)!.perms] }));
+  },
+  async logViewAs(type: 'view_as.start' | 'view_as.stop', targetUserId: string) { ok(await supabase.rpc('log_event', { p_type: type, p_detail: { target_user_id: targetUserId } })); },
   async roles() { return ok(await supabase.from('roles').select('id,name,description,is_system_admin,is_active').order('name')) as unknown as Role[]; },
   async permissions() { return ok(await supabase.from('permissions').select('code,description').order('code')) as unknown as { code: string; description: string }[]; },
   async rolePermissions() { return ok(await supabase.from('role_permissions').select('role_id,permission_code')) as unknown as { role_id: string; permission_code: string }[]; },

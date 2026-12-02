@@ -8,6 +8,7 @@ import { useSession } from '@/lib/session';
 import { NAV } from './nav';
 import { Bell_ } from './bell';
 import { ThemeToggle } from './theme-toggle';
+import { ViewAsBanner } from './view-as';
 import { t } from '@/lib/i18n';
 
 function useNav() {
@@ -130,9 +131,10 @@ function BottomBar() {
 export function Shell({ children }: { children: ReactNode }) {
   const s = useSession();
   return (
-    <div className="min-h-dvh lg:pl-[16.5rem]">
+    <div className="min-h-dvh lg:pl-[16.5rem]" style={{ ['--banner-h' as string]: s.viewAs ? '2rem' : '0px' }}>
       <Rail />
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 backdrop-blur lg:hidden">
+      <ViewAsBanner />
+      <header className="sticky top-[var(--banner-h)] z-20 flex items-center justify-between gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 backdrop-blur lg:hidden">
         <div className="min-w-0"><div className="font-extrabold tracking-tight text-primary">নিধি</div><div className="truncate text-xs text-muted">{s.orgName}</div></div>
         <div className="flex items-center gap-1.5"><Switchers /><ThemeToggle /><Bell_ /></div>
       </header>
