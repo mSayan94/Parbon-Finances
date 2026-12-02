@@ -2,15 +2,15 @@ import type { ReactNode } from 'react';
 import clsx from 'clsx';
 
 export const Card = ({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) => (
-  <section className={clsx('glass rise p-4 sm:p-5', className)} style={{ animationDelay: `${delay}ms` }}>{children}</section>
+  <section className={clsx('glass rise p-3 sm:p-4', className)} style={{ animationDelay: `${delay}ms` }}>{children}</section>
 );
 export const CardTitle = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
-  <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold tracking-wide text-muted uppercase">{children}</h2>{right}</div>
+  <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-[11px] font-semibold tracking-wider text-muted uppercase">{children}</h2>{right}</div>
 );
 export const Skeleton = ({ className }: { className?: string }) => <div className={clsx('sk', className)} aria-hidden />;
 export const PageTitle = ({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) => (
-  <div className="mb-4 flex items-end justify-between gap-3">
-    <div><h1 className="text-2xl font-bold tracking-tight">{title}</h1>{sub && <p className="text-sm text-muted">{sub}</p>}</div>{right}
+  <div className="mb-3 flex items-end justify-between gap-3">
+    <div><h1 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>{sub && <p className="text-xs text-muted sm:text-sm">{sub}</p>}</div>{right}
   </div>
 );
 export function Pill({ tone = 'neutral', children }: { tone?: 'good' | 'bad' | 'warn' | 'neutral'; children: ReactNode }) {
@@ -36,11 +36,11 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
   return (
     <div role="tablist" className="no-scrollbar mb-4 flex gap-1 overflow-x-auto rounded-2xl bg-alt p-1">
       {items.map((i) => <button key={i.id} role="tab" aria-selected={value === i.id} onClick={() => onChange(i.id)}
-        className={clsx('shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition', value === i.id ? 'bg-surface text-primary shadow-sm' : 'text-muted')}>{i.label}</button>)}
+        className={clsx('shrink-0 rounded-xl px-3.5 py-1.5 text-sm font-semibold transition', value === i.id ? 'bg-surface text-primary shadow-sm' : 'text-muted')}>{i.label}</button>)}
     </div>
   );
 }
 export function Stat({ label, value, tone }: { label: string; value: string; tone?: 'good' | 'bad' | 'warn' }) {
-  return <div className="rounded-2xl bg-alt p-3"><div className="text-xs text-muted">{label}</div><div className={clsx('font-bold tabular-nums', tone === 'good' && 'text-good', tone === 'bad' && 'text-bad', tone === 'warn' && 'text-warn')}>{value}</div></div>;
+  return <div className="rounded-xl bg-alt px-2.5 py-2"><div className="text-[11px] text-muted">{label}</div><div className={clsx('font-bold tabular-nums', tone === 'good' && 'text-good', tone === 'bad' && 'text-bad', tone === 'warn' && 'text-warn')}>{value}</div></div>;
 }
 export const Back = ({ href, label = 'Back' }: { href: string; label?: string }) => <a href={href} className="mb-2 inline-block text-sm text-muted hover:text-ink">← {label}</a>;

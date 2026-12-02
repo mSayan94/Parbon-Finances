@@ -14,9 +14,9 @@ test('a signed-out visit to a screen goes to sign-in', async ({ page }) => { awa
 
 test('signed in: Home shows the dashboard from the database, with no horizontal scroll', async ({ page }, info) => {
   await mock(page, FULL); await page.goto('/home/');
-  await expect(page.getByText('Closing balance')).toBeVisible();
+  await expect(page.getByText('Income received')).toBeVisible();
   await expect(page.getByText('$500.00').first()).toBeVisible(); // currency comes from settings
-  await expect(page.getByText('2 waiting for your approval')).toBeVisible();
+  await expect(page.getByText('2 expenses waiting for your approval')).toBeVisible();
   expect(await noOverflow(page)).toBe(true);
   const rail = page.locator('aside[aria-label="Main"]'); const bar = page.locator('nav[aria-label="Main"]');
   if (info.project.name === 'desktop') { await expect(rail).toBeVisible(); await expect(bar).toBeHidden(); } else { await expect(bar).toBeVisible(); await expect(rail).toBeHidden(); }
@@ -24,7 +24,7 @@ test('signed in: Home shows the dashboard from the database, with no horizontal 
 
 test('navigation shows only what the permissions allow', async ({ page }, info) => {
   await mock(page, ['totals.read', 'donation.record', 'donor.read']); await page.goto('/home/');
-  await expect(page.getByText('Closing balance')).toBeVisible();
+  await expect(page.getByText('Income received')).toBeVisible();
   const scope = info.project.name === 'desktop' ? page.locator('aside[aria-label="Main"]') : page.locator('nav[aria-label="Main"]');
   await expect(scope.getByRole('link', { name: 'Receipts' })).toBeVisible();
   await expect(scope.getByRole('link', { name: 'Approvals' })).toHaveCount(0);

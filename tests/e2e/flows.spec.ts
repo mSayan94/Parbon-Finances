@@ -117,7 +117,7 @@ test('expenses: vendors can be managed by people who may write vendors', async (
 });
 
 test('documents and vendors are hidden from people without permission', async ({ page }, info) => {
-  await mock(page, ['totals.read', 'donation.record']); await page.goto('/home/'); await expect(page.getByText('Closing balance')).toBeVisible();
+  await mock(page, ['totals.read', 'donation.record']); await page.goto('/home/'); await expect(page.getByText('Income received')).toBeVisible();
   const scope = info.project.name === 'desktop' ? page.locator('aside[aria-label="Main"]') : page.locator('nav[aria-label="Main"]');
   await expect(scope.getByRole('link', { name: 'Documents' })).toHaveCount(0);
 });
