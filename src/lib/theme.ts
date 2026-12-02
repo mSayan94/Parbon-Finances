@@ -9,10 +9,9 @@ const read = (): ThemeChoice => { try { const v = localStorage.getItem(KEY); ret
 export function applyTheme(choice: ThemeChoice) {
   const root = document.documentElement;
   if (choice === 'system') root.removeAttribute('data-theme'); else root.dataset.theme = choice;
-  const dark = choice === 'dark' || (choice === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   let meta = document.querySelector('meta[name="theme-color"]');
   if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name', 'theme-color'); document.head.appendChild(meta); }
-  meta.setAttribute('content', dark ? '#0B0D14' : '#4F46E5');
+  meta.setAttribute('content', '#1E1B18');
 }
 
 export function useTheme() {

@@ -3,6 +3,7 @@ import { createContext, forwardRef, useCallback, useContext, useEffect, useId, u
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import clsx from 'clsx';
+import { usePhoneFrame } from '@/lib/frame';
 
 export const input = 'w-full rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-[16px] outline-none focus:border-primary disabled:opacity-60';
 
@@ -62,18 +63,29 @@ export function ReasonDialog({ title, confirm, tone = 'danger', onClose, onSubmi
   );
 }
 
-interface Toast { id: number; text: string; tone: 'good' | 'bad' }
-const ToastCtx = createContext<(text: string, tone?: 'good' | 'bad') => void>(() => {});
+interface Toast { id: number; text: string; tone: 'good' | 'bad'; undo?: () => Promise<unknown> | void; shown: boolean }
+type ToastFn = (text: string, tone?: 'good' | 'bad', opts?: { undo?: () => Promise<unknown> | void }) => void;
+const ToastCtx = createContext<ToastFn>(() => {});
 export const useToast = () => useContext(ToastCtx);
+/** M3 inverse snackbar: slides up from the bottom, an optional Undo action, leaves on its own. Sits above the bottom bar. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<Toast[]>([]);
-  const push = useCallback((text: string, tone: 'good' | 'bad' = 'good') => {
-    const id = Date.now() + Math.random(); setItems((x) => [...x, { id, text, tone }]); setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), tone === 'bad' ? 7000 : 3500);
+  const [items, setItems] = useState<Toast[]>([]); const phone = usePhoneFrame();
+  const drop = useCallback((id: number) => {
+    setItems((x) => x.map((t) => (t.id === id ? { ...t, shown: false } : t))); setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), 240);
   }, []);
+  const push = useCallback<ToastFn>((text, tone = 'good', opts) => {
+    const id = Date.now() + Math.random(); setItems((x) => [...x.slice(-2), { id, text, tone, undo: opts?.undo, shown: false }]);
+    requestAnimationFrame(() => requestAnimationFrame(() => setItems((x) => x.map((t) => (t.id === id ? { ...t, shown: true } : t)))));
+    setTimeout(() => drop(id), tone === 'bad' || opts?.undo ? 7000 : 4200);
+  }, [drop]);
   return (
     <ToastCtx.Provider value={push}>{children}
-      <div className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-2 px-3" aria-live="polite">
-        {items.map((t) => <div key={t.id} role="status" className={clsx('rise pointer-events-auto max-w-md rounded-2xl px-4 py-3 text-sm font-medium shadow-xl', t.tone === 'good' ? 'bg-good text-white' : 'bg-bad text-white')}>{t.text}</div>)}
+      <div className={clsx('pointer-events-none inset-x-0 bottom-24 z-[70] flex flex-col items-center gap-2 px-4 lg:bottom-6', phone ? 'absolute !bottom-24' : 'fixed')} aria-live="polite">
+        {items.map((t) => (
+          <div key={t.id} role="status" className={clsx('pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-lg bg-espresso px-4 py-3 text-xs text-onespresso shadow-[var(--shadow-2)] transition-all duration-200 ease-out', t.shown ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0')}>
+            <span className="flex items-center gap-2 leading-snug"><span aria-hidden className={clsx('h-2 w-2 shrink-0 rounded-full', t.tone === 'bad' ? 'bg-[#E59A9B]' : 'bg-[#7FCBAA]')} />{t.text}</span>
+            {t.undo && <button type="button" onClick={() => { void t.undo?.(); drop(t.id); }} className="shrink-0 rounded px-2 py-1 font-semibold tracking-wider text-amber uppercase hover:bg-white/10">Undo</button>}
+          </div>))}
       </div>
     </ToastCtx.Provider>
   );

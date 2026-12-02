@@ -12,7 +12,7 @@ export const FIXTURE: Record<string, unknown> = {
   organisation_memberships: [{ organisations: { id: 'o1', name: 'Test Org', slug: 'test-org' } }],
   puja_years: [{ id: 'y1', label: 'Year A', start_date: '2030-01-01', end_date: '2030-12-31', status: 'open' }],
   settings: [{ key: 'currency.code', value: 'USD' }, { key: 'number.grouping', value: 'en-US' }, { key: 'org.name', value: 'Test Org' }, { key: 'timezone', value: 'UTC' },
-    { key: 'proof.max_bytes', value: 1048576 }, { key: 'proof.allowed_mime', value: ['image/png', 'application/pdf'] }, { key: 'labels.status', value: { submitted: 'Submitted', paid: 'Paid', verified: 'Recorded' } }],
+    { key: 'quicklog.step', value: 500 }, { key: 'quicklog.chips', value: [500, 2000] }, { key: 'approval.threshold', value: 2000 }, { key: 'proof.max_bytes', value: 1048576 }, { key: 'proof.allowed_mime', value: ['image/png', 'application/pdf'] }, { key: 'labels.status', value: { submitted: 'Submitted', paid: 'Paid', verified: 'Recorded' } }],
   payment_modes: [{ id: 'm1', name: 'Mode One', is_active: true, sort_order: 1, default_account_id: 'a1', requires_proof: true, requires_txn_ref: false }],
   accounts: [{ id: 'a1', name: 'Account One', type: 'bank', is_active: true, sort_order: 1 }],
   donors: [{ id: 'd1', full_name: 'Donor One', block: 'B', flat: '1', phone: null, email: null, donor_category_id: null, is_active: true }],
@@ -39,7 +39,7 @@ export const RPC: Record<string, unknown> = {
   my_pending_work: [{ kind: 'expense', subject_id: 'e1' }, { kind: 'expense', subject_id: 'e2' }],
   dashboard_totals: { fund: { opening: 100, committed: 1000, collected: 600, pending: 400, budget_total: 800, spent: 200, budget_remaining: 600, closing: 500 }, accounts_all_time: [{ account_id: 'a1', name: 'Account One', type: 'bank', balance: 500 }], accounts_year: [], by_category: [{ category_id: 'c1', name: 'Category One', color: null, committed: 500, received: 300 }], budget: [] },
   cash_flow: [{ month: '2030-01-01', received: 300, paid: 100, net: 200, closing: 300 }, { month: '2030-02-01', received: 300, paid: 100, net: 200, closing: 500 }],
-  find_duplicate_expenses: [], record_donation: 'new-id', approve_expense: null, income_expenditure: [{ code: '4000', name: 'Donations', type: 'income', amount: 700 }, { code: '5000', name: 'Printing', type: 'expense', amount: 200 }],
+  find_duplicate_expenses: [], submit_expense: 'new-expense', set_pledge: 'new-pledge', record_donation: 'new-id', approve_expense: null, income_expenditure: [{ code: '4000', name: 'Donations', type: 'income', amount: 700 }, { code: '5000', name: 'Printing', type: 'expense', amount: 200 }],
   year_on_year: [{ year_id: 'y1', year_label: 'Year A', start_date: '2030-01-01', donations: 700, sponsorships: 0, income: 700, expenses: 200, surplus: 500 }],
 };
 

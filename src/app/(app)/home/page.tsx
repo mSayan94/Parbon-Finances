@@ -1,163 +1,108 @@
 'use client';
-import { useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Share2 } from 'lucide-react';
+import clsx from 'clsx';
+import { useQueryClient } from '@tanstack/react-query';
 import { data } from '@/lib/data';
-import { monthLabel } from '@/lib/format';
+import { usePersona } from '@/lib/persona';
 import { shareNodeAsImage } from '@/lib/share';
-import { SERIES } from '@/lib/chart-colors';
 import { useToday } from '@/lib/queries';
-import { Card, CardTitle, ErrorBox, Skeleton, Tabs } from '@/components/ui';
-import { Bars, Donut } from '@/components/charts-lazy';
+import { useFinance } from '@/components/finance';
+import { useShell } from '@/components/shell';
+import { Icon, Linear } from '@/components/m3';
 import { useToast } from '@/components/form';
-import { useHome } from '@/components/home/use-home';
-import { ActivityList, AlertList, AttentionList, Compare, Fold, Kpi, UseBar } from '@/components/home/sections';
+import { StatusPill } from '@/components/ui';
+import { ActivityList, AlertList, AttentionList, HealthBox, KpiCard } from '@/components/home/sections';
+import { useStatusLabel } from '@/lib/queries';
 
-type Grain = 'month' | 'quarter' | 'year';
-type Split = 'category' | 'planned' | 'event';
-
-function greeting(h: number) { return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+const Panel = ({ title, sub, right, children, flush }: { title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; flush?: boolean }) => (
+  <section className="overflow-hidden rounded-[28px] border border-line bg-surface shadow-[var(--shadow)]">
+    <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-4"><div><h2 className="text-base font-medium">{title}</h2>{sub && <p className="text-xs text-muted">{sub}</p>}</div>{right}</div>
+    <div className={flush ? '' : 'p-4'}>{children}</div>
+  </section>
+);
 
 export default function Home() {
-  const h = useHome(); const { s } = h; const y = s.year!; const m = s.money; const today = useToday(); const toast = useToast();
-  const cap = useRef<HTMLDivElement>(null); const [busy, setBusy] = useState(false);
-  const [grain, setGrain] = useState<Grain>('month'); const [split, setSplit] = useState<Split>('category');
-  const me = useQuery({ queryKey: ['profile', s.session?.user.id], queryFn: () => data.profile(s.session!.user.id), enabled: !!s.session, staleTime: 5 * 60_000 });
-  const first = (me.data?.full_name ?? '').trim().split(/\s+/)[0] ?? '';
+  const f = useFinance(); const s = f.s; const m = s.money; const persona = usePersona(); const shell = useShell(); const toast = useToast(); const qc = useQueryClient(); const label = useStatusLabel();
+  const [busy, setBusy] = useState<string | null>(null); const capture = useRef<HTMLDivElement>(null); const [sharing, setSharing] = useState(false); const today = useToday();
+  if (!s.can('totals.read')) return <div className="rounded-[28px] border border-line bg-surface p-6"><h2 className="text-lg font-medium">{s.orgName}</h2><p className="text-sm text-muted">Welcome. Use the menu to record and review your entries.</p></div>;
+  if (!f.totals.data) return <div className="grid gap-4"><div className="sk h-40" /><div className="sk h-32" /><div className="sk h-48" /></div>;
 
-  const series = useMemo(() => {
-    const rows = h.flow.data ?? [];
-    const keyOf = (iso: string) => grain === 'month' ? iso.slice(0, 7) : grain === 'quarter' ? `${iso.slice(0, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}` : y.label;
-    const out = new Map<string, { label: string; received: number; paid: number }>();
-    rows.forEach((r) => {
-      const k = keyOf(r.month); const cur = out.get(k) ?? { label: grain === 'month' ? monthLabel(r.month) : k, received: 0, paid: 0 };
-      cur.received += Number(r.received); cur.paid += Number(r.paid); out.set(k, cur);
-    });
-    return [...out.values()];
-  }, [h.flow.data, grain, y.label]);
+  const uid = s.session!.user.id; const fund = f.f;
+  const evs = f.events.data ?? []; const alloc = evs.reduce((a, e) => a + Number(e.allocated), 0); const used = evs.reduce((a, e) => a + Number(e.spent) + Number(e.committed), 0);
+  const cap = alloc > 0 ? alloc : Number(fund?.budget_total ?? 0); const usedAll = alloc > 0 ? used : Number(fund?.spent ?? 0) + Number(fund?.committed ?? 0);
+  const left = Math.max(0, cap - usedAll); const usedPct = cap > 0 ? Math.round((usedAll / cap) * 100) : 0;
+  const prev = f.prev; const delta = f.cur && prev && Number(prev.income) > 0 ? Math.round(((f.collected - Number(prev.income)) / Number(prev.income)) * 100) : null;
+  const unpPct = f.plannedSum + f.unplannedSum > 0 ? Math.round((f.unplannedSum / (f.plannedSum + f.unplannedSum)) * 100) : null;
+  const mine = (f.raw.advances.data ?? []).filter((a) => a.holder_id === uid);
+  const adv = mine.reduce((a, r) => ({ given: a.given + Number(r.issued), spent: a.spent + Number(r.spent) + Number(r.returned), left: a.left + Number(r.remaining) }), { given: 0, spent: 0, left: 0 });
+  const myBills = (f.raw.exps.data ?? []).filter((e) => e.requested_by === uid).slice(0, 5);
+  const waiting = (f.raw.exps.data ?? []).filter((e) => e.status === 'submitted' && e.requested_by !== uid && s.pending.some((p) => p.subject_id === e.id)).slice(0, 3);
+  const approve = async (id: string) => { setBusy(id); try { await data.approve(id); toast('Approved'); void qc.invalidateQueries(); } catch (e) { toast(e instanceof Error ? e.message : 'Failed', 'bad'); } setBusy(null); };
 
-  if (!s.can('totals.read')) return <div><h1 className="text-xl font-bold">{s.orgName}</h1><p className="text-sm text-muted">Welcome. Use the menu to record and review your entries.</p></div>;
-  if (h.totals.error) return <ErrorBox error={h.totals.error} />;
-  if (!h.totals.data) return <div className="grid gap-2"><Skeleton className="h-20" /><Skeleton className="h-28" /><Skeleton className="h-48" /></div>;
-
-  const f = h.f; const budget = Number(f?.budget_total ?? 0); const committed = Number(f?.committed ?? 0);
-  const typeText = [...h.byType.entries()].map(([t, v]) => `${t} ${m.full(v)}`).join(' · ');
   const share = async () => {
-    if (!cap.current) return; setBusy(true);
-    try {
-      const r = await shareNodeAsImage(cap.current, `${s.orgName || 'dashboard'}-${y.label}-${today}.png`.replace(/\s+/g, '-'), `${s.orgName} · ${y.label}`);
-      if (r === 'downloaded') toast('Picture saved to your downloads');
-    } catch (e) { toast(e instanceof Error ? e.message : 'Could not share', 'bad'); }
-    setBusy(false);
+    if (!capture.current) return; setSharing(true);
+    try { const r = await shareNodeAsImage(capture.current, `${s.orgName || 'dashboard'}-${s.year?.label ?? ''}-${today}.png`.replace(/\s+/g, '-'), `${s.orgName} · ${s.year?.label}`); if (r === 'downloaded') toast('Picture saved to your downloads'); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Could not share', 'bad'); }
+    setSharing(false);
   };
-
-  const cats = (h.budget.data ?? []).filter((b) => Number(b.actual) > 0).sort((a, b) => Number(b.actual) - Number(a.actual));
-  const splitRows = split === 'category' ? cats.map((c) => ({ name: c.category, value: Number(c.actual) }))
-    : split === 'planned' ? [{ name: 'Planned', value: h.plannedSum }, { name: 'Not planned', value: h.unplannedSum }].filter((r) => r.value > 0)
-    : (h.events.data ?? []).filter((e) => Number(e.spent) > 0).map((e) => ({ name: e.event_name, value: Number(e.spent) }));
-  const splitTotal = splitRows.reduce((a, r) => a + r.value, 0);
-  const evs = (h.events.data ?? []);
-  const expected = h.expected;
-  const compare = h.cur && h.prev ? [
-    { label: 'Income', cur: Number(h.cur.income), prev: Number(h.prev.income), goodWhenUp: true },
-    { label: 'Donations', cur: Number(h.cur.donations), prev: Number(h.prev.donations), goodWhenUp: true },
-    { label: 'Sponsorships', cur: Number(h.cur.sponsorships), prev: Number(h.prev.sponsorships), goodWhenUp: true },
-    { label: 'Spending', cur: Number(h.cur.expenses), prev: Number(h.prev.expenses), goodWhenUp: false },
-    { label: 'Net', cur: Number(h.cur.surplus), prev: Number(h.prev.surplus), goodWhenUp: true },
-  ] : null;
-
-  const links = [
-    s.can('donation.record') && { href: '/receipts/new/', label: 'Donation' },
-    s.can('sponsorship.record') && { href: '/receipts/sponsor-payment/', label: 'Sponsor payment' },
-    s.can('expense.submit') && { href: '/expenses/new/', label: 'Expense' },
-    s.can('account.transfer') && { href: '/money/', label: 'Transfer' },
-    s.can('money.read_all') && { href: '/money/?tab=advances', label: 'Advances' },
-    s.can('report.read') && { href: '/reports/', label: 'Reports' },
-  ].filter(Boolean) as { href: string; label: string }[];
-
   return (
-    <div ref={cap} className="grid gap-2.5 bg-bg pb-1">
-      <div className="flex items-end justify-between gap-2">
-        <div className="min-w-0"><h1 className="truncate text-lg font-bold leading-tight sm:text-2xl">{greeting(new Date().getHours())}{first ? `, ${first}` : ''}</h1>
-          <p className="truncate text-xs text-muted">{s.orgName} · {y.label}{y.status === 'closed' ? ' (closed)' : ''} · {today}</p></div>
-        <button data-no-capture onClick={share} disabled={busy} className="flex shrink-0 items-center gap-1.5 rounded-xl bg-alt px-3 py-1.5 text-sm font-semibold"><Share2 size={15} />{busy ? '…' : 'Share'}</button>
-      </div>
+    <div ref={capture} className="stagger grid gap-6 bg-bg">
+      <div data-no-capture className="-mb-2 flex justify-end"><button type="button" onClick={share} disabled={sharing} className="m3-state flex items-center gap-1.5 rounded-full bg-oat px-3.5 py-1.5 text-xs font-semibold"><Icon name="upload_file" size={16} />{sharing ? '…' : 'Share'}</button></div>
+      {persona === 'viewer' && <div className="flex items-center gap-3 rounded-[20px] border border-line bg-pcont p-4 text-onpcont"><Icon name="verified_user" filled /><div className="text-sm"><div className="font-semibold">Verified transparency summary</div><div className="text-xs opacity-80">You can see how the community's money is held and used. Nothing here can be changed.</div></div></div>}
 
-      {h.attention.length > 0 && <Card delay={0} className="!p-2.5 sm:!p-3"><CardTitle>Needs your attention</CardTitle><AttentionList items={h.attention} fmt={m.full} /></Card>}
-
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3" aria-label="Key figures">
-        <Kpi label="Income received" value={m.full(h.collected)} sub="Donations and sponsorships" href="/receipts/" tone="good" />
-        <Kpi label="Spent" value={m.full(h.spent)} sub={h.due > 0 ? `${m.full(h.due)} billed, not paid` : 'Paid out'} href="/expenses/" />
-        <Kpi label="Net" value={m.full(h.net)} sub="Received minus spent" href="/reports/?tab=ie" tone={h.net < 0 ? 'bad' : undefined} />
-        <Kpi label="Cash & bank" value={m.full(h.cash)} sub={typeText || 'All accounts'} href="/money/" />
-        <Kpi label="Still to collect" value={m.full(f?.pending)} sub={`Promises ${m.full(h.pledgeDue)} · Sponsors ${m.full(h.sponsorDue)}`} href="/receipts/?tab=promises" tone="warn" />
-        <Kpi label="Bills to pay" value={m.full(h.due)} sub="Approved, unpaid" href="/reports/?tab=payables" tone={h.due > 0 ? 'warn' : undefined} />
-      </div>
-
-      {h.alerts.length > 0 && <Fold title={`Alerts (${h.alerts.length})`} mobileOpen delay={20}><AlertList items={h.alerts} /></Fold>}
-
-      <Card delay={40} className="grid gap-3 sm:grid-cols-2">
-        <UseBar label="Budget used" value={h.spent} max={budget} right={`${m.full(h.spent)} of ${m.full(budget)}`} href="/plan/?tab=budget" />
-        <UseBar label="Promised vs received" value={h.collected} max={committed} right={`${m.full(h.collected)} of ${m.full(committed)}`} href="/receipts/?tab=promises" />
-      </Card>
-
-      {links.length > 0 && (
-        <div data-no-capture className="no-scrollbar flex gap-2 overflow-x-auto" aria-label="Quick actions">
-          {links.map((l) => <Link key={l.href + l.label} href={l.href} className="shrink-0 rounded-xl bg-alt px-3 py-1.5 text-sm font-semibold">{l.label}</Link>)}
-        </div>)}
-
-      {s.can('report.read') && (
-        <Fold title="Received and paid" mobileOpen delay={60}
-          right={<div className="flex gap-1 text-xs">{(['month', 'quarter', 'year'] as Grain[]).map((g) => <button key={g} onClick={() => setGrain(g)} aria-pressed={grain === g} className={`rounded-lg px-2 py-0.5 font-semibold ${grain === g ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{g === 'month' ? 'Months' : g === 'quarter' ? 'Quarters' : 'Year'}</button>)}</div>}>
-          {h.flow.data ? <Bars height={170} rows={series} keys={[{ key: 'received', label: 'Received' }, { key: 'paid', label: 'Paid' }]} fmt={m.full} compact={m.compact} /> : <Skeleton className="h-40" />}
-          <p className="mt-1 text-[11px] text-muted">Money that actually moved. Promises are not counted until paid.</p>
-        </Fold>)}
-
-      {evs.length > 0 && (
-        <Fold title="Events and funds" delay={80} right={<Link href="/reports/?tab=events" className="text-xs font-semibold text-primary">Details</Link>}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {evs.map((e) => (
-              <UseBar key={e.event_id} href="/reports/?tab=events" label={e.event_name} value={Number(e.spent) + Number(e.committed)} max={Number(e.allocated)}
-                right={`${m.full(Number(e.spent) + Number(e.committed))} of ${m.full(e.allocated)}`} />))}
+      {persona === 'contributor' && mine.length > 0 && (
+        <section className="grid gap-4 rounded-[28px] border border-primary/20 bg-pcont/60 p-5">
+          <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-onprimary"><Icon name="account_balance_wallet" filled /></span>
+            <div><h2 className="text-base font-semibold text-onpcont">Cash advance from the treasurer</h2><p className="mt-0.5 text-xs leading-relaxed text-onpcont/80">Money handed to you upfront, so you never pay from your own pocket.</p></div></div>
+            <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold tabular-nums text-onpcont">{adv.given > 0 ? Math.round((adv.spent / adv.given) * 100) : 0}% settled</span></div>
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            {[['Given upfront', adv.given, 'bg-surface'], ['Bills and returns', adv.spent, 'bg-surface'], ['Cash left with you', adv.left, 'bg-scont']].map(([l, v, bg]) => (
+              <div key={l as string} className={clsx('rounded-2xl border border-line p-3', bg as string)}><span className="block text-[11px] text-muted">{l as string}</span><span className="num mt-0.5 block text-base">{m.whole(v as number)}</span></div>))}
           </div>
-          <p className="mt-2 text-[11px] text-muted">An allocation is a plan for spending. It is not money held in an account.</p>
-        </Fold>)}
+          <Linear pct={adv.given > 0 ? (adv.spent / adv.given) * 100 : 0} label="Advance settled" />
+          {s.can('expense.submit') && <button type="button" onClick={() => shell.openLog('expense')} className="m3-state flex h-10 items-center justify-center gap-1.5 rounded-full bg-primary text-xs font-medium text-onprimary"><Icon name="receipt_long" size={18} />Submit a bill</button>}
+        </section>)}
 
-      {(h.full || s.can('report.read')) && (
-        <Fold title="Where the money goes" delay={100} mobileOpen={false}>
-          <Tabs value={split} onChange={setSplit} items={[{ id: 'category', label: 'Category' }, { id: 'planned', label: 'Planned' }, { id: 'event', label: 'Event' }]} />
-          {splitRows.length === 0 ? <p className="text-sm text-muted">Nothing spent yet.</p> : (
-            <div className="grid grid-cols-[112px_1fr] items-center gap-3">
-              <Donut height={112} legend={false} rows={splitRows} fmt={m.full} />
-              <ul className="grid gap-1 text-sm">{splitRows.slice(0, 6).map((r, i) => (
-                <li key={r.name} className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SERIES[i % SERIES.length] }} />
-                  <span className="min-w-0 flex-1 truncate">{r.name}</span><span className="shrink-0 text-xs tabular-nums text-muted">{m.compact(r.value)} · {splitTotal > 0 ? Math.round((r.value / splitTotal) * 100) : 0}%</span></li>))}</ul>
-            </div>)}
-        </Fold>)}
+      {persona === 'manager' && (f.attention.length > 0 || waiting.length > 0) && (
+        <Panel title="Needs your attention" sub="Decisions and follow-ups waiting for you">
+          {waiting.length > 0 && <div className="mb-3 grid gap-2.5">{waiting.map((e) => (
+            <div key={e.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-alt p-3">
+              <Link href={`/expenses/view/?id=${e.id}`} className="min-w-0"><div className="truncate text-sm font-semibold">{e.description}</div><div className="text-xs text-muted">{e.doc_no} · {e.bill_date}</div></Link>
+              <div className="flex shrink-0 items-center gap-2"><span className="num text-sm">{m.full(e.bill_amount)}</span>
+                <button type="button" disabled={busy === e.id} onClick={() => approve(e.id)} className="m3-state rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-onprimary">{busy === e.id ? '…' : 'Approve'}</button></div></div>))}</div>}
+          <AttentionList items={f.attention.filter((a) => a.id !== 'appr' || waiting.length === 0)} fmt={m.full} />
+        </Panel>)}
 
-      <div className="grid gap-2.5 lg:grid-cols-2">
-        <Fold title="Accounts" delay={120} mobileOpen right={<Link href="/money/" className="text-xs font-semibold text-primary">All</Link>}>
-          <ul className="divide-y divide-line">{h.totals.data.accounts_all_time.map((a) => (
-            <li key={a.account_id} className="flex justify-between py-1.5 text-sm"><span className="min-w-0 truncate">{a.name} <span className="text-[11px] text-muted">{a.type}</span></span><span className="font-semibold tabular-nums">{m.full(a.balance)}</span></li>))}</ul>
-          {h.full && <p className="mt-1 text-[11px] text-muted">{h.unreconciledCount > 0 ? `${h.unreconciledCount} entries not yet matched to a bank statement.` : 'Everything is matched to a bank statement.'}</p>}
-        </Fold>
-
-        {h.full && (
-          <Fold title="Still to come in" delay={140} right={<Link href="/receipts/?tab=promises" className="text-xs font-semibold text-primary">All</Link>}>
-            {expected.length === 0 ? <p className="text-sm text-muted">Nothing outstanding.</p> : (
-              <ul className="divide-y divide-line">{expected.map((e) => (
-                <li key={e.id} className="flex items-center justify-between gap-2 py-1.5 text-sm"><div className="min-w-0"><div className="truncate font-medium">{e.name}</div>
-                  <div className="text-[11px] text-muted">{e.kind} · {m.compact(e.received)} of {m.compact(e.committed)}</div></div><div className="shrink-0 font-bold tabular-nums text-warn">{m.full(e.outstanding)}</div></li>))}</ul>)}
-          </Fold>)}
+      <div className="grid gap-4 md:grid-cols-3" aria-label="Key figures">
+        <KpiCard icon="volunteer_activism" tone="pcont" label="Income received" value={m.whole(f.collected)} chip={delta === null ? undefined : `${delta > 0 ? '+' : ''}${delta}% vs ${prev?.year_label}`} foot="Donations and sponsorships received" href="/ledger/" />
+        <KpiCard icon="receipt_long" tone="tcont" label="Total spent" value={m.whole(f.spent)} chip={unpPct === null ? undefined : `${unpPct}% unplanned`} chipTone="bad" foot={`Planned ${m.whole(f.plannedSum)} • Unplanned ${m.whole(f.unplannedSum)}`} href="/ledger/" />
+        <KpiCard icon="pie_chart" tone="scont" label="Event budget left" value={m.whole(left)} chip={cap > 0 ? `${usedPct}% used` : undefined} chipTone="primary" bar={cap > 0 ? { pct: usedPct, label: 'Event budget used' } : undefined} foot={cap > 0 ? `Of ${m.whole(cap)} planned` : 'No budget set yet'} href="/events/" />
       </div>
 
-      {h.full && <Fold title="Recent activity" delay={160} mobileOpen right={<Link href="/receipts/" className="text-xs font-semibold text-primary">All</Link>}><ActivityList rows={h.feed} fmt={m.full} /></Fold>}
+      <section className="grid gap-3 rounded-[28px] border border-line bg-alt p-4 sm:p-5">
+        <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Fund health in four lines</h2>
+          <button type="button" onClick={shell.openGuide} className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"><Icon name="info" size={16} />What do these mean?</button></div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <HealthBox label="Actual money held" value={m.whole(f.cash)} note="Bank and cash in hand" tone="" />
+          <HealthBox label="Net surplus" value={`${f.net < 0 ? '−' : '+'}${m.whole(Math.abs(f.net))}`} note="Received minus spent" tone={f.net < 0 ? 'text-bad' : 'text-primary'} />
+          <HealthBox label="Expected promises" value={m.whole(f.pledgeDue + f.sponsorDue)} note="Promised, not yet received" tone="text-warn" />
+          <HealthBox label="Unpaid bills" value={m.whole(f.due)} note="Vendor dues to clear" tone="text-bad" />
+        </div>
+      </section>
 
-      {compare && <Fold title={`Compared with ${h.prev?.year_label}`} delay={180}><Compare rows={compare} fmt={m.full} curLabel={y.label} prevLabel={h.prev?.year_label ?? ''} />
-        <p className="mt-1 text-[11px] text-muted">{y.status === 'open' ? `${h.prev?.year_label} is a full year; ${y.label} is still running.` : ''}</p></Fold>}
+      {persona === 'manager' && f.alerts.length > 0 && <Panel title={`Alerts (${f.alerts.length})`} sub="Based on your own budgets and records"><AlertList items={f.alerts} /></Panel>}
 
-      <p className="px-1 text-center text-[11px] text-muted">{s.orgName} · {y.label} · Data as of {today}{s.can('report.read') && <> · <Link href="/reports/" className="underline">Reports</Link></>}</p>
+      {persona === 'contributor' && myBills.length > 0 && (
+        <Panel title="My submitted bills" flush>
+          <ul className="divide-y divide-line/70">{myBills.map((e) => (
+            <li key={e.id}><Link href={`/expenses/view/?id=${e.id}`} className="m3-state flex items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><div className="truncate text-sm font-medium">{e.description}</div><div className="text-xs text-muted">{e.doc_no} · {e.bill_date}</div></div>
+              <div className="flex shrink-0 flex-col items-end gap-1"><span className="num text-sm">{m.full(e.bill_amount)}</span><StatusPill status={e.status} label={label(e.status)} /></div></Link></li>))}</ul>
+        </Panel>)}
+
+      <Panel title="Recent financial activity" sub="Latest money in and out" flush right={<Link href="/ledger/" className="m3-state rounded-full bg-pcont px-3.5 py-1.5 text-xs font-medium text-onpcont">See full ledger</Link>}>
+        <ActivityList rows={f.feed.slice(0, 6)} fmt={m.full} />
+      </Panel>
     </div>
   );
 }

@@ -69,3 +69,11 @@ first, then in `app_settings` / lookups (never in code).
 - **Free plan:** 500 MB database and 1 GB file storage per project (50 MB max upload), 2 active projects, pause after about a week of low activity (restorable for 90 days), **no automatic backups**.
   <https://supabase.com/pricing>
 - Not yet re-verified (needed in Phase 1/4): RLS performance patterns, Storage policy syntax, Realtime filters, Edge Function invite flow.
+
+## Redesign phase 1 (Material Design 3)
+- Shell, Home, Money In & Out (`/ledger/`), Events & Funds (`/events/`) and Approvals & People (`/approvals/`) follow the supplied Material 3 design: deep espresso header with the interlocking pill cutout, oatmeal hero balance, 80 px bottom bar with stadium-pill indicators on phones, pill tabs on desktop, Quick Log sheet, inverse snackbar with Undo.
+- Everything shown comes from the database. Roles are data, so the Home a person gets depends on permissions: approvers (`expense.approve`), contributors (submit or record), read-only viewers.
+- Undo never deletes. It cancels the new expense or voids the new receipt, which the database records as a reversal. Approvals have no Undo.
+- "Preview as" (admins) reuses the read-only view-as mode. The desktop-only 390 px frame is a per-browser preview and never affects phones.
+- Quick Log amounts (`quicklog.step`, `quicklog.chips`) and the alert threshold are settings. Material Symbols are self-hosted as a subset (`scripts/fetch-icons.mjs`) so the installed app works offline.
+- Screens not yet redesigned (receipts, expenses, money, plan, reports, documents, admin, account) stay reachable from the header menu and keep working.

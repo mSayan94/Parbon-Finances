@@ -15,20 +15,22 @@ test('a signed-out visit to a screen goes to sign-in', async ({ page }) => { awa
 test('signed in: Home shows the dashboard from the database, with no horizontal scroll', async ({ page }, info) => {
   await mock(page, FULL); await page.goto('/home/');
   await expect(page.getByText('Income received')).toBeVisible();
-  await expect(page.getByText('$500.00').first()).toBeVisible(); // currency comes from settings
-  await expect(page.getByText('2 expenses waiting for your approval')).toBeVisible();
+  await expect(page.getByLabel('Actual money $500.00')).toBeVisible(); // currency comes from settings
+  await expect(page.getByText('Fund health in four lines')).toBeVisible();
+  await expect(page.getByText('Someone else expense')).toBeVisible(); // a bill waiting for this approver
   expect(await noOverflow(page)).toBe(true);
-  const rail = page.locator('aside[aria-label="Main"]'); const bar = page.locator('nav[aria-label="Main"]');
-  if (info.project.name === 'desktop') { await expect(rail).toBeVisible(); await expect(bar).toBeHidden(); } else { await expect(bar).toBeVisible(); await expect(rail).toBeHidden(); }
+  await expect(page.locator('nav[aria-label="Main"]:visible')).toHaveCount(1); // pill bar on desktop, bottom bar on phones, never both
+  void info;
 });
 
 test('navigation shows only what the permissions allow', async ({ page }, info) => {
   await mock(page, ['totals.read', 'donation.record', 'donor.read']); await page.goto('/home/');
   await expect(page.getByText('Income received')).toBeVisible();
-  const scope = info.project.name === 'desktop' ? page.locator('aside[aria-label="Main"]') : page.locator('nav[aria-label="Main"]');
-  await expect(scope.getByRole('link', { name: 'Receipts' })).toBeVisible();
-  await expect(scope.getByRole('link', { name: 'Approvals' })).toHaveCount(0);
-  await expect(scope.getByRole('link', { name: 'Admin' })).toHaveCount(0);
+  const scope = page.locator('nav[aria-label="Main"]:visible');
+  await expect(scope.getByRole('link', { name: 'Money In & Out' })).toBeVisible();
+  await expect(scope.getByRole('link', { name: 'Approvals' })).toHaveCount(0); // approvers only
+  await expect(page.getByRole('link', { name: /^Approvals/ })).toHaveCount(0); // and no bell either
+  void info;
 });
 
 test('PWA: manifest is linked and the service worker is served', async ({ page, request }) => {

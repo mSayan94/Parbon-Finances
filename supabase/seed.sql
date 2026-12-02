@@ -85,6 +85,8 @@ insert into public.settings (key, value, description, is_public) values
   ('proof.required.sponsorship',  'true', 'A receipt or screenshot is required before a sponsorship payment is verified', false),
   ('proof.required.expense',      'true', 'A bill is required before an expense is approved and again before it is paid', false),
   ('alert.budget_pct', '85', 'Warn when a budget category or the whole budget reaches this percentage', false),
+  ('quicklog.step', '500', 'Amount added or taken off by the - and + buttons in Quick Log', false),
+  ('quicklog.chips', '[500,2000,5000,15000]', 'Quick amounts offered in Quick Log', false),
   ('reminder.enabled',        'true', 'Remind people who have approvals or verifications waiting', false),
   ('reminder.interval_hours', '2',    'Hours between reminders to the same person', false),
   ('proof.max_bytes',  '1048576', 'Largest proof file, bytes', false),

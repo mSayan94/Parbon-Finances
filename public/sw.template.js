@@ -50,8 +50,9 @@ async function cacheFirst(req) {
  * A new version still arrives through the "A new version is ready" prompt, because every build changes this file. */
 async function navigate(req) {
   const cache = await caches.open(SHELL_CACHE);
-  const cached = (await cache.match(req)) || (await cache.match('./'));
+  const exact = await cache.match(req);
   const fresh = fetch(new Request(req.url, { cache: 'no-cache' })).then((r) => { if (r.ok) cache.put(req, r.clone()); return r; }).catch(() => null);
-  if (cached) return cached;
-  return (await fresh) || new Response('Offline', { status: 503, headers: { 'content-type': 'text/plain' } });
+  if (exact) return exact;
+  // A page never seen before comes from the network; only when offline does the saved start page stand in for it.
+  return (await fresh) || (await cache.match('./')) || new Response('Offline', { status: 503, headers: { 'content-type': 'text/plain' } });
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import clsx from 'clsx';
 
 export const Card = ({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) => (
-  <section className={clsx('glass rise p-3 sm:p-4', className)} style={{ animationDelay: `${delay}ms` }}>{children}</section>
+  <section className={clsx('glass rise p-4', className)} style={{ animationDelay: `${delay}ms` }}>{children}</section>
 );
 export const CardTitle = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
   <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-[11px] font-semibold tracking-wider text-muted uppercase">{children}</h2>{right}</div>
@@ -36,7 +36,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
   return (
     <div role="tablist" className="no-scrollbar mb-4 flex gap-1 overflow-x-auto rounded-2xl bg-alt p-1">
       {items.map((i) => <button key={i.id} role="tab" aria-selected={value === i.id} onClick={() => onChange(i.id)}
-        className={clsx('shrink-0 rounded-xl px-3.5 py-1.5 text-sm font-semibold transition', value === i.id ? 'bg-surface text-primary shadow-sm' : 'text-muted')}>{i.label}</button>)}
+        className={clsx('shrink-0 rounded-xl px-3.5 py-1.5 text-sm font-semibold transition', value === i.id ? 'border border-line bg-surface text-ink shadow-sm' : 'border border-transparent text-muted')}>{i.label}</button>)}
     </div>
   );
 }
