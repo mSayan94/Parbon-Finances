@@ -11,7 +11,7 @@ Supabase (Postgres) behind an installable PWA. Decisions: `docs/decisions.md`.
 ## Non-negotiables
 1. Posted money is immutable: void/reverse + new entry. No hard deletes on business tables.
 2. The client never writes money tables. Writes go through `SECURITY DEFINER` functions (`set search_path = ''`) that check permission and workflow state.
-3. Maker-checker (verifier/approver != creator) enforced in the database.
+3. Maker-checker (approver != requester) enforced in the database for expenses. Receipts (donations, sponsorship payments) post instantly by the treasurer's decision, see `docs/decisions.md`.
 4. RLS on every table, default deny. Permissions come from tables, not JWT claims.
 5. Money `numeric(14,2)`, business dates `date`, instants `timestamptz`. Balances are derived from the append-only ledger.
 6. Schema only as versioned SQL migrations. Separate dev and prod projects.

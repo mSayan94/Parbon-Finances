@@ -16,8 +16,8 @@ Source spec: `Project Nidhi (নিধি).md`. Decisions made with the treasure
 
 ## Status by release (honest)
 
-Legend: **DB** = schema, rules and functions, tested on a scratch Postgres (`npm run test:db`, 420 assertions).
-No release has any UI in the new stack yet. Migrations 022-027 are **applied to the dev project** (books reconcile: 340 cash-book entries, 340 balanced journals, 0 failing checks); 028-030 are **not applied yet**.
+Legend: **DB** = schema, rules and functions, tested on a scratch Postgres (`npm run test:db`, 426 assertions).
+No release has any UI in the new stack yet. Migrations 022-027 are **applied to the dev project** (books reconcile: 340 cash-book entries, 340 balanced journals, 0 failing checks); 031 too; 028-031 are applied.
 
 | Release | Item | State |
 |---|---|---|
@@ -26,7 +26,8 @@ No release has any UI in the new stack yet. Migrations 022-027 are **applied to 
 | 1 | Event types, events, event members (022) | DB done |
 | 1 | Financial years | Exist as `puja_years`; no rename |
 | 1 | Next.js app, sign-in, org switcher, PWA shell, org settings screens | **Not started** |
-| 2 | Donations, pledges, expenses, maker-checker, proofs, budgets | DB done (pre-Nidhi) |
+| 2 | Donations and sponsorship payments post to the cash book the moment they are recorded (no pending, no verifier); proof must come with them; part payments; a donor paying a vendor directly reduces their promise (031) | DB done, applied to dev. Old app updated (proof fields on donation forms); not tested in a browser |
+| 2 | Pledges, expenses, maker-checker on expenses, budgets | DB done (pre-Nidhi) |
 | 2 | Funds (restricted/unrestricted/contingency), event allocations with history, fund designation (023) | DB done |
 | 2 | Planned/unplanned/emergency classification; restricted money blocked for unrelated purposes (023) | DB done |
 | 2 | Sponsors, packages, commitments, partial payments, verify/reject/void, outstanding (023) | DB done. Proof upload for sponsorship payments is not wired (attachments table has no sponsorship link yet) |
@@ -55,6 +56,6 @@ Not covered (later releases): 2 online donation, 10 published-report correction,
 - The legacy vanilla PWA does not send `x-organisation-id`; it keeps working only while the user belongs to one organisation.
 
 ## Next steps, in order
-1. Apply 028-030 to the dev project (needs go-ahead; proofs become mandatory for the legacy PWA too).
+1. Scaffold the Next.js app and build the screens.
 2. Scaffold the Next.js app and build the screens for Releases 1-3 on top of these functions.
 3. Release 4 (payments, webhooks, public snapshots).

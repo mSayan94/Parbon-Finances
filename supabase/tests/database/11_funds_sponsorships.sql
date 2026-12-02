@@ -56,35 +56,28 @@ select t.as_user(:'vol1');
 select public.create_sponsorship(:'y', :'sp1', 50000, :'pk1', :'ev1', 'banner') as s1 \gset
 select public.record_sponsorship_payment(:'s1', 25000, :'m_bank', date '2026-03-10', 'UTR-S1') as sp_pay \gset
 select t.as_owner();
-select t.is((select status from public.sponsorship_payments where id = :'sp_pay'), 'pending_verification', 'a sponsorship payment waits for verification');
-select t.is((select received from public.v_sponsorship_status where sponsorship_id = :'s1'), 0.00, 'unverified money is not received');
-select t.as_user(:'vol1');
-select t.throws(format($$select public.verify_sponsorship_payment(%L)$$, :'sp_pay'), 'permission denied', 'a volunteer cannot verify');
-select t.as_owner();
-select t.as_user(:'com1');
-select public.verify_sponsorship_payment(:'sp_pay');
-select t.as_owner();
+select t.is((select status from public.sponsorship_payments where id = :'sp_pay'), 'verified', 'a sponsorship payment is received straight away');
 select t.is((select received from public.v_sponsorship_status where sponsorship_id = :'s1'), 25000.00, 'verified money is received');
 select t.is((select outstanding from public.v_sponsorship_status where sponsorship_id = :'s1'), 25000.00, 'the rest is outstanding');
 select t.is((select status from public.v_sponsorship_status where sponsorship_id = :'s1'), 'partial', 'the sponsorship is partial');
-select t.is((select amount from public.ledger_entries where source_id = :'sp_pay' and direction = 'in'), 25000.00, 'verification posts to the ledger');
+select t.is((select amount from public.ledger_entries where source_id = :'sp_pay' and direction = 'in'), 25000.00, 'recording posts to the cash book at once');
 select t.throws($$update public.sponsorship_payments set amount = 1$$, 'cannot be edited', 'a recorded payment cannot be edited');
--- maker-checker
+-- a second, part payment against the same promise
 select t.as_user(:'tre');
 select public.record_sponsorship_payment(:'s1', 100, :'m_cash', date '2026-03-11') as sp_pay2 \gset
-select t.throws(format($$select public.verify_sponsorship_payment(%L)$$, :'sp_pay2'), 'maker-checker', 'you cannot verify your own sponsorship payment');
 select t.as_owner();
--- designation only before verification
+select t.is((select received from public.v_sponsorship_status where sponsorship_id = :'s1'), 25100.00, 'part payments add up against the one promise');
+-- the fund tag is set once, after the payment exists
 select t.as_user(:'tre');
-select t.throws(format($$select public.designate_payment_fund('sponsorship_payment', %L, %L)$$, :'sp_pay', :'f_central'), 'before verification', 'a verified receipt can no longer change fund');
 select public.designate_payment_fund('sponsorship_payment', :'sp_pay2', :'f_central');
+select t.throws(format($$select public.designate_payment_fund('sponsorship_payment', %L, %L)$$, :'sp_pay2', :'f_idol'), 'already has a fund', 'a payment keeps the fund it was tagged with');
 select t.as_owner();
 -- void reverses the ledger
 select t.as_user(:'tre');
 select public.void_sponsorship_payment(:'sp_pay', 'bounced');
 select t.as_owner();
 select t.is((select coalesce(sum(case direction when 'in' then amount else -amount end), 0) from public.ledger_entries where source_id = :'sp_pay'), 0.00, 'voiding nets the ledger to zero');
-select t.is((select received from public.v_sponsorship_status where sponsorship_id = :'s1'), 0.00, 'a void payment is no longer received');
+select t.is((select received from public.v_sponsorship_status where sponsorship_id = :'s1'), 100.00, 'a void payment is no longer received (only the 100 part payment remains)');
 -- auditor sees but cannot write
 select t.as_user(:'aud');
 select t.ok((select count(*) from public.sponsorships) = 1, 'an auditor can read sponsorships');

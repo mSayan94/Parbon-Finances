@@ -85,13 +85,13 @@
         return t.insert({ full_name: d.name, donor_category_id: d.categoryId, block: d.block || null, flat: d.flat || null }).select('id').single();
       }).then(function (r) { return r.id; });
     },
-    recordDonation: function (a) {
+    recordDonation: async function (a) {
+      var proof = a.proofFile ? await storeProof(a.proofFile, a.proofKindId, a.maxBytes) : null;
       return rpc('record_donation', { p_year_id: a.yearId, p_donor_id: a.donorId, p_amount: a.amount, p_mode_id: a.modeId,
-        p_received_on: a.date, p_txn_ref: a.txnRef || null, p_committed: a.committed || null, p_category_id: a.categoryId || null, p_notes: a.notes || null });
+        p_received_on: a.date, p_txn_ref: a.txnRef || null, p_committed: a.committed || null, p_category_id: a.categoryId || null, p_notes: a.notes || null,
+        p_proof: proof });
     },
     setPledge: function (yearId, donorId, committed, categoryId) { return rpc('set_pledge', { p_year_id: yearId, p_donor_id: donorId, p_committed: committed, p_category_id: categoryId || null }); },
-    verifyDonation: function (id) { return rpc('verify_donation', { p_payment_id: id }); },
-    rejectDonation: function (id, reason) { return rpc('reject_donation', { p_payment_id: id, p_reason: reason }); },
     voidDonation: function (id, reason) { return rpc('void_donation', { p_payment_id: id, p_reason: reason }); },
     submitExpense: function (a) {
       return rpc('submit_expense', { p_year_id: a.yearId, p_category_id: a.categoryId, p_vendor_id: a.vendorId || null,
@@ -113,14 +113,9 @@
       });
     },
     uploadProof: async function (file, kindId, parent, maxBytes) {
-      var p = await prepare(file, maxBytes);
-      var sha = hex(await crypto.subtle.digest('SHA-256', await p.blob.arrayBuffer()));
-      var uid = (await sb.auth.getUser().then(ok)).user.id;
-      var path = uid + '/' + sha.slice(0, 16) + '-' + Date.now() + '.' + p.ext;
-      var up = await sb.storage.from('proofs').upload(path, p.blob, { contentType: p.mime, upsert: false });
-      if (up.error) throw new Error(up.error.message);
-      return rpc('attach_proof', { p_kind_id: kindId, p_storage_path: path, p_file_name: file.name || ('proof.' + p.ext), p_mime: p.mime,
-        p_size_bytes: p.blob.size, p_sha256: sha, p_donation_payment_id: parent.donationPaymentId || null, p_expense_id: parent.expenseId || null,
+      var pr = await storeProof(file, kindId, maxBytes);
+      return rpc('attach_proof', { p_kind_id: pr.kind_id, p_storage_path: pr.storage_path, p_file_name: pr.file_name, p_mime: pr.mime,
+        p_size_bytes: pr.size_bytes, p_sha256: pr.sha256, p_donation_payment_id: parent.donationPaymentId || null, p_expense_id: parent.expenseId || null,
         p_expense_payment_id: parent.expensePaymentId || null, p_supersedes: null });
     },
     proofUrl: function (path) { return sb.storage.from('proofs').createSignedUrl(path, 120).then(ok).then(function (r) { return r.signedUrl; }); },
@@ -137,6 +132,16 @@
 
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
   /** Photos are shrunk to WebP so a phone picture fits the size limit; PDFs pass through untouched. */
+  /** Uploads a proof file to private storage and returns the details the database needs to register it. */
+  async function storeProof(file, kindId, maxBytes) {
+    var p = await prepare(file, maxBytes);
+    var sha = hex(await crypto.subtle.digest('SHA-256', await p.blob.arrayBuffer()));
+    var uid = (await sb.auth.getUser().then(ok)).user.id;
+    var path = uid + '/' + sha.slice(0, 16) + '-' + Date.now() + '.' + p.ext;
+    var up = await sb.storage.from('proofs').upload(path, p.blob, { contentType: p.mime, upsert: false });
+    if (up.error) throw new Error(up.error.message);
+    return { kind_id: kindId, storage_path: path, file_name: file.name || ('proof.' + p.ext), mime: p.mime, size_bytes: p.blob.size, sha256: sha };
+  }
   async function prepare(file, maxBytes) {
     if (!/^image\//.test(file.type) || file.type === 'image/webp' && (!maxBytes || file.size <= maxBytes)) {
       return { blob: file, mime: file.type, ext: (file.type.split('/')[1] || 'bin').replace('jpeg', 'jpg') };

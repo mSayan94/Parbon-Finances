@@ -50,7 +50,7 @@ select t.as_user(:'tre');
 select public.record_donation(:'y', :'d_asha', 700, :'m_bank', date '2026-03-12', 'UTR-7', 700) as bp \gset
 select public.attach_proof(:'k_shot', 'p/' || :'bp' || '/a.webp', 'a.webp', 'image/webp', 90000, repeat('c', 64), :'bp');
 select t.as_owner();
-select t.as_user(:'com1'); select public.verify_donation(:'bp'); select t.as_owner();
+select t.as_user(:'com1'); select t.as_owner();
 select t.as_user(:'tre');
 select public.import_bank_statement(:'a_bank', date '2026-03-01', date '2026-03-31', 100000, 100700,
   json_build_array(json_build_object('date', '2026-03-13', 'description', 'NEFT in', 'reference', 'UTR-7', 'amount', 700))::jsonb, 'march.csv') as st \gset

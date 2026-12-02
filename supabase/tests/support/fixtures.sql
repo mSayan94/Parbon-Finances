@@ -67,3 +67,4 @@ select t.as_owner();
 
 -- Most tests are about other rules, so proofs are not demanded here; 16_proofs_reminders_carry.sql turns them back on.
 update public.settings set value = 'false' where key like 'proof.required.%';
+update public.payment_modes set requires_proof = false;

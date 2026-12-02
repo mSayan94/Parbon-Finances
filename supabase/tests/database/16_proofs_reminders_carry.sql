@@ -6,20 +6,20 @@
 \set tre  '00000000-0000-0000-0000-000000000031'
 \set adm  '00000000-0000-0000-0000-000000000051'
 
+create function t.proof(p_kind uuid, p_n text) returns jsonb language sql as $$
+  select jsonb_build_object('kind_id', p_kind, 'storage_path', 'x/' || p_n || '.webp', 'file_name', p_n || '.webp', 'mime', 'image/webp', 'size_bytes', 1000, 'sha256', repeat('a', 64)) $$;
+
 -- Proofs are mandatory unless an organisation switches a kind off (the fixture switched them off).
 update public.settings set value = 'true' where key like 'proof.required.%';
 
--- ---------------------------------------------------------------- donations
+-- ---------------------------------------------------------------- donations: proof comes with the receipt
 select t.as_user(:'vol1');
-select public.record_donation(:'y', :'d_asha', 700, :'m_cash', date '2026-03-01', null, 700) as p1 \gset
-select t.as_user(:'com1');
-select t.throws(format($$select public.verify_donation(%L)$$, :'p1'), 'proof is required', 'a donation cannot be verified without proof, even in cash');
-select t.as_user(:'vol1');
-select public.attach_proof(:'k_shot', 'x/p1.webp', 'p1.webp', 'image/webp', 1000, repeat('a', 64), :'p1') is not null;
-select t.as_user(:'com1');
-select public.verify_donation(:'p1');
+select t.throws(format($$select public.record_donation(%L,%L,700,%L,date '2026-03-01',null,700)$$, :'y', :'d_asha', :'m_cash'), 'proof is required', 'a donation cannot be recorded without proof, even in cash');
+select t.is((select count(*)::int from public.donation_payments), 0, 'and nothing was saved');
+select public.record_donation(:'y', :'d_asha', 700, :'m_cash', date '2026-03-01', null, 700, null, null, t.proof(:'k_shot', 'p1')) as p1 \gset
 select t.as_owner();
-select t.is((select status from public.donation_payments where id = :'p1'), 'verified', 'with proof, the donation verifies');
+select t.is((select status from public.donation_payments where id = :'p1'), 'verified', 'with proof, the donation is recorded and posted');
+select t.is((select count(*)::int from public.attachments where donation_payment_id = :'p1'), 1, 'the proof is stored with it');
 
 -- ---------------------------------------------------------------- sponsorship payments
 select t.as_user(:'vol1');
@@ -28,27 +28,19 @@ select t.as_owner();
 select id as sp1 from public.sponsors \gset
 select t.as_user(:'vol1');
 select public.create_sponsorship(:'y', :'sp1', 9000, null, null, null) as s1 \gset
-select public.record_sponsorship_payment(:'s1', 3000, :'m_bank', date '2026-03-10', 'UTR-P1') as sp_pay \gset
-select t.as_user(:'tre');
-select t.throws(format($$select public.verify_sponsorship_payment(%L)$$, :'sp_pay'), 'proof is required', 'a sponsorship payment cannot be verified without proof');
-select t.as_user(:'vol1');
-select public.attach_proof(:'k_shot', 'x/sp1.webp', 'sp1.webp', 'image/webp', 1000, repeat('b', 64), null, null, null, null, :'sp_pay') is not null;
-select t.as_user(:'tre');
-select public.verify_sponsorship_payment(:'sp_pay');
+select t.throws(format($$select public.record_sponsorship_payment(%L, 3000, %L, date '2026-03-10', 'UTR-P1')$$, :'s1', :'m_bank'), 'proof is required', 'a sponsorship payment cannot be recorded without proof');
+select public.record_sponsorship_payment(:'s1', 3000, :'m_bank', date '2026-03-10', 'UTR-P1', null, t.proof(:'k_shot', 'sp1')) as sp_pay \gset
 select t.as_owner();
-select t.is((select status from public.sponsorship_payments where id = :'sp_pay'), 'verified', 'with proof, the sponsorship payment verifies');
-select t.as_user(:'com1');
-select t.is((select count(*)::int from public.attachments where sponsorship_payment_id = :'sp_pay'), 1, 'the proof is stored against the sponsorship payment');
+select t.is((select status from public.sponsorship_payments where id = :'sp_pay'), 'verified', 'with proof, the sponsorship payment is recorded and posted');
+select t.is((select count(*)::int from public.attachments where sponsorship_payment_id = :'sp_pay'), 1, 'the proof is stored against it');
 select t.as_user(:'vol1');
-select t.throws(format($$select public.remove_proof(id, 'oops') from public.attachments where sponsorship_payment_id = %L$$, :'sp_pay'), 'never removed', 'proof of a verified sponsorship payment cannot be removed');
+select t.throws(format($$select public.remove_proof(id, 'oops') from public.attachments where sponsorship_payment_id = %L$$, :'sp_pay'), 'never removed', 'proof of a recorded sponsorship payment cannot be removed');
 
 -- a kind can be switched off by the organisation
 select t.as_owner();
 update public.settings set value = 'false' where key = 'proof.required.sponsorship';
 select t.as_user(:'vol1');
-select public.record_sponsorship_payment(:'s1', 1000, :'m_bank', date '2026-03-11', 'UTR-P2') as sp_pay2 \gset
-select t.as_user(:'tre');
-select t.lives(format($$select public.verify_sponsorship_payment(%L)$$, :'sp_pay2'), 'switched off in settings, no proof is demanded');
+select t.lives(format($$select public.record_sponsorship_payment(%L, 1000, %L, date '2026-03-11', 'UTR-P2')$$, :'s1', :'m_bank'), 'switched off in settings, no proof is demanded');
 select t.as_owner();
 update public.settings set value = 'true' where key = 'proof.required.sponsorship';
 
@@ -80,12 +72,10 @@ select set_config('request.jwt.claims', '', true);
 select t.as_user(:'vol1');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'Waiting for approval', 4000, null, date '2026-03-03') as e3 \gset
 select public.attach_proof(:'k_bill', 'x/e3.webp', 'e3.webp', 'image/webp', 1000, repeat('e', 64), null, :'e3') is not null;
-select public.record_donation(:'y', :'d_bimal', 300, :'m_cash', date '2026-03-04', null, 300) as p2 \gset
-select public.attach_proof(:'k_shot', 'x/p2.webp', 'p2.webp', 'image/webp', 1000, repeat('9', 64), :'p2') is not null;
 select t.is((select count(*)::int from public.my_pending_work() where kind = 'expense'), 0, 'the person who submitted it is not asked to approve it');
 select t.as_user(:'com2');
 select t.is((select count(*)::int from public.my_pending_work() where kind = 'expense'), 1, 'a committee member sees the expense waiting');
-select t.is((select count(*)::int from public.my_pending_work() where kind = 'donation'), 1, 'and the donation waiting');
+select t.is((select count(*)::int from public.my_pending_work() where kind <> 'expense'), 0, 'receipts never wait, so only expenses are ever pending');
 select t.as_owner();
 select set_config('request.jwt.claims', '', true);
 
@@ -117,7 +107,7 @@ select t.as_owner();
 select set_config('request.jwt.claims', '', true);
 
 -- everything handled: nothing left to remind about
-select t.as_user(:'com1'); select public.approve_expense(:'e3'); select t.as_user(:'tre'); select public.verify_donation(:'p2');
+select t.as_user(:'com1'); select public.approve_expense(:'e3');
 select t.as_owner();
 select set_config('request.jwt.claims', '', true);
 update public.notifications set created_at = created_at - interval '9 hours';
@@ -127,9 +117,8 @@ select t.is(app.send_approval_reminders(), 0, 'an empty queue sends nothing');
 select t.as_user(:'tre');
 select public.create_fund('Carried fund', 'unrestricted') as f1 \gset
 select t.as_user(:'vol1');
-select public.record_donation(:'y', :'d_chitra', 5000, :'m_bank', date '2026-04-01', 'UTR-F1', 5000) as p3 \gset
-select public.attach_proof(:'k_shot', 'x/p3.webp', 'p3.webp', 'image/webp', 1000, repeat('f', 64), :'p3') is not null;
-select t.as_user(:'tre'); select public.designate_payment_fund('donation_payment', :'p3', :'f1'); select public.verify_donation(:'p3');
+select public.record_donation(:'y', :'d_chitra', 5000, :'m_bank', date '2026-04-01', 'UTR-F1', 5000, null, null, t.proof(:'k_shot', 'p3')) as p3 \gset
+select t.as_user(:'tre'); select public.designate_payment_fund('donation_payment', :'p3', :'f1');
 select t.as_owner();
 select (coalesce(sum(case direction when 'in' then amount else -amount end), 0)) as bank_close from public.ledger_entries where year_id = :'y' and account_id = :'a_bank' \gset
 
@@ -146,9 +135,7 @@ select t.is((select opening from public.v_fund_year_position where fund_id = :'f
 
 -- last year moves after the carry: the gap is visible and can be closed, nothing posted is edited
 select t.as_user(:'vol1');
-select public.record_donation(:'y', :'d_asha', 2500, :'m_bank', date '2026-05-01', 'UTR-L1', 2500) as p4 \gset
-select public.attach_proof(:'k_shot', 'x/p4.webp', 'p4.webp', 'image/webp', 1000, repeat('1', 64), :'p4') is not null;
-select t.as_user(:'tre'); select public.verify_donation(:'p4');
+select public.record_donation(:'y', :'d_asha', 2500, :'m_bank', date '2026-05-01', 'UTR-L1', 2500, null, null, t.proof(:'k_shot', 'p4')) as p4 \gset
 select t.as_owner();
 select t.is((select difference from public.v_carry_forward where year_id = :'y2' and account_id = :'a_bank'), 2500.00, 'the late entry shows as a gap');
 select t.as_user(:'vol1');

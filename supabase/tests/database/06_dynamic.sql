@@ -37,7 +37,7 @@ select t.is((select opening from public.v_fund_summary where year_id = :'y2'), 1
 select t.as_user(:'vol1');
 select public.record_donation(:'y2', :'d_asha', 2500, :'m_card', date '2027-02-01', null, 2500, :'cat_corp') as p1 \gset
 select t.as_owner();
-select t.as_user(:'com1'); select public.verify_donation(:'p1'); select t.as_owner();
+select t.as_user(:'com1'); select t.as_owner();
 select t.is((select balance from public.v_account_balances where account_id = :'w'), 2500.00, 'a new mode posts to its new account');
 select t.is((select donor_category_id from public.pledges where year_id = :'y2' and donor_id = :'d_asha'), :'cat_corp'::uuid, 'the new donor category is used on the pledge');
 select t.is((select (x ->> 'received')::numeric from jsonb_array_elements(public.dashboard_totals(:'y2') -> 'by_category') x where x ->> 'name' = 'Corporate Sponsor'), 2500.00, 'and appears on the dashboard by category without any code');

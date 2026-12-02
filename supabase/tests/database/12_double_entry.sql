@@ -15,7 +15,7 @@ select t.as_user(:'vol1');
 select public.record_donation(:'y', :'d_asha', 500, :'m_upi', date '2026-03-01', 'UTR1', 1000) as p1 \gset
 select public.attach_proof(:'k_shot', 'p/' || :'p1' || '/a.webp', 'a.webp', 'image/webp', 90000, repeat('a', 64), :'p1');
 select t.as_owner();
-select t.as_user(:'com1'); select public.verify_donation(:'p1'); select t.as_owner();
+select t.as_user(:'com1'); select t.as_owner();
 select t.is((select count(*)::int from public.journal_entries where source_type = 'donation_payment' and source_id = :'p1'), 1, 'verifying posts one journal entry');
 select t.is((select l.debit from public.journal_lines l join public.journal_entries j on j.id = l.entry_id join public.ledger_accounts a on a.id = l.ledger_account_id
               where j.source_id = :'p1' and a.account_id = :'a_bank'), 500.00, 'the bank is debited');

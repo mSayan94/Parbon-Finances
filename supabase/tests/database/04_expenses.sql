@@ -108,7 +108,7 @@ select t.as_owner();
 select t.is((select count(*)::int from public.ledger_entries where source_id = :'ep3'), 2, 'donor-funded posts an in and an out');
 select t.is((select balance from public.v_account_balances where account_id = :'a_pass'), 0.00, 'the pass-through account nets to zero');
 select t.is((select balance from public.v_account_balances where account_id = :'a_bank'), 99200.00, 'bank balance unchanged by a donor-funded payment');
-select t.is((select received from public.v_pledge_status where donor_id = :'d_chitra'), 1500.00, 'the donor-funded amount counts toward what the donor gave');
+select t.is((select received from public.v_pledge_status where donor_id = :'d_chitra'), 1600.00, 'the donor-funded amount (1500) counts toward what the donor gave, on top of the 100 paid to us');
 select t.is((select spent from public.v_budget_vs_actual where year_id = :'y' and category_id = :'c_banq'), 1500.00, 'and counts against the category budget');
 
 -- Unbudgeted categories are blocked unless the setting allows them (then flagged).

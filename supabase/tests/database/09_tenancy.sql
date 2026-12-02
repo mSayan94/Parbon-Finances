@@ -27,6 +27,7 @@ select y.id, d.id, d.donor_category_id, 500 from public.puja_years y, public.don
 insert into public.donation_payments (doc_no, year_id, pledge_id, amount, mode_id, received_on)
 select 'B-1', p.year_id, p.id, 100, (select id from public.payment_modes where organisation_id = :'orgb'), date '2030-02-01'
 from public.pledges p where p.organisation_id = :'orgb' returning id as bpay \gset
+update public.donation_payments set status = 'verified' where id = :'bpay';
 insert into public.user_roles (user_id, role_id) select :'uBoth', id from public.roles where organisation_id = :'orga' and name = 'volunteer';
 select set_config('app.org_id', '', true);
 
@@ -60,7 +61,7 @@ select set_config('request.headers', '', true);
 select t.ok(app.has_permission('expense.pay'), 'treasurer of A can pay in A');
 select t.is((select count(*)::int from public.donors where organisation_id = :'orgb'), 0, 'A cannot read B''s donors');
 select t.is((select count(*)::int from public.donation_payments where organisation_id = :'orgb'), 0, 'A cannot read B''s payments');
-select t.throws(format($$select public.verify_donation(%L)$$, :'bpay'), 'organisation', 'A cannot verify B''s payment even by id');
+select t.throws(format($$select public.void_donation(%L, 'x')$$, :'bpay'), 'organisation', 'A cannot void B''s payment even by id');
 update public.donors set full_name = 'hacked' where organisation_id = :'orgb';
 select t.as_owner();
 select t.is((select full_name from public.donors where organisation_id = :'orgb'), 'B donor', 'A cannot update B''s donors (the row is invisible to A)');

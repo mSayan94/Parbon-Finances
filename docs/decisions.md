@@ -36,6 +36,13 @@ first, then in `app_settings` / lookups (never in code).
 - **Database:** one cloud Supabase project (ref `cgcwadfwdlrhzckuxnqc`). Treated as the **dev** project (disposable). A separate prod project comes later. The connection string and password live only in an untracked `.env`, never in git or chat.
 - Direct host `db.<ref>.supabase.co:5432` resolves to IPv6 only and this machine has no IPv6, so migrations must use the **Session pooler** string (Dashboard → Connect → Session pooler) or the Supabase CLI.
 
+## Receipts post instantly (2026-12-02, treasurer's decision)
+
+- A donation or sponsorship payment is recorded and posted to the cash book in one step. There is no "pending" and no verifier. This **replaces non-negotiable 3 (maker-checker) for receipts only**; expenses keep approval by someone other than the requester.
+- Proof is mandatory and arrives with the receipt (`p_proof`), so a receipt cannot exist without it. A mistake is corrected by voiding (a reversing cash-book entry).
+- Promises are separate from payments: donors via `set_pledge`, sponsors via `create_sponsorship`. Part payments are normal. Overpayment is allowed and flagged.
+- A donor who pays a vendor directly is counted against their pledge (derived from the posted expense payment, so voiding that payment restores the promise). Not done for sponsors.
+
 ## Still open
 
 - Real users and their roles (needed for Phase 2).

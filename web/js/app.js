@@ -335,21 +335,30 @@
     var d = S.dn.filter(function (x) { return x.id === id; })[0]; if (!d) return; var L = S.lookups;
     var list = (S.pays[id] || []).map(function (r) {
       var acts = '';
-      if (r.status === 'pending_verification' && can('donation.verify')) acts += '<button data-a="verify" data-id="' + r.id + '">' + T.verify + '</button><button class="ghost" data-a="reject" data-id="' + r.id + '">' + T.reject + '</button>';
       if (r.status === 'verified' && can('donation.void')) acts += '<button class="ghost" data-a="void" data-id="' + r.id + '">' + T.void + '</button>';
       acts += proofBtns('donation_payment_id', r.id);
       return '<li><div><b>' + whole(r.amount) + '</b> <span class="pill ' + esc(r.status) + '">' + esc(label(r.status)) + '</span><br><small class="muted">' + esc(r.doc_no || '') + ' · ' + esc(shortDate(r.received_on)) + ' · ' + esc(byId(L.modes, r.mode_id)) + '</small></div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</li>';
     }).join('');
     var add = can('donation.record') ? '<h3>' + T.addPayment + '</h3><form id="payAddF"><div class="field-row">' + field(T.paymentNow, '<input name="amount" inputmode="decimal" placeholder="0" required>') + field(T.committedKeep, '<input name="committed" inputmode="decimal" placeholder="' + d.committed + '">') + '</div>' +
-      '<div class="field-row">' + field(T.date, '<input name="date" type="date" value="' + today() + '" required>') + field(T.mode, '<select name="mode" required>' + opts(L.modes) + '</select>') + '</div>' + field(T.txnRef, '<input name="ref">') + field(T.notes, '<input name="notes">') + '<button class="primary">' + T.save + '</button></form>' : '';
+      '<div class="field-row">' + field(T.date, '<input name="date" type="date" value="' + today() + '" required>') + field(T.mode, '<select name="mode" required>' + opts(L.modes) + '</select>') + '</div>' + field(T.txnRef, '<input name="ref">') + field(T.notes, '<input name="notes">') + proofFields() + '<button class="primary">' + T.save + '</button></form>' : '';
     openSheet(d.name, '<div class="sheet-sub">' + esc(d.cat) + ' ' + badge(d.status === 'overpaid' ? 'full' : donStatus(d), T['st_' + d.status] || d.status) + '</div><div class="d-trio" style="margin-bottom:14px"><div><span class="d-k">' + T.committed + '</span><span class="d-v">' + whole(d.committed) + '</span></div><div><span class="d-k d-pos">' + T.received + '</span><span class="d-v d-pos">' + whole(d.received) + '</span></div><div><span class="d-k d-warn">' + T.balanceDue + '</span><span class="d-v d-warn">' + whole(d.due) + '</span></div></div>' +
       '<ul class="rows">' + (list || '<li class="muted">' + T.none + '</li>') + '</ul>' + add);
     sheetActs();
     var f = $('#payAddF'); if (f) f.onsubmit = function (ev) {
       ev.preventDefault(); var amt = parseAmount(f.amount.value); if (!amt) return toast(T.invalidAmount, true);
       var com = f.committed.value.trim() ? parseAmount(f.committed.value) : null; if (f.committed.value.trim() && !com) return toast(T.invalidAmount, true);
-      act(async function () { await D.recordDonation({ yearId: S.year, donorId: d.donorId, amount: amt, modeId: f.mode.value, date: f.date.value, txnRef: f.ref.value.trim(), committed: com && Number(com) !== d.committed ? com : null, categoryId: d.catId, notes: f.notes.value.trim() }); });
+      act(async function () { await D.recordDonation({ yearId: S.year, donorId: d.donorId, amount: amt, modeId: f.mode.value, date: f.date.value, txnRef: f.ref.value.trim(), committed: com && Number(com) !== d.committed ? com : null, categoryId: d.catId, notes: f.notes.value.trim(), ...proofArgs(f) }); });
     };
+  }
+  /** Proof type + file for a receipt: required unless the organisation has switched the rule off. */
+  function proofFields() {
+    var needed = String(S.settings['proof.required.donation']) !== 'false';
+    return '<div class="field-row">' + field(T.proofType, '<select id="fProofKind" name="proofKind">' + S.lookups.proofKinds.filter(function (k) { return k.is_active; }).map(function (k) { return '<option value="' + k.id + '">' + esc(k.name) + '</option>'; }).join('') + '</select>') +
+      field(T.file, '<input id="fProofFile" name="proofFile" type="file" accept="image/*,application/pdf"' + (needed ? ' required' : '') + '>') + '</div>';
+  }
+  function proofArgs(root) {
+    var fileEl = root.querySelector('[name=proofFile]'), kindEl = root.querySelector('[name=proofKind]');
+    return { proofFile: fileEl && fileEl.files[0] || null, proofKindId: kindEl ? kindEl.value : null, maxBytes: Number(S.settings['proof.max_bytes']) || 0 };
   }
   function donationSheet() {
     var L = S.lookups, names = S.dn.map(function (d) { return d.name; }).filter(Boolean);
@@ -358,7 +367,7 @@
       field(T.donorCategory, '<select id="fCat">' + opts(L.donorCategories) + '</select>') +
       '<div class="field-row">' + field('<span id="lCom">' + T.committed + '</span>', '<input id="fCom" inputmode="decimal" placeholder="0">') + field('<span id="lRec">' + T.received + '</span>', '<input id="fRec" inputmode="decimal" placeholder="0">') + '</div>' +
       '<div class="field-row">' + field(T.paymentDate, '<input id="fDate" type="date" value="' + today() + '">') + field(T.paymentMode, '<select id="fMode">' + opts(L.modes) + '</select>') + '</div>' +
-      field(T.txnRef, '<input id="fRef">') + field(T.notesOpt, '<input id="fNotes">') + '<button class="primary" id="saveDon">' + T.logDonationBtn + '</button>');
+      field(T.txnRef, '<input id="fRef">') + field(T.notesOpt, '<input id="fNotes">') + proofFields() + '<button class="primary" id="saveDon">' + T.logDonationBtn + '</button>');
     var input = $('#fDonor'); attachAuto(input, $('#fDonorAc'), names);
     var match = function () { var n = input.value.trim().toLowerCase(); return n ? S.dn.filter(function (d) { return d.name.trim().toLowerCase() === n; })[0] : null; };
     input.addEventListener('input', function () {
@@ -371,10 +380,11 @@
       if (!rec || ($('#fCom').value.trim() && !com)) return toast(T.invalidAmount, true);
       if (Number(rec) <= 0 && !(com && Number(com) > 0)) return toast(T.invalidAmount, true);
       if (Number(rec) > 0 && !$('#fDate').value) return toast(T.invalidDate, true);
+      if (Number(rec) > 0 && String(S.settings['proof.required.donation']) !== 'false' && !proofArgs(document).proofFile) return toast(T.proofNeeded || T.file, true);
       var m = match(), catId = $('#fCat').value;
       act(async function () {
         var donorId = m ? m.donorId : await D.addDonor({ name: name, categoryId: catId });
-        if (Number(rec) > 0) await D.recordDonation({ yearId: S.year, donorId: donorId, amount: rec, modeId: $('#fMode').value, date: $('#fDate').value, txnRef: $('#fRef').value.trim(), committed: com && (!m || Number(com) !== m.committed) ? com : null, categoryId: catId, notes: $('#fNotes').value.trim() });
+        if (Number(rec) > 0) await D.recordDonation({ yearId: S.year, donorId: donorId, amount: rec, modeId: $('#fMode').value, date: $('#fDate').value, txnRef: $('#fRef').value.trim(), committed: com && (!m || Number(com) !== m.committed) ? com : null, categoryId: catId, notes: $('#fNotes').value.trim(), ...proofArgs(document) });
         else await D.setPledge(S.year, donorId, com, catId);
       }, m && Number(rec) > 0 ? T.addedTo.replace('{amount}', whole(rec)).replace('{name}', name) : T.saved);
     };
@@ -498,8 +508,6 @@
   }
   async function rowAction(a, id, btn) {
     var r;
-    if (a === 'verify') return act(function () { return D.verifyDonation(id); });
-    if (a === 'reject') { r = await ask(T.reject, T.reason, true); return r && act(function () { return D.rejectDonation(id, r); }); }
     if (a === 'void') { r = await ask(T.void, T.reason, true); return r && act(function () { return D.voidDonation(id, r); }); }
     if (a === 'eapprove') return act(function () { return D.approveExpense(id, null); });
     if (a === 'ereject') { r = await ask(T.reject, T.reason, true); return r && act(function () { return D.rejectExpense(id, r); }); }
