@@ -39,7 +39,7 @@ function looksLikeGoogleId(run) {
 
 test('no Google Sheets file ID appears in anything publishable', () => {
   const RUN = /[A-Za-z0-9_-]{40,}/g;
-  const allowFile = /^(package-lock\.json|legacy\/index\.legacy\.html|index\.html|js\/vendor\/.*)$/;
+  const allowFile = /^(package-lock\.json|legacy\/index\.legacy\.html|web\/index\.html|web\/js\/vendor\/.*)$/;
   for (const f of files) {
     if (allowFile.test(f)) continue; // base64 logo / npm integrity hashes
     const text = readFileSync(`${ROOT}/${f}`, 'utf8').replace(/sb_publishable_[A-Za-z0-9_-]+/g, '');
@@ -74,7 +74,7 @@ test('apps-script/ is ignored by git', () => {
 });
 
 test('config.js holds no passcode and no secret', () => {
-  const cfg = readFileSync(`${ROOT}/config.js`, 'utf8');
+  const cfg = read('config.js');
   assert.ok(!/passcode\s*[:=]\s*['"][^'"]+['"]/i.test(cfg), 'config.js must never carry a passcode');
   assert.ok(!/(secret|token|api[_-]?key)\s*[:=]\s*['"][^'"]+['"]/i.test(cfg));
 });
@@ -98,7 +98,7 @@ test('the test rig is not shipped', () => {
 });
 
 test('no service-role or secret key is anywhere the browser is served from', () => {
-  for (const f of files.filter((f) => !f.startsWith('tests/') && !f.startsWith('docs/') && !f.startsWith('supabase/') && !f.startsWith('js/vendor/') && f !== 'package-lock.json')) {
+  for (const f of files.filter((f) => !f.startsWith('tests/') && !f.startsWith('docs/') && !f.startsWith('supabase/') && !f.startsWith('web/js/vendor/') && f !== 'package-lock.json')) {
     const text = readFileSync(`${ROOT}/${f}`, 'utf8');
     assert.ok(!/service_role|sb_secret_/i.test(text.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')), `${f} mentions a service-role or secret key`);
   }

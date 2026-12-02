@@ -36,7 +36,7 @@ test('every public table is covered by the grants migration', () => {
   const all = files.map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const tables = [...all.matchAll(/create table public\.(\w+)/g)].map((m) => m[1]);
   // Tables added after the main grants migration carry their own enable-RLS + grant in the same file.
-  const grants = files.filter((f) => /rls_and_grants|user_invites/.test(f)).map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const grants = files.filter((f) => /rls_and_grants|user_invites|tenancy/.test(f)).map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const missing = tables.filter((t) => t !== 'document_sequences' && !new RegExp(`public\\.${t}\\b|'${t}'`).test(grants));
   assert.deepEqual(missing, []);
 });

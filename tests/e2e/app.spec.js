@@ -28,7 +28,8 @@ async function mock(page, { perms, calls }) {
       const fn = p.split('/rpc/')[1];
       calls.push({ fn, body: req.postDataJSON() });
       if (fn === 'my_permissions') return json(route, perms);
-      if (fn === 'dashboard_totals') return json(route, { fund: { collected: 1500, pending: 500, spent: 200, closing: 1300 }, accounts_all_time: [{ name: 'Bank', balance: 1300 }], by_category: [], budget: [] });
+      if (fn === 'get_today') return json(route, []);
+      if (fn === 'dashboard_totals') return json(route, { fund: { committed: 2000, collected: 1500, pending: 500, spent: 200, closing: 1300, opening: 0, budget_total: 1000, budget_remaining: 800 }, accounts_all_time: [{ name: 'Bank', balance: 1300 }], by_category: [], budget: [] });
       return json(route, 'new-id');
     }
     const t = p.split('/rest/v1/')[1];
@@ -37,7 +38,9 @@ async function mock(page, { perms, calls }) {
     if (t === 'puja_years') return json(route, [YEAR]);
     if (t === 'roles') return json(route, [ROLE]);
     if (t === 'donors') return json(route, [{ id: 'd1', full_name: 'Asha Roy', block: 'A', flat: '1', donor_category_id: 'c1' }]);
-    if (t === 'donation_payments') return json(route, [{ id: 'p1', doc_no: 'DON-1', amount: 500, status: 'pending_verification', received_on: '2030-02-01', mode_id: 'm1', pledges: { donors: { full_name: 'Asha Roy' } } }]);
+    if (t === 'donation_payments') return json(route, [{ id: 'p1', pledge_id: 'pl1', doc_no: 'DON-1', amount: 500, status: 'pending_verification', received_on: '2030-02-01', mode_id: 'm1', pledges: { donors: { full_name: 'Asha Roy' } } }]);
+    if (t === 'v_pledge_status') return json(route, [{ pledge_id: 'pl1', year_id: 'y1', donor_id: 'd1', donor_category_id: 'c1', committed_amount: 1000, received: 400, balance_due: 600, status: 'partial' }]);
+    if (t === 'donor_categories') return json(route, [{ id: 'c1', name: 'Category One', is_active: true }]);
     if (t === 'proof_kinds') return json(route, [{ id: 'k1', name: 'Screenshot', is_active: true }]);
     if (t === 'payment_modes') return json(route, [{ id: 'm1', name: 'Mode One', is_active: true }]);
     return json(route, []);
@@ -71,16 +74,16 @@ test('a volunteer sees only their tabs, and recording a donation calls the datab
   const calls = [];
   await mock(page, { perms: ['totals.read', 'donor.read', 'donation.record', 'expense.submit'], calls });
   await signIn(page);
-  await expect(page.locator('.tabs button')).toHaveText(['Home', 'Donations', 'Expenses']);
-  await expect(page.locator('.tile').first()).toContainText('1,500');
+  await expect.poll(() => page.locator('#tabbar button').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')))).toEqual(['Dashboard', 'Donations', 'Expenses']);
+  await expect(page.locator('.d-hero-amt')).toContainText('1,300');
+  await expect(page.locator('.d-trio')).toContainText('1,500');
   await page.click('[data-tab=donations]');
-  await page.click('summary');
-  await page.selectOption('select[name=donor]', 'd1');
-  await page.fill('input[name=amount]', '1,500'); // locale-formatted text must be refused
-  await page.click('#donForm button.primary');
+  await page.click('.list-row:has-text("Asha Roy")');
+  await page.fill('#payAddF input[name=amount]', '1,500'); // locale-formatted text must be refused
+  await page.click('#payAddF button.primary');
   await expect(page.locator('#toast')).toContainText('Enter an amount');
-  await page.fill('input[name=amount]', '1500.50');
-  await page.click('#donForm button.primary');
+  await page.fill('#payAddF input[name=amount]', '1500.50');
+  await page.click('#payAddF button.primary');
   await expect.poll(() => calls.some((c) => c.fn === 'record_donation')).toBe(true);
   const c = calls.find((x) => x.fn === 'record_donation');
   expect(c.body.p_amount).toBe('1500.50');
@@ -91,7 +94,8 @@ test('verify and approve buttons only appear for people who may use them', async
   await mock(page, { perms: ['totals.read', 'donor.read', 'donation.record'], calls: [] });
   await signIn(page);
   await page.click('[data-tab=donations]');
-  await expect(page.locator('li', { hasText: 'Asha Roy' })).toBeVisible();
+  await page.click('.list-row:has-text("Asha Roy")');
+  await expect(page.locator('#sheet li', { hasText: 'DON-1' })).toBeVisible();
   await expect(page.locator('[data-a=verify]')).toHaveCount(0);
 });
 
@@ -100,6 +104,7 @@ test('a verifier sees Verify, and it calls verify_donation', async ({ page }) =>
   await mock(page, { perms: ['totals.read', 'donor.read', 'donation.verify'], calls });
   await signIn(page);
   await page.click('[data-tab=donations]');
+  await page.click('.list-row:has-text("Asha Roy")');
   await page.click('[data-a=verify]');
   await expect.poll(() => calls.some((c) => c.fn === 'verify_donation' && c.body.p_payment_id === 'p1')).toBe(true);
 });
@@ -108,7 +113,8 @@ test('only an admin gets the Admin tab, and adding a user calls invite_user', as
   const calls = [];
   await mock(page, { perms: ['totals.read', 'users.manage'], calls });
   await signIn(page);
-  await page.click('[data-tab=admin]');
+  await page.click('#menuBtn');
+  await page.click('#goAdmin');
   await page.fill('#invForm input[name=email]', 'New@Test.com');
   await page.click('#invForm button.primary');
   await expect.poll(() => calls.some((c) => c.fn === 'invite_user')).toBe(true);
@@ -128,6 +134,7 @@ test('adding proof uploads the file to private storage, then registers it with a
   await mock(page, { perms: ['totals.read', 'donor.read', 'donation.record', 'proof.upload'], calls });
   await signIn(page);
   await page.click('[data-tab=donations]');
+  await page.click('.list-row:has-text("Asha Roy")');
   await page.click('[data-a=padd]');
   await page.selectOption('#proofForm select[name=kind]', 'k1');
   await page.setInputFiles('#proofForm input[type=file]', { name: 'slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
@@ -150,4 +157,25 @@ test('installable: a service worker controls the page and Chrome reports no inst
   const cdp = await context.newCDPSession(page);
   const res = await cdp.send('Page.getInstallabilityErrors');
   expect(res.installabilityErrors).toEqual([]);
+});
+
+test('the add button opens the Log a Donation sheet, and an existing donor name shows the merge hint', async ({ page }) => {
+  await mock(page, { perms: ['totals.read', 'donor.read', 'donation.record'], calls: [] });
+  await signIn(page);
+  await page.click('[data-tab=donations]');
+  await page.click('#fabBtn');
+  await page.fill('#fDonor', 'asha roy');
+  await expect(page.locator('#matchHint')).toContainText('Existing pledge found');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#overlay.open')).toHaveCount(0);
+});
+
+test('the theme toggle switches and remembers dark mode', async ({ page }) => {
+  await mock(page, { perms: ['totals.read'], calls: [] });
+  await signIn(page);
+  await page.click('#themeToggle');
+  const t = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  expect(['light', 'dark']).toContain(t);
+  await page.reload();
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe(t);
 });

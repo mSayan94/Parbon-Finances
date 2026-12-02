@@ -64,7 +64,7 @@ select t.as_owner();
 select t.as_user('00000000-0000-0000-0000-000000000021');
 select t.lives($$update public.profiles set full_name = 'Renamed', phone = '999' where id = '00000000-0000-0000-0000-000000000021'$$, 'a user can edit their own name and phone');
 select t.throws($$update public.profiles set status = 'disabled' where id = '00000000-0000-0000-0000-000000000021'$$, 'permission denied', 'a user cannot change their own status');
-select t.is((select count(*)::int from public.profiles), 9, 'committee (money.read_all) sees every profile');
+select t.is((select count(*)::int from public.profiles), 8, 'committee (money.read_all) sees every profile of the organisation, not people outside it');
 select t.as_owner();
 select t.as_user('00000000-0000-0000-0000-000000000011');
 select t.is((select count(*)::int from public.profiles), 1, 'a volunteer sees only their own profile');

@@ -16,7 +16,7 @@
  * config.js would leave this file unchanged between releases, no new worker
  * would ever install, and the update banner would never appear.
  */
-const SW_VERSION = '2.1.0';
+const SW_VERSION = '2.2.0';
 
 const SHELL_CACHE = 'pf-shell-v' + SW_VERSION;
 const FONT_CACHE = 'pf-fonts-v1';

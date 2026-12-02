@@ -56,6 +56,7 @@
     },
     donors: function () { return table('donors', function (t) { return t.select('id,full_name,block,flat,donor_category_id').eq('is_active', true).order('full_name'); }); },
     totals: function (yearId) { return rpc('dashboard_totals', { p_year_id: yearId }); },
+    today: function (date) { return rpc('get_today', { p_date: date }); },
     pledges: function (yearId) { return table('v_pledge_status', function (t) { return t.select('*').eq('year_id', yearId); }); },
     donations: function (yearId) {
       return table('donation_payments', function (t) {
@@ -64,7 +65,7 @@
     },
     expenses: function (yearId) {
       return table('expenses', function (t) {
-        return t.select('*,vendors(name),expense_categories(name),expense_payments(id,amount,status,paid_on,mode_id)')
+        return t.select('*,vendors(name),expense_categories(name),expense_payments(id,amount,status,paid_on,mode_id,stage_id,funded_by_id,donor_id)')
           .eq('year_id', yearId).order('requested_at', { ascending: false }).limit(300);
       });
     },
@@ -88,6 +89,7 @@
       return rpc('record_donation', { p_year_id: a.yearId, p_donor_id: a.donorId, p_amount: a.amount, p_mode_id: a.modeId,
         p_received_on: a.date, p_txn_ref: a.txnRef || null, p_committed: a.committed || null, p_category_id: a.categoryId || null, p_notes: a.notes || null });
     },
+    setPledge: function (yearId, donorId, committed, categoryId) { return rpc('set_pledge', { p_year_id: yearId, p_donor_id: donorId, p_committed: committed, p_category_id: categoryId || null }); },
     verifyDonation: function (id) { return rpc('verify_donation', { p_payment_id: id }); },
     rejectDonation: function (id, reason) { return rpc('reject_donation', { p_payment_id: id, p_reason: reason }); },
     voidDonation: function (id, reason) { return rpc('void_donation', { p_payment_id: id, p_reason: reason }); },

@@ -15,7 +15,7 @@ select t.is((select count(*)::int from information_schema.table_privileges
 select t.is((select count(*)::int from information_schema.table_privileges
               where table_schema = 'public' and grantee = 'anon' and privilege_type <> 'SELECT'), 0, 'anon can only ever read');
 select t.is((select count(*)::int from information_schema.table_privileges
-              where table_schema = 'public' and grantee = 'anon' and table_name <> 'settings'), 0, 'anon can read nothing but settings');
+              where table_schema = 'public' and grantee = 'anon' and table_name not in ('settings', 'organisations')), 0, 'anon can read nothing but settings and public organisation pages');
 
 -- Functions: nothing callable by anon; every definer function pins search_path.
 select t.is((select count(*)::int from information_schema.routine_privileges

@@ -35,7 +35,7 @@ jobs:
       - name: Stage only what the browser needs
         run: |
           mkdir site
-          cp -r index.html config.js sw.js manifest.webmanifest .nojekyll icons js site/
+          cp -a web/. site/
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - id: deployment

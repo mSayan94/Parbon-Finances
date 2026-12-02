@@ -1,88 +1,44 @@
-# Parbon Finances
+# Parbon Finances (Nidhi)
 
-Donation, expense and budget tracker for **Parbon Sanskritik Samity**'s annual
-Durga Puja. An installable web app (PWA) that reads and writes a Google Sheet
-through a small Apps Script API.
+Donation, expense and budget tracker for **Parbon Sanskritik Samity**'s annual Durga Puja, growing into
+**Nidhi (নিধি)**, a multi-tenant finance platform for non-profits. An installable PWA on Supabase (Postgres).
 
-- **Deploying it:** [DEPLOY.md](DEPLOY.md)
-- **Live app:** published by GitHub Pages from `main`
-
-## How it fits together
-
-```
-Phone (installed PWA)
-  └─ index.html + js/ + sw.js     <- this repository, on GitHub Pages
-        │  Google sign-in, then the Google Sheets API
-        ▼
-     Google Sheet                 <- the system of record
-```
-
-There is no backend. The page signs in to Google and calls the Sheets API
-directly; Google's own access control decides who can read or write. See
-[DEPLOY.md](DEPLOY.md) for the one-time setup.
+- Working rules and non-negotiables: [CLAUDE.md](CLAUDE.md)
+- Decisions: [docs/decisions.md](docs/decisions.md) · Nidhi status: [docs/nidhi-roadmap.md](docs/nidhi-roadmap.md) · Product spec: [docs/nidhi-spec.md](docs/nidhi-spec.md)
+- Deploying: [docs/deploy.md](docs/deploy.md) · Local setup: [docs/dev-setup.md](docs/dev-setup.md)
 
 ## Layout
 
-| Path | What it is |
-|---|---|
-| `index.html` | the whole app — markup, styles, and the dashboard/list/form logic |
-| `config.js` | Google client ID, sheet ID (both optional) and the version. **Public. No secrets.** |
-| `js/google.js` | Google sign-in and the Sheets REST client |
-| `js/backend.js` | the spreadsheet logic (ported from the old `Code.gs`); defines `gsRun()` |
-| `js/pwa.js` | service worker registration, update banner, install button |
-| `sw.js` | the service worker: offline shell, and never a stale deploy |
-| `manifest.webmanifest` | makes it installable |
-| `icons/` | generated from `scripts/logo-source.jpg` by `npm run icons` |
-| `scripts/` | icon generation, the version bump, and the one-off migration script |
-| `tests/static/` | file-level checks — versions in step, no secrets, nothing absolute |
-| `tests/e2e/` | Playwright: the real app in a real browser against a mocked API |
-| `legacy/` | the previous single-file Apps Script page, kept for reference |
-| `apps-script/` | **gitignored.** Old local copy of `Code.gs`; no longer used |
-
-There is no build step. The files in the repository root are the files the
-browser gets.
+```
+web/         The installable app. Static files, no build step; this folder is what GitHub Pages serves.
+  index.html, config.js, sw.js, manifest.webmanifest, js/, icons/
+supabase/    The database: versioned migrations, seed data, SQL tests.
+  migrations/  schema, RLS, workflow functions, audit, tenancy
+  tests/       SQL tests (npm run test:db)
+tests/       static/ file-level checks · e2e/ Playwright browser tests · server.mjs test server
+scripts/     db-test.sh, release.sh (version bump), make-icons.py, assets/
+docs/        decisions, roadmap, spec, deploy and setup notes · archive/ old notes · private/ (gitignored)
+legacy/      The old single-file page. Removed once every screen is migrated.
+.github/     CI: tests, then deploy web/ to GitHub Pages
+```
 
 ## Working on it
 
 ```sh
-npm install
-npx playwright install chromium
-
-npm run serve        # http://localhost:8123 — quick look, no service worker scope
-npm test             # static checks + the browser suite
-npm run test:static  # just the fast file-level checks
-npm run icons        # regenerate icons/ from the source logo
+npm install && npx playwright install chromium
+npm run serve        # quick look at web/ on http://localhost:8123
+npm test             # static checks + browser tests
+npm run test:db      # database tests on a scratch local Postgres (needs postgresql@17)
+./scripts/release.sh 2.3.0   # bump the app and service-worker versions together
+npm run icons        # regenerate web/icons from scripts/assets/logo-source.jpg
 ```
 
-`npm test` serves the app under `/Parbon-Finances/` on purpose, because that is
-how GitHub Pages serves a project site. Served from the root, a wrong relative
-path or a wrong service-worker scope would pass every test and only break in
-production.
+Browser tests serve `web/` under `/Parbon-Finances/`, the way GitHub Pages serves a project site, so a wrong
+relative path or service-worker scope fails here and not in production.
 
-To use it against the real sheet locally, add `http://localhost:8123` as an authorised origin on the OAuth client (see DEPLOY.md), then paste the client ID and sheet link into the sign-in screen.
+## Rules that never bend
 
-## The rules the numbers follow
-
-These are the invariants; `tests/e2e/dashboard.spec.js` checks each one against
-a fixed dataset.
-
-- **Fund balance** = balance carried forward + collected − spent. It must match
-  the sheet's bank balance.
-- **Collected** counts money received through the bank or in cash *and* money a
-  donor paid straight to a vendor. **Yet to collect** = pledged − collected.
-- **Cash in hand** = cash received (from the Payments Log, net of corrections) −
-  cash spent. **In bank** is the rest of the balance, so the two always add up.
-- **A donation paid straight to a vendor** counts as both a donation and an
-  expense, and belongs to neither cash nor bank.
-- **Logging a payment for an existing donor** (same year, same name, ignoring
-  case and spacing) adds to their row rather than creating a second one. Their
-  committed amount only ever goes up this way; notes are appended.
-- **The Payments Log** holds one row per payment, so instalments are exact. The
-  log always totals to what the Donations sheet says.
-- **Dates** cross the wire as `YYYY-MM-DD` strings in both directions, never as
-  `Date` objects. "Today" means the phone's local date.
-
-## Still to come
-
-1. A storage adapter, so the Sheet can be swapped for a database later.
-2. Optionally, a lock on writes if more than one person starts entering data.
+Money tables are append-only and written only through `SECURITY DEFINER` functions; every table has
+row-level security; maker-checker is enforced in the database; every organisation's data is isolated
+(`organisation_id`, restrictive RLS and guard triggers); nothing business-specific is hard-coded.
+See [CLAUDE.md](CLAUDE.md).
