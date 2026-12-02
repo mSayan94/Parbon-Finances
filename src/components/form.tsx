@@ -1,9 +1,10 @@
 'use client';
-import { createContext, forwardRef, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { createContext, forwardRef, useCallback, useContext, useEffect, useId, useImperativeHandle, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import clsx from 'clsx';
 import { usePhoneFrame } from '@/lib/frame';
+import { Combo } from './m3/combo';
 
 export const input = 'w-full rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-[16px] outline-none focus:border-primary disabled:opacity-60';
 
@@ -18,9 +19,30 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 }
 export const TextInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function TextInput({ className, ...p }, ref) { return <input ref={ref} className={clsx(input, className)} {...p} />; });
 export const TextArea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function TextArea({ className, ...p }, ref) { return <textarea ref={ref} rows={3} className={clsx(input, className)} {...p} />; });
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { options: { value: string; label: string }[]; placeholder?: string }>(
-  function Select({ options, placeholder, className, ...p }, ref) {
-    return <select ref={ref} className={clsx(input, className)} {...p}>{placeholder !== undefined && <option value="">{placeholder}</option>}{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
+/** A dropdown in the app's own style (with search for long lists). A hidden native select underneath keeps forms, validation and
+ *  assistive technology working exactly as before; picking in the list sets it and fires its change event. */
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { options: { value: string; label: string; hint?: string }[]; placeholder?: string }>(
+  function Select({ options, placeholder, className, disabled, value, defaultValue, ...p }, ref) {
+    const inner = useRef<HTMLSelectElement>(null); const [shown, setShown] = useState(String(value ?? defaultValue ?? ''));
+    useImperativeHandle(ref, () => inner.current as HTMLSelectElement);
+    useEffect(() => {
+      if (value !== undefined) { setShown(String(value)); return; }
+      const el = inner.current; if (!el) return; const read = () => setShown((x) => (x === el.value ? x : el.value)); read();
+      const t = setInterval(read, 250); return () => clearInterval(t);   // forms such as react-hook-form set the value without an event
+    });
+    const pick = (v: string) => {
+      const el = inner.current; if (!el) return;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(el, v); el.dispatchEvent(new Event('change', { bubbles: true })); setShown(v);
+    };
+    const opts = placeholder !== undefined ? [{ value: '', label: placeholder }, ...options] : options;
+    return (
+      <div className={clsx('relative', className)}>
+        <select ref={inner} tabIndex={-1} className="sr-only" value={value} defaultValue={defaultValue} disabled={disabled} {...p}>
+          {placeholder !== undefined && <option value="">{placeholder}</option>}{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        <Combo value={shown} onChange={pick} options={opts} placeholder={placeholder ?? 'Choose'} disabled={disabled} error={p['aria-invalid'] === true || p['aria-invalid'] === 'true'} />
+      </div>
+    );
   });
 /** Amounts are entered as plain decimals ("1500.50"); never parsed from locale text. */
 export const MoneyInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function MoneyInput(p, ref) { return <TextInput ref={ref} inputMode="decimal" autoComplete="off" placeholder="0.00" {...p} />; });

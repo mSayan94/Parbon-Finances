@@ -12,7 +12,7 @@ export const FIXTURE: Record<string, unknown> = {
   organisation_memberships: [{ organisations: { id: 'o1', name: 'Test Org', slug: 'test-org' } }],
   puja_years: [{ id: 'y1', label: 'Year A', start_date: '2030-01-01', end_date: '2030-12-31', status: 'open' }],
   settings: [{ key: 'currency.code', value: 'USD' }, { key: 'number.grouping', value: 'en-US' }, { key: 'org.name', value: 'Test Org' }, { key: 'timezone', value: 'UTC' },
-    { key: 'quicklog.step', value: 500 }, { key: 'quicklog.chips', value: [500, 2000] }, { key: 'approval.threshold', value: 2000 }, { key: 'proof.max_bytes', value: 1048576 }, { key: 'proof.allowed_mime', value: ['image/png', 'application/pdf'] }, { key: 'labels.status', value: { submitted: 'Submitted', paid: 'Paid', verified: 'Recorded' } }],
+    { key: 'ui.role_preview', value: 1 }, { key: 'ui.role_preview_user', value: USER_ID }, { key: 'org.logo_url', value: './icons/parbon-logo.svg' }, { key: 'quicklog.step', value: 500 }, { key: 'quicklog.chips', value: [500, 2000] }, { key: 'approval.threshold', value: 2000 }, { key: 'proof.max_bytes', value: 1048576 }, { key: 'proof.allowed_mime', value: ['image/png', 'application/pdf'] }, { key: 'labels.status', value: { submitted: 'Submitted', paid: 'Paid', verified: 'Recorded' } }],
   payment_modes: [{ id: 'm1', name: 'Mode One', is_active: true, sort_order: 1, default_account_id: 'a1', requires_proof: true, requires_txn_ref: false }],
   accounts: [{ id: 'a1', name: 'Account One', type: 'bank', is_active: true, sort_order: 1 }],
   donors: [{ id: 'd1', full_name: 'Donor One', block: 'B', flat: '1', phone: null, email: null, donor_category_id: null, is_active: true }],

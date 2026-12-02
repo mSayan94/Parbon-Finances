@@ -77,7 +77,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     ?? years.find((y) => y.status === 'open') ?? years[0] ?? null, [years, yearId, oid]);
   const settings = useMemo<Settings>(() => settingsQ.data ?? {}, [settingsQ.data]);
   const realPerms = useMemo(() => permsQ.data ?? [], [permsQ.data]);
-  const canViewAs = realPerms.includes('users.manage');
+  // A developer preview, not a feature of the product: needs users.manage, the flag ui.role_preview = 1, and the person named in ui.role_preview_user.
+  const canViewAs = realPerms.includes('users.manage') && settings['ui.role_preview'] === 1 && settings['ui.role_preview_user'] === uid;
   const viewing = canViewAs && viewAs && viewAs.userId !== uid ? viewAs : null;   // never honoured for someone who may not manage users
   setReadOnlyView(!!viewing);                                                    // set during render, before any query in this pass runs
   const perms = viewing ? viewing.perms : realPerms;
