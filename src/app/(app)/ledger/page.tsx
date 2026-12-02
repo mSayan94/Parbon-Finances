@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import { useFinance } from '@/components/finance';
 import { useLookup, useStatusLabel } from '@/lib/queries';
 import { Chip, Icon, OField, Segmented } from '@/components/m3';
-import { Donut, HBars, niceMax, PALETTE } from '@/components/m3/charts';
+import { ColumnChart, Donut, PALETTE } from '@/components/m3/charts';
 import { StatusPill } from '@/components/ui';
 import type { IconName } from '@/lib/icons';
 
@@ -13,7 +13,7 @@ type Mix = 'planned' | 'income'; type Kind = 'all' | 'in' | 'out' | 'unplanned';
 interface Row { id: string; kind: 'in' | 'out'; title: string; party: string; event: string; category: string; date: string; amount: number; status: string; unplanned: boolean; href: string }
 
 const Panel = ({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) => (
-  <section className="rounded-[28px] border border-line bg-surface p-5 shadow-[var(--shadow)]"><h2 className="text-base font-medium">{title}</h2>{sub && <p className="mb-3 text-xs text-muted">{sub}</p>}<div className={sub ? '' : 'mt-3'}>{children}</div></section>
+  <section className="min-w-0 rounded-[28px] border border-line bg-surface p-5 shadow-[var(--shadow)]"><h2 className="text-base font-medium">{title}</h2>{sub && <p className="mb-3 text-xs text-muted">{sub}</p>}<div className={sub ? '' : 'mt-3'}>{children}</div></section>
 );
 
 export default function Ledger() {
@@ -31,7 +31,7 @@ export default function Ledger() {
     live.forEach((e) => { const c = planned.get(e.id); if (ev && c?.event_id !== ev) return; const x = by.get(e.category_id) ?? { a: 0, b: 0 }; if (c?.is_planned === false) x.b += Number(e.bill_amount); else x.a += Number(e.bill_amount); by.set(e.category_id, x); });
     return cats.rows.filter((c) => c.is_active || by.has(c.id)).map((c) => ({ id: c.id, name: c.name, a: by.get(c.id)?.a ?? 0, b: by.get(c.id)?.b ?? 0, cap: ev ? undefined : caps.get(c.id) })).filter((r) => r.a + r.b > 0 || (r.cap ?? 0) > 0).sort((x, y) => y.a + y.b - (x.a + x.b));
   }, [live, planned, cats.rows, caps, ev]);
-  const axis = niceMax(Math.max(0, ...bars.map((r) => r.a + r.b)));
+  const shownBars = allBars ? bars : bars.slice(0, 5); const picked = cat ?? shownBars[0]?.id ?? null; const pickedBar = bars.find((b) => b.id === picked);
   const pl = bars.reduce((a, r) => a + r.a, 0), un = bars.reduce((a, r) => a + r.b, 0);
   const income = useMemo(() => {
     const rows = (f.totals.data?.by_category ?? []).filter((c) => Number(c.received) > 0).map((c) => ({ name: c.name, value: Number(c.received) }));
@@ -63,12 +63,19 @@ export default function Ledger() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7"><Panel title={`Spending by category (${bars.length})`} sub="Tap a bar to filter the ledger below. The dashed lines mark quarters of the scale.">
-          {bars.length === 0 ? <p className="py-6 text-center text-xs text-muted">No spending {ev ? 'for this event ' : ''}yet.</p>
-            : <HBars rows={allBars ? bars : bars.slice(0, 8)} axis={axis} fmtAxis={m.compact} fmt={m.whole} a={{ label: 'Planned', color: PALETTE[0]! }} b={{ label: 'Unplanned', color: PALETTE[1]! }} selected={cat} onPick={(id) => setCat(cat === id ? null : id)} />}
-          {bars.length > 8 && <button type="button" onClick={() => setAllBars(!allBars)} className="m3-state mt-3 w-full rounded-full bg-pcont py-2 text-xs font-medium text-onpcont">{allBars ? 'Show the top 8' : `Show all ${bars.length} categories`}</button>}
+        <div className="min-w-0 lg:col-span-7"><Panel title="Spending by category" sub={bars.length > 0 ? `Top ${Math.min(shownBars.length, bars.length)} of ${bars.length}. Tap a column to see its amount and filter the ledger below.` : undefined}>
+          {bars.length === 0 ? <p className="py-6 text-center text-xs text-muted">No spending {ev ? 'for this event ' : ''}yet.</p> : (
+            <div className="grid gap-4">
+              <div className="grid grid-cols-3 gap-2.5">{bars.slice(0, 3).map((b, i) => (
+                <button key={b.id} type="button" onClick={() => setCat(cat === b.id ? null : b.id)} className={clsx('m3-state grid min-w-0 gap-1 rounded-[20px] border p-3 text-left', cat === b.id ? 'border-primary bg-pcont/50' : 'border-line bg-alt')}>
+                  <span className={clsx('grid h-9 w-9 place-items-center rounded-xl', ['bg-amber text-white', 'bg-primary text-onprimary', 'bg-mauve text-white'][i])}><Icon name={(['sell', 'inventory_2', 'category'] as const)[i]!} filled size={18} /></span>
+                  <span className="mt-1 truncate text-xs text-muted">{b.name}</span><span className="num text-base">{m.whole(b.a + b.b)}</span></button>))}</div>
+              <ColumnChart rows={shownBars.map((b) => ({ id: b.id, label: b.name, value: b.a + b.b }))} selected={picked} onPick={(id) => setCat(cat === id ? null : id)} fmt={m.whole} avg={bars.reduce((a, b) => a + b.a + b.b, 0) / bars.length} />
+              {pickedBar && <p className="-mt-1 text-center text-xs text-muted"><strong className="text-ink">{pickedBar.name}</strong> · {Math.round(((pickedBar.a + pickedBar.b) / Math.max(1, bars.reduce((a, b) => a + b.a + b.b, 0))) * 100)}% of spending · planned {m.whole(pickedBar.a)} · unplanned {m.whole(pickedBar.b)}{pickedBar.cap ? ` · budget ${m.whole(pickedBar.cap)}` : ''}</p>}
+              {bars.length > 5 && <button type="button" onClick={() => setAllBars(!allBars)} className="m3-state rounded-full bg-pcont py-2 text-xs font-medium text-onpcont">{allBars ? 'Show the top 5' : `Show all ${bars.length} categories`}</button>}
+            </div>)}
         </Panel></div>
-        <div className="lg:col-span-5"><Panel title="Where it comes from and goes">
+        <div className="min-w-0 lg:col-span-5"><Panel title="Where it comes from and goes">
           <div className="grid gap-4"><Segmented block label="Breakdown" value={mix} onChange={setMix} items={[{ id: 'planned', label: 'Planned vs unplanned' }, { id: 'income', label: 'Income sources' }]} />
             {mixRows.length === 0 ? <p className="py-8 text-center text-xs text-muted">Nothing to show yet.</p> : <>
               <Donut rows={mixRows} colors={mixColors} label={mix === 'planned' ? 'Total spent' : 'Total income'} total={m.whole(mixTotal)} />

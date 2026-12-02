@@ -77,3 +77,9 @@ first, then in `app_settings` / lookups (never in code).
 - "Preview as" (admins) reuses the read-only view-as mode. The desktop-only 390 px frame is a per-browser preview and never affects phones.
 - Quick Log amounts (`quicklog.step`, `quicklog.chips`) and the alert threshold are settings. Material Symbols are self-hosted as a subset (`scripts/fetch-icons.mjs`) so the installed app works offline.
 - Screens not yet redesigned (receipts, expenses, money, plan, reports, documents, admin, account) stay reachable from the header menu and keep working.
+
+## Redesign phase 1, round 2
+- Three roles are live in the dev organisation: Admin / Treasurer (the old admin plus treasurer and committee permissions), Volunteer, Member / Auditor (read only, no approvals). The old treasurer and committee roles are switched off, not deleted. The seed file and the database tests still use the five-role model; moving them is a separate change.
+- The role preview and phone-frame controls are a developer tool: they show only when setting `ui.role_preview` is 1 and the signed-in user is the one named in `ui.role_preview_user`. Set `ui.role_preview` to 0 to hide them.
+- The 2026 budget (28 category lines, 7,29,850) was already in the database. The event "Durga Puja 2026", a "General fund" and an allocation of the full budget were added so Events & Funds shows it, and the 94 imported 2026 bills were attached to that event.
+- Dropdowns are the app's own (`src/components/m3/combo.tsx`), with search when a list has seven or more entries. The organisation logo comes from `org.logo_url`.

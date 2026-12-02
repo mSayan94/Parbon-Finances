@@ -18,26 +18,32 @@ export function Donut({ rows, colors = PALETTE, label, total, size = 192 }: { ro
   );
 }
 
-/** Horizontal bars on a shared scale, with dashed reference lines and an axis from zero to the top. Each bar is two stacked parts. */
-export function HBars({ rows, axis, fmtAxis, fmt, a, b, selected, onPick }: { rows: { id: string; name: string; a: number; b: number; cap?: number }[]; axis: number; fmtAxis: (n: number) => string; fmt: (n: number) => string; a: { label: string; color: string }; b: { label: string; color: string }; selected?: string | null; onPick?: (id: string) => void }) {
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
+/** Soft rounded columns, one per category. The chosen column is indigo with a glow dot and a bubble above it giving its amount; the others are sand.
+ *  A dashed line marks the average. It scrolls sideways when there are more columns than fit, and the edges fade. */
+export function ColumnChart({ rows, selected, onPick, fmt, avg, height = 190 }: { rows: { id: string; label: string; value: number }[]; selected: string | null; onPick: (id: string) => void; fmt: (n: number) => string; avg?: number; height?: number }) {
+  const max = Math.max(1, ...rows.map((r) => r.value)); const area = height - 8;
+  const px = (v: number) => Math.max(34, (v / max) * area);
   return (
-    <div>
-      <div className="mb-3 flex items-center gap-3 text-[11px] font-medium"><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-[3px]" style={{ background: a.color }} />{a.label}</span><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-[3px]" style={{ background: b.color }} />{b.label}</span></div>
-      <div className="relative">
-        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 left-0 sm:left-[9.5rem]">{ticks.map((t) => <span key={t} className="absolute inset-y-0 border-l border-dashed border-line" style={{ left: `${t * 100}%` }} />)}</div>
-        <ul className="relative grid gap-1.5">
-          {rows.map((r) => { const total = r.a + r.b; const sel = selected === r.id; return (
-            <li key={r.id}>
-              <button type="button" onClick={() => onPick?.(r.id)} aria-pressed={sel} className={clsx('m3-state grid w-full gap-1 rounded-2xl border p-2 text-left sm:grid-cols-[9.5rem_1fr] sm:items-center sm:gap-0', sel ? 'border-primary bg-pcont/50' : 'border-transparent')}>
-                <div className="flex min-w-0 items-baseline justify-between gap-2 pr-3 sm:block"><span className="block truncate text-xs font-medium">{r.name}</span><span className="text-[11px] text-muted tabular-nums">{fmt(total)}{r.cap ? ` / ${fmt(r.cap)}` : ''}</span></div>
-                <div className="h-3 rounded-full bg-track/60"><div className="flex h-full overflow-hidden rounded-full transition-all duration-500 ease-[cubic-bezier(.2,0,0,1)]" style={{ width: `${axis > 0 ? Math.max(total > 0 ? 2 : 0, (total / axis) * 100) : 0}%` }}>
-                  <span className="h-full" style={{ width: total > 0 ? `${(r.a / total) * 100}%` : 0, background: a.color }} /><span className="h-full" style={{ width: total > 0 ? `${(r.b / total) * 100}%` : 0, background: b.color }} /></div></div>
-              </button>
-            </li>); })}
-        </ul>
+    <div className="relative" role="group" aria-label="Spending by category">
+      <div className="no-scrollbar overflow-x-auto pt-14 pb-1" style={{ WebkitMaskImage: 'linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%)', maskImage: 'linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%)' }}>
+        <div className="relative mx-auto flex w-max min-w-full items-end justify-center gap-3 px-6" style={{ height: height + 28 }}>
+          {avg !== undefined && avg > 0 && <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-outline/50" style={{ bottom: 28 + Math.min(area, (avg / max) * area) }} />}
+          {rows.map((r) => { const on = r.id === selected; return (
+            <button key={r.id} type="button" onClick={() => onPick(r.id)} aria-pressed={on} aria-label={`${r.label}: ${fmt(r.value)}`} className="group relative flex w-[68px] flex-none flex-col items-center justify-end outline-none">
+              {on && (
+                <span className="pop absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-2xl bg-primary px-3.5 py-1.5 text-[15px] font-medium text-onprimary shadow-[var(--glow)]" style={{ bottom: 28 + px(r.value) + 12 }}>
+                  {fmt(r.value)}<i className="absolute -bottom-1 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 rounded-[3px] bg-primary" /></span>)}
+              <span className="relative block w-full overflow-hidden rounded-[20px] transition-all duration-500 ease-[cubic-bezier(.2,0,0,1)]"
+                style={{ height: px(r.value), background: on ? 'linear-gradient(180deg, color-mix(in oklab, var(--primary) 82%, white) 0%, var(--primary) 100%)' : 'var(--sand)', boxShadow: on ? '0 10px 24px -8px color-mix(in oklab, var(--primary) 60%, transparent)' : 'inset 0 0 0 1px color-mix(in oklab, var(--outline) 12%, transparent)' }}>
+                {on && <>
+                  <span className="absolute top-3 left-1/2 h-7 w-7 -translate-x-1/2 rounded-full bg-white shadow-[0_0_0_7px_rgba(255,255,255,.22)]" />
+                  <i className="absolute top-14 left-3 h-[3px] w-[3px] rounded-full bg-white/60" /><i className="absolute top-16 right-3 h-[3px] w-[3px] rounded-full bg-white/60" /><i className="absolute bottom-6 left-5 h-[3px] w-[3px] rounded-full bg-white/50" />
+                </>}
+              </span>
+              <span className={clsx('mt-2 block h-5 w-full truncate text-center text-[13px] leading-5', on ? 'font-semibold text-ink' : 'text-muted')}>{r.label}</span>
+            </button>); })}
+        </div>
       </div>
-      <div className="mt-2 flex justify-between pl-0 text-[11px] text-muted tabular-nums sm:pl-[9.5rem]" aria-hidden>{ticks.map((t) => <span key={t}>{fmtAxis(axis * t)}</span>)}</div>
     </div>
   );
 }

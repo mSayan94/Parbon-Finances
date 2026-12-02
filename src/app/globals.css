@@ -54,7 +54,7 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; -webkit-font
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .rise, .sk { animation: none; } }
 button { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .55; }
-:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@layer base { :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; } }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 input[type='date'] { min-height: 2.75rem; }
 @media print { aside, nav, header, button, .no-print { display: none !important; } body { background: #fff; } .glass { box-shadow: none; border: 1px solid #ddd; } }

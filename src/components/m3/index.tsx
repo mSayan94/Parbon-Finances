@@ -1,13 +1,12 @@
 'use client';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { usePhoneFrame } from '@/lib/frame';
 import type { IconName } from '@/lib/icons';
+import { Combo } from './combo';
+import { Icon } from './icon';
 
-/** A Material Symbols Outlined icon. Outline when idle, filled when active. Hidden from screen readers: the control around it carries the name. */
-export function Icon({ name, filled, size = 22, className }: { name: IconName; filled?: boolean; size?: number; className?: string }) {
-  return <span aria-hidden className={clsx('ms', filled && 'ms-fill', className)} style={{ fontSize: size }}>{name}</span>;
-}
+export { Icon } from './icon';
 
 /** Outlined segmented buttons. The tick slides in on the selected segment. */
 export function Segmented<T extends string>({ value, onChange, items, label, block, small }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; icon?: IconName }[]; label: string; block?: boolean; small?: boolean }) {
@@ -67,19 +66,11 @@ export function OField({ label, value, onChange, type = 'text', inputMode, error
   );
 }
 
-/** Outlined select with a floating label (always raised, because a select always shows something). */
-export function OSelect({ label, value, onChange, options, placeholder, error, required }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; placeholder?: string; error?: string; required?: boolean }) {
-  const id = useId();
+/** Outlined dropdown with a floating label: the app's own list, with search when it is long. */
+export function OSelect({ label, value, onChange, options, placeholder, error, required }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string; hint?: string }[]; placeholder?: string; error?: string; required?: boolean }) {
   return (
     <div>
-      <div className="m3-field" data-error={!!error}>
-        <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="appearance-none pr-10">
-          {placeholder !== undefined && <option value="">{placeholder}</option>}
-          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-        <label htmlFor={id}>{label}{required ? ' *' : ''}</label>
-        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"><Icon name="expand_more" size={20} /></span>
-      </div>
+      <Combo look="outlined" label={`${label}${required ? ' *' : ''}`} ariaLabel={label} value={value} onChange={onChange} options={options} placeholder={placeholder ?? 'Choose'} error={!!error} />
       {error && <p role="alert" className="mt-1 px-1 text-xs text-bad">{error}</p>}
     </div>
   );
@@ -92,7 +83,7 @@ export function Sheet({ open, onClose, title, children, header }: { open: boolea
     if (open) { setMounted(true); const r = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true))); return () => cancelAnimationFrame(r); }
     setShown(false); const t = setTimeout(() => setMounted(false), 280); return () => clearTimeout(t);
   }, [open]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); ref.current?.focus();
     return () => window.removeEventListener('keydown', k);
   }, [open, onClose]);

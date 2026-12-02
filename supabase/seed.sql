@@ -65,7 +65,7 @@ insert into public.settings (key, value, description, is_public) values
   ('org.name',        '"Parbon Sanskritik Samity"', 'Organisation name', true),
   ('org.short_name',  '"Parbon"',                   'Short name', true),
   ('org.tagline',     '"Durga Puja Fund Tracker"',  'Tagline', true),
-  ('org.logo_url',    '"./icons/icon-192.png"',     'Logo path', true),
+  ('org.logo_url',    '"./icons/parbon-logo.svg"',     'Logo path', true),
   ('event.label',     '"Durga Puja"',               'Event label', true),
   ('period.label',    '"Puja Year"',                'What a period is called', true),
   ('currency.code',   '"INR"',                      'Currency code', true),

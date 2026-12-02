@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mock, type Call } from './helpers';
+import { mock, USER_ID, type Call } from './helpers';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89]);
 const FULL = ['totals.read', 'report.read', 'expense.approve', 'expense.submit', 'donation.record', 'money.read_all', 'donor.read', 'sponsorship.record'];
@@ -46,7 +46,7 @@ test('quick log: an expense uploads the bill, submits, attaches and classifies i
   await mock(page, FULL, calls, uploads); await page.goto('/home/'); await page.getByRole('button', { name: /Quick Log/ }).click(); const dlg = page.getByRole('dialog');
   await dlg.getByRole('radio', { name: 'Expense' }).click();
   await dlg.getByRole('button', { name: /^Add \$500/ }).click(); await dlg.getByRole('button', { name: /^Add \$500/ }).click(); await expect(dlg.getByLabel('Bill amount')).toHaveValue('1000'); // the + step comes from settings
-  await dlg.getByLabel(/What is it for/).fill('Lights'); await dlg.getByLabel(/Vendor or shop/).selectOption('v1'); await dlg.getByLabel(/Bill or invoice number/).fill('INV-9');
+  await dlg.getByLabel(/What is it for/).fill('Lights'); await dlg.getByRole('button', { name: 'Vendor or shop' }).click(); await dlg.getByRole('option', { name: 'Vendor One' }).click(); await dlg.getByLabel(/Bill or invoice number/).fill('INV-9');
   await dlg.getByRole('button', { name: 'Category One' }).click();
   await dlg.getByRole('switch', { name: 'Unplanned expense' }).click(); await expect(dlg.getByLabel(/Why was it not planned/)).toBeVisible();
   await dlg.getByRole('button', { name: 'Save', exact: true }).click(); await expect(dlg.getByText('Say why it was not planned')).toBeVisible(); expect(calls.some((c) => c.fn === 'submit_expense')).toBe(false); // nothing sent while incomplete
@@ -60,7 +60,7 @@ test('quick log: an expense uploads the bill, submits, attaches and classifies i
 
 test('quick log: a promise needs no proof and is saved through set_pledge', async ({ page }) => {
   const calls: Call[] = []; await mock(page, FULL, calls); await page.goto('/home/'); await page.getByRole('button', { name: /Quick Log/ }).click(); const dlg = page.getByRole('dialog');
-  await dlg.getByRole('radio', { name: 'Pledge' }).click(); await dlg.getByLabel('Amount promised').fill('700'); await dlg.getByLabel(/^Donor/).selectOption('d1');
+  await dlg.getByRole('radio', { name: 'Pledge' }).click(); await dlg.getByLabel('Amount promised').fill('700'); await dlg.getByRole('button', { name: 'Donor' }).click(); await dlg.getByRole('option', { name: 'Donor One' }).click();
   await dlg.getByRole('button', { name: 'Record promise' }).click(); await expect.poll(() => calls.find((c) => c.fn === 'set_pledge')?.body.p_committed).toBe(700);
 });
 
@@ -72,7 +72,7 @@ test('quick log sheet closes with Escape and the beginner guide shows the organi
 
 test('money in and out: category bars on a scale, a donut that switches, and a searchable ledger', async ({ page }) => {
   await mock(page, FULL); await page.goto('/ledger/'); await expect(page.getByRole('heading', { name: 'Money in and out' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Category One/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Category One: / })).toBeVisible();
   await expect(page.getByRole('img', { name: /Total spent/ })).toBeVisible(); await page.getByRole('radio', { name: 'Income sources' }).click(); await expect(page.getByRole('img', { name: /Total income/ })).toBeVisible();
   await expect(page.getByText('Expected contributions')).toBeVisible(); await expect(page.getByText('Approved unpaid bills')).toBeVisible();
   await expect(page.getByText('Ledger (3)')).toBeVisible(); await page.getByLabel('Search donor, vendor or item').fill('Donor'); await expect(page.getByText('Ledger (1)')).toBeVisible();
@@ -109,11 +109,12 @@ test('the menu reaches the screens that keep their earlier design', async ({ pag
   await expect(page.getByRole('heading', { name: 'Receipts' })).toBeVisible(); await expect(page.locator('nav[aria-label="Main"]:visible').getByRole('link', { name: /Home/ })).toBeVisible();
 });
 
-test('desktop preview: the mobile app frame is 390 px wide with its own status bar and bottom bar', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'the switch is for wide screens'); await mock(page, FULL); await page.goto('/home/');
-  await page.getByRole('radio', { name: /Mobile app/ }).click(); await expect(page.getByText('PWA', { exact: true })).toBeVisible();
+test('desktop preview: one dropdown holds the layout, and the mobile app frame is 390 px wide with its own status bar and bottom bar', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the switch is for wide screens'); await mock(page, [...FULL, 'users.manage']); await page.goto('/home/');
+  await page.getByRole('button', { name: 'View as' }).click(); await page.getByRole('option', { name: /Me · Mobile app/ }).click(); await expect(page.getByText('PWA', { exact: true })).toBeVisible();
   expect(Math.round((await page.locator('.phone-frame').boundingBox())!.width)).toBe(390);
-  await expect(page.locator('nav[aria-label="Main"]:visible')).toHaveCount(1); await page.getByRole('radio', { name: /Desktop view/ }).click(); await expect(page.locator('.phone-frame')).toHaveCount(0);
+  await expect(page.locator('nav[aria-label="Main"]:visible')).toHaveCount(1);
+  await page.getByRole('button', { name: 'View as' }).click(); await page.getByRole('option', { name: /Me · Desktop view/ }).click(); await expect(page.locator('.phone-frame')).toHaveCount(0);
 });
 
 test('share: the dashboard is saved as a PNG, with the Share button itself left out of the picture', async ({ page }) => {
@@ -133,13 +134,20 @@ test('view as: an admin previews another user read-only, and can exit', async ({
   await expect(page.locator('nav[aria-label="Main"]:visible').getByRole('link', { name: /Approvals/ })).toBeVisible();
 });
 
-test('view as: the Preview as bar switches roles for admins only', async ({ page }) => {
+test('view as: one dropdown switches roles, for the person named in settings only', async ({ page }) => {
   await mock(page, [...FULL, 'users.manage']); await page.goto('/home/');
-  await page.getByRole('radio', { name: 'Role Two' }).click(); await expect(page.getByRole('status')).toContainText('read only');
-  await page.getByRole('radio', { name: 'Me' }).click(); await expect(page.getByRole('status')).toHaveCount(0);
+  await page.getByRole('button', { name: 'View as' }).click(); await page.getByRole('option', { name: /Role Two · Desktop view/ }).click(); await expect(page.getByRole('status')).toContainText('read only');
+  await page.getByRole('button', { name: 'View as' }).click(); await page.getByRole('option', { name: /Me · Desktop view/ }).click(); await expect(page.getByRole('status')).toHaveCount(0);
+});
+
+test('view as: switched off by the flag, nobody sees the controls', async ({ page }) => {
+  await mock(page, [...FULL, 'users.manage']);
+  await page.route('**/rest/v1/settings*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ key: 'org.name', value: 'Test Org' }, { key: 'currency.code', value: 'USD' }, { key: 'number.grouping', value: 'en-US' }, { key: 'timezone', value: 'UTC' }, { key: 'ui.role_preview', value: 0 }, { key: 'ui.role_preview_user', value: USER_ID }]) }));
+  await page.goto('/home/'); await expect(page.getByText('Income received')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View as' })).toHaveCount(0);
 });
 
 test('view as: people who may not manage users never see the picker', async ({ page }) => {
   await mock(page, FULL); await page.goto('/account/'); await expect(page.getByText('This phone')).toBeVisible();
-  await expect(page.getByText('View as another user')).toHaveCount(0); await expect(page.getByText('Preview as')).toHaveCount(0);
+  await expect(page.getByText('View as another user')).toHaveCount(0); await expect(page.getByRole('button', { name: 'View as' })).toHaveCount(0);
 });

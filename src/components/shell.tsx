@@ -10,7 +10,9 @@ import { usePhoneFrame, setPhoneFrame } from '@/lib/frame';
 import { usePersona } from '@/lib/persona';
 import { t } from '@/lib/i18n';
 import type { IconName } from '@/lib/icons';
-import { Icon, Segmented, Sheet } from './m3';
+import { Icon, Sheet } from './m3';
+import { Combo } from './m3/combo';
+import { OrgLogo } from './logo';
 import { FinanceProvider, useFinance } from './finance';
 import { ThemePicker, ThemeToggle } from './theme-toggle';
 import { ViewAsBanner } from './view-as';
@@ -36,7 +38,8 @@ function useTabs() {
   return { items, badge: (x: Tab) => (x.href === '/approvals/' ? s.pending.length : 0) };
 }
 
-/** Top utility bar: preview as another role (admins only) and the desktop view of the phone layout. */
+/** Developer preview, shown only to the person named in settings while ui.role_preview is 1. One dropdown holds every view:
+ *  which role to look at (read only) and, on a wide screen, the phone-sized frame. */
 function PreviewBar() {
   const s = useSession(); const phone = usePhoneFrame();
   const people = useQuery({ queryKey: ['view-as', s.org?.id], queryFn: data.viewAsCandidates, enabled: s.canViewAs, staleTime: 60_000 });
@@ -45,23 +48,25 @@ function PreviewBar() {
     (people.data ?? []).filter((c) => c.userId !== s.session?.user.id && c.status === 'active').forEach((c) => c.roles.forEach((r) => { if (!seen.has(r)) seen.set(r, { id: c.userId, name: c.name, email: c.email, roles: c.roles, perms: c.perms }); }));
     return [...seen.entries()].map(([role, u]) => ({ role, u }));
   }, [people.data, s.session?.user.id]);
-  const current = s.viewAs ? (s.viewAs.roles[0] ?? 'me') : 'me';
-  if (!s.canViewAs && true) return <div className="hidden w-full max-w-5xl justify-end px-4 pt-2.5 pb-2 lg:flex"><ViewportSwitch phone={phone} /></div>;
+  if (!s.canViewAs) return null;
+  const current = s.viewAs ? `role:${s.viewAs.roles[0] ?? ''}` : 'me';
+  const value = phone ? `${current}|phone` : `${current}|full`;
+  const opts = [
+    { value: 'me|full', label: 'Me · Desktop view', hint: 'Your own view' },
+    ...roles.map((r) => ({ value: `role:${r.role}|full`, label: `${r.role} · Desktop view`, hint: 'Read only' })),
+    { value: 'me|phone', label: 'Me · Mobile app (390 px)', hint: 'Phone-sized frame' },
+    ...roles.map((r) => ({ value: `role:${r.role}|phone`, label: `${r.role} · Mobile app (390 px)`, hint: 'Read only, phone-sized frame' })),
+  ];
+  const pick = (v: string) => {
+    const [who, layout] = v.split('|'); setPhoneFrame(layout === 'phone');
+    if (who === 'me') { if (s.viewAs) s.stopViewAs(); return; }
+    const r = roles.find((x) => `role:${x.role}` === who); if (r) s.startViewAs({ userId: r.u.id, name: r.u.name, email: r.u.email, roles: r.u.roles, perms: r.u.perms });
+  };
   return (
-    <div className="flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-3 pt-2.5 pb-2 sm:px-4">
-      <div className="flex min-w-0 items-center gap-2"><span className="hidden text-xs font-medium text-muted sm:inline">Preview as</span>
-        <div className="no-scrollbar max-w-full overflow-x-auto">
-          <Segmented small label="Preview as" value={current} onChange={(v) => { if (v === 'me') s.stopViewAs(); else { const r = roles.find((x) => x.role === v); if (r) s.startViewAs({ userId: r.u.id, name: r.u.name, email: r.u.email, roles: r.u.roles, perms: r.u.perms }); } }}
-            items={[{ id: 'me', label: 'Me', icon: 'admin_panel_settings' as IconName }, ...roles.map((r) => ({ id: r.role, label: r.role.charAt(0).toUpperCase() + r.role.slice(1) }))]} />
-        </div></div>
-      <ViewportSwitch phone={phone} />
+    <div className="flex w-full max-w-4xl items-center justify-end gap-2 px-3 pt-2.5 pb-2 sm:px-4">
+      <span className="text-xs font-medium text-muted">View</span>
+      <div className="w-64 max-w-[70vw]"><Combo look="field" ariaLabel="View as" popover value={value} onChange={pick} options={opts} /></div>
     </div>
-  );
-}
-function ViewportSwitch({ phone }: { phone: boolean }) {
-  return (
-    <div className="hidden lg:block"><Segmented small label="Viewport" value={phone ? 'mobile' : 'desktop'} onChange={(v) => setPhoneFrame(v === 'mobile')}
-      items={[{ id: 'desktop', label: 'Desktop view', icon: 'desktop_windows' }, { id: 'mobile', label: 'Mobile app (390 px)', icon: 'smartphone' }]} /></div>
   );
 }
 
@@ -87,45 +92,42 @@ function Header({ api }: { api: ShellApi }) {
   const pending = s.pending.length;
   const btn = 'm3-state relative grid h-10 w-10 place-items-center rounded-full bg-white/10 text-onespresso';
   return (
-    <header className="shrink-0 bg-espresso px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2.5 text-onespresso sm:px-7">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-oat text-lg font-bold text-ink shadow-[var(--shadow)]">নিধি</div>
-          <div className="min-w-0">
+    <header className="shrink-0 bg-espresso px-4 pt-[max(1rem,env(safe-area-inset-top))] text-onespresso sm:px-7">
+      <div className="flex items-stretch gap-3.5">
+        <OrgLogo size={128} />
+        <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
+          <div className="flex shrink-0 items-center justify-end gap-1.5">
+            <button type="button" className={btn} onClick={api.openGuide} aria-label="Beginner guide" title="Beginner guide"><Icon name="help" size={20} /></button>
+            {persona === 'manager' && (
+              <Link href="/approvals/" className={btn} aria-label={pending ? `Approvals, ${pending} waiting` : 'Approvals'} title="Approvals"><Icon name="notifications" size={20} />
+                {pending > 0 && <span className="absolute -top-0.5 -right-0.5 grid min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white tabular-nums">{pending}</span>}</Link>)}
+            <span className="hidden sm:contents"><ThemeToggle className="!h-10 !w-10 !bg-white/10 !text-onespresso" /></span>
+            <button type="button" className={btn} onClick={api.openMenu} aria-label="More screens and settings" title="More"><Icon name="apps" size={20} /></button>
+          </div>
+          <div className="min-w-0 pb-1">
             <h1 className="truncate text-base font-medium tracking-tight sm:text-lg">{greeting(new Date().getHours())}{first ? `, ${first}` : ''}</h1>
             <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
               <span className="truncate text-[11px] text-onespressomuted">{s.orgName}</span>
-              <label className="relative inline-flex shrink-0 items-center rounded-full bg-white/10 pr-5 pl-2.5 text-[10px] font-medium">
-                <span className="sr-only">Year</span>
-                <select aria-label="Year" value={s.year?.id ?? ''} onChange={(e) => s.setYear(e.target.value)} className="max-w-28 cursor-pointer appearance-none bg-transparent py-0.5 text-[10px] font-medium text-onespresso outline-none">
-                  {s.years.map((y) => <option key={y.id} value={y.id} className="text-ink">{y.label}{y.status === 'closed' ? ' (closed)' : ''}</option>)}
-                </select><span className="pointer-events-none absolute right-1"><Icon name="expand_more" size={14} /></span>
-              </label>
+              <Combo look="pill" popover ariaLabel="Year" value={s.year?.id ?? ''} onChange={s.setYear} searchAt={99}
+                options={s.years.map((y) => ({ value: y.id, label: `${y.label}${y.status === 'closed' ? ' (closed)' : ''}` }))} />
             </div>
             <p className="truncate text-[11px] text-onespressomuted">{SUBTITLE[persona]}</p>
           </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button type="button" className={btn} onClick={api.openGuide} aria-label="Beginner guide" title="Beginner guide"><Icon name="help" size={20} /></button>
-          {persona === 'manager' && (
-            <Link href="/approvals/" className={btn} aria-label={pending ? `Approvals, ${pending} waiting` : 'Approvals'} title="Approvals"><Icon name="notifications" size={20} />
-              {pending > 0 && <span className="absolute -top-0.5 -right-0.5 grid min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white tabular-nums">{pending}</span>}</Link>)}
-          <span className="hidden sm:contents"><ThemeToggle className="!h-10 !w-10 !bg-white/10 !text-onespresso" /></span>
-          <button type="button" className={btn} onClick={api.openMenu} aria-label="More screens and settings" title="More"><Icon name="apps" size={20} /></button>
         </div>
       </div>
     </header>
   );
 }
 
-/** Precision cutout: horizontal stadium-pill notches and a detached floating pill carry the espresso header into the oatmeal hero. */
+/** The header's lower edge, drawn from the supplied shapes: notches and a floating pill carry the espresso header into the oatmeal hero.
+ *  The proportions (706 x 238) are kept at every width, so the header grows with the screen. */
 function Cutout() {
-  const oat = { fill: 'var(--oat)' }; const esp = { fill: 'var(--espresso)' };
+  const oat = { fill: 'var(--oat)' };
   return (
-    <div aria-hidden className="-mt-px w-full shrink-0 overflow-hidden bg-espresso leading-none select-none">
-      <svg viewBox="0 0 400 62" fill="none" className="block h-11 w-full sm:h-14" preserveAspectRatio="none">
-        <rect width="400" height="62" style={esp} /><rect x="302" y="10" width="78" height="22" rx="11" style={oat} />
-        <path style={oat} d="M 0 22 C 0 11, 10 4, 24 4 L 96 4 C 110 4, 118 11, 118 19 C 118 26, 110 31, 98 31 L 64 31 C 55 31, 49 36, 49 42 C 49 48, 55 52, 64 52 L 146 52 C 158 52, 165 46, 165 36 L 165 20 C 165 9, 174 2, 190 2 L 234 2 C 250 2, 258 9, 258 20 L 258 34 C 258 45, 267 52, 282 52 L 378 52 C 391 52, 400 56, 400 62 L 0 62 Z" />
+    <div aria-hidden className="-mt-px w-full shrink-0 bg-espresso leading-none select-none">
+      <svg viewBox="0 0 706 238" className="block h-auto w-full" xmlns="http://www.w3.org/2000/svg">
+        <path style={oat} d="M 12 60 A 35 35 0 0 1 47 25 L 101 25 A 36 36 0 0 1 137 61 L 137 63 A 36 36 0 0 0 173 99 L 209 99 A 31 31 0 0 1 240 130 L 240 131 A 27 27 0 0 0 267 158 L 319 158 A 35 35 0 0 0 354 123 L 354 75 A 38 38 0 0 1 392 37 L 430 37 A 38 38 0 0 1 468 75 L 468 78 A 36 36 0 0 0 504 114 L 565 114 A 17 17 0 0 1 582 131 L 582 132 A 14 14 0 0 0 596 146 L 659 146 A 37 37 0 0 1 696 183 L 696 238 L 12 238 L 12 191 A 27 27 0 0 1 39 164 L 101 164 A 24 24 0 0 0 125 140 L 125 137 A 23 23 0 0 0 102 114 L 48 114 A 36 36 0 0 1 12 78 Z" />
+        <rect style={oat} x="571" y="37" width="125" height="63" rx="31.5" />
       </svg>
     </div>
   );
@@ -206,8 +208,8 @@ function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       <div className="grid gap-4">
         <div className="grid grid-cols-3 gap-2">{items.map((n) => (
           <Link key={n.href} href={n.href} onClick={onClose} className="m3-state flex flex-col items-center gap-1.5 rounded-2xl bg-alt py-3 text-center text-xs font-medium"><n.icon size={20} />{n.label}</Link>))}</div>
-        {s.orgs.length > 1 && <label className="grid gap-1 text-xs font-medium text-muted">Organisation
-          <select aria-label="Organisation" className="rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink" value={s.org?.id ?? ''} onChange={(e) => s.switchOrg(e.target.value)}>{s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
+        {s.orgs.length > 1 && <div className="grid gap-1 text-xs font-medium text-muted">Organisation
+          <Combo ariaLabel="Organisation" value={s.org?.id ?? ''} onChange={s.switchOrg} options={s.orgs.map((o) => ({ value: o.id, label: o.name }))} /></div>}
         <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium">Appearance</span><ThemePicker /></div>
         <p className="rounded-2xl bg-alt p-3 text-xs text-muted">The screens above keep their earlier design until the next phases of the redesign.</p>
         <button type="button" onClick={s.signOut} className="m3-state rounded-full bg-alt py-2.5 text-sm font-medium">Sign out</button>
@@ -218,7 +220,7 @@ function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 
 function Fab({ phone, onClick }: { phone: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={clsx('m3-state z-30 flex h-14 items-center gap-2.5 rounded-2xl border border-primary/15 bg-pcont px-5 text-sm font-medium text-onpcont shadow-[var(--glow)] bottom-24 right-4 sm:right-6 lg:bottom-6', phone ? 'absolute' : 'fixed lg:right-[max(1.5rem,calc(50vw-32rem+1.5rem))]')}>
+    <button type="button" onClick={onClick} className={clsx('m3-state z-30 flex h-14 items-center gap-2.5 rounded-2xl border border-primary/15 bg-pcont px-5 text-sm font-medium text-onpcont shadow-[var(--glow)] bottom-24 right-4 sm:right-6 lg:bottom-6', phone ? 'absolute' : 'fixed lg:right-[max(1.5rem,calc(50vw-28rem+1.5rem))]')}>
       <Icon name="add" filled /><span>Quick Log</span>
     </button>
   );
@@ -235,7 +237,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <FinanceProvider active={isTab}>
         <div className="flex min-h-dvh flex-col items-center" style={{ ['--banner-h' as string]: s.viewAs ? '2rem' : '0px' }}>
           <PreviewBar />
-          <div className={clsx('relative flex flex-col bg-bg', phone ? 'phone-frame' : 'w-full flex-1 max-w-5xl lg:rounded-t-[28px] lg:border lg:border-b-0 lg:border-line lg:shadow-[var(--shadow-2)]')}>
+          <div className={clsx('relative flex flex-col bg-bg', phone ? 'phone-frame' : 'w-full flex-1 max-w-4xl lg:rounded-t-[28px] lg:border lg:border-b-0 lg:border-line lg:shadow-[var(--shadow-2)]')}>
             {phone && <StatusBar />}
             <div id="frameScrollArea" className={clsx('flex flex-1 flex-col', phone && 'min-h-0 overflow-x-hidden overflow-y-auto')}>
               <ViewAsBanner />
