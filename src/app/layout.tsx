@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Providers } from './providers';
+import { THEME_BOOT } from '@/lib/theme';
 
 const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
 export const metadata: Metadata = {
@@ -13,6 +14,9 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en"><body className="aurora min-h-dvh"><Providers>{children}</Providers></body></html>
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /></head>
+      <body className="aurora min-h-dvh"><Providers>{children}</Providers></body>
+    </html>
   );
 }

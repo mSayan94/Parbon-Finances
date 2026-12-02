@@ -7,5 +7,6 @@ import { money } from './money';
 import { plan } from './plan';
 import { reports } from './reports';
 import { admin } from './admin';
-export const data = { ...core, ...lookups, ...receipts, ...expenses, ...money, ...plan, ...reports, ...admin };
+import { dashboard } from './dashboard';
+export const data = { ...core, ...lookups, ...receipts, ...expenses, ...money, ...plan, ...reports, ...admin, ...dashboard };
 export type { Proof } from './proof';
