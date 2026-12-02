@@ -64,3 +64,6 @@ select t.as_owner();
 select t.as_user('00000000-0000-0000-0000-000000000051');
 select public.set_opening_balance(:'y', :'a_bank', 100000, date '2025-11-01') is not null;
 select t.as_owner();
+
+-- Most tests are about other rules, so proofs are not demanded here; 16_proofs_reminders_carry.sql turns them back on.
+update public.settings set value = 'false' where key like 'proof.required.%';

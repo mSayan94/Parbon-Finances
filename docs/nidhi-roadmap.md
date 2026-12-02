@@ -16,15 +16,37 @@ Source spec: `Project Nidhi (নিধি).md`. Decisions made with the treasure
 
 ## Status by release (honest)
 
+Legend: **DB** = schema, rules and functions, tested on a scratch Postgres (`npm run test:db`, 420 assertions).
+No release has any UI in the new stack yet. Migrations 022-027 are **applied to the dev project** (books reconcile: 340 cash-book entries, 340 balanced journals, 0 failing checks); 028-030 are **not applied yet**.
+
 | Release | Item | State |
 |---|---|---|
-| 1 | Tenancy schema, RLS, guards, memberships | **Database implemented, tested** (26 isolation assertions; 254 total pass on a scratch Postgres). **Not applied to the dev Supabase project yet.** |
-| 1 | `create_organisation` + clone default lookups/roles, invite first admin | Not started |
-| 1 | Events, financial-year screens, org settings UI | Not started (financial years exist as `puja_years`) |
-| 1 | Next.js app, auth, org switcher, PWA shell | Not started |
-| 2 | Donations, pledges, expenses, approvals, budgets, proofs | **Exist in the database** (pre-Nidhi); no UI in the new stack |
-| 2 | Sponsorships, funds and event allocations, vendors UI, configurable multi-stage approval policies | Not started |
-| 3 | Chart of accounts, journal entries/lines, transfers, advances, reconciliation | Not started (today: append-only `ledger_entries` per account) |
+| 1 | Tenancy, memberships, org-scoped roles, RLS, guards (020-021) | DB done and **applied to dev** |
+| 1 | `create_organisation` (clones roles, settings, lookups; invites first admin), platform admins (022) | DB done |
+| 1 | Event types, events, event members (022) | DB done |
+| 1 | Financial years | Exist as `puja_years`; no rename |
+| 1 | Next.js app, sign-in, org switcher, PWA shell, org settings screens | **Not started** |
+| 2 | Donations, pledges, expenses, maker-checker, proofs, budgets | DB done (pre-Nidhi) |
+| 2 | Funds (restricted/unrestricted/contingency), event allocations with history, fund designation (023) | DB done |
+| 2 | Planned/unplanned/emergency classification; restricted money blocked for unrelated purposes (023) | DB done |
+| 2 | Sponsors, packages, commitments, partial payments, verify/reject/void, outstanding (023) | DB done. Proof upload for sponsorship payments is not wired (attachments table has no sponsorship link yet) |
+| 2 | Configurable approval rules: amount, category, planned, emergency, over-budget; sequential steps; plan snapshots; stricter approval when reclassified (026) | DB done |
+| 2 | Budget available = approved - actual - committed (026) | DB done |
+| 2 | Duplicate-expense and missing-receipt flags (027) | DB done (flags only) |
+| 2 | Approver reminders: everyone with an expense to approve or a donation/sponsorship payment to verify is notified every 2 hours (interval and on/off are settings) until the queue is empty (029) | DB done. Notifications are rows (`notifications`); showing them in the app and sending email/push is not built. Needs pg_cron to run hourly (scheduled automatically where the extension exists) |
+| 2 | Delegated approvals, request-more-information | **Not built** |
+| 2 | Proof mandatory for donations, sponsorship payments and expenses, enforced on verify/approve/pay; per-kind switch in settings; sponsorship payments can now carry proof (028) | DB done. The legacy PWA has no upload step for sponsorship payments (it has none for sponsorships at all) |
+| 3 | Year carry-forward: a new year opens with the previous closing balance of every account; gap view and sync if the previous year changes; fund opening/closing by year (030) | DB done |
+| 2 | Documents UI, internal dashboards beyond the existing totals | **Not built** |
+| 3 | Chart of accounts, balanced append-only journals, auto-journal of every cash-book entry, idempotent posting, reversals, manual journals (024) | DB done |
+| 3 | Transfers (not income/expense), volunteer advances and settlements (025) | DB done |
+| 3 | Bank statement import (rows), auto/manual matching with history, duplicate lines, close only when it adds up (025) | DB done. CSV parsing/column mapping is a client job and is not built |
+| 3 | Income & expenditure, balance sheet, trial balance, books-integrity view (024) | DB done. Cash-flow, event-wise, payables, restricted-fund and year-on-year reports: not built |
+| 3 | Period locking | Uses the existing closed-year lock; no finer periods |
+| 3 | Bank-charge/interest reconciliation adjustments | **Not built** |
+
+Spec test scenarios covered at the database level: 1 (existing), 3, 4, 5, 6 (existing), 7, 8, 9, 11, 13, 14.
+Not covered (later releases): 2 online donation, 10 published-report correction, 12 offline sync, 15 webhook idempotency.
 
 ## Known gaps in what is built
 - `set_user_status` still disables a profile globally; with several organisations it should end only the membership.
@@ -33,7 +55,6 @@ Source spec: `Project Nidhi (নিধি).md`. Decisions made with the treasure
 - The legacy vanilla PWA does not send `x-organisation-id`; it keeps working only while the user belongs to one organisation.
 
 ## Next steps, in order
-1. Apply 020 and 021 to the dev project (needs your go-ahead; the retrofit touches existing data).
-2. `create_organisation` and clone-from-template, platform admin.
-3. Events, funds and allocations, sponsorships; then the double-entry ledger (Release 3).
-4. Scaffold the Next.js app and port screens against the same database.
+1. Apply 028-030 to the dev project (needs go-ahead; proofs become mandatory for the legacy PWA too).
+2. Scaffold the Next.js app and build the screens for Releases 1-3 on top of these functions.
+3. Release 4 (payments, webhooks, public snapshots).

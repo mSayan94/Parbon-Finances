@@ -47,7 +47,16 @@ select r.id, p.code from (values
   ('auditor', 'donor.read'), ('auditor', 'money.read_all'), ('auditor', 'totals.read'), ('auditor', 'audit.read'), ('auditor', 'integrity.read'),
 
   ('admin', 'donor.read'), ('admin', 'money.read_all'), ('admin', 'totals.read'), ('admin', 'audit.read'), ('admin', 'integrity.read'),
-  ('admin', 'users.manage'), ('admin', 'settings.manage'), ('admin', 'lookups.manage'), ('admin', 'year.manage'), ('admin', 'year.reopen')
+  ('admin', 'users.manage'), ('admin', 'settings.manage'), ('admin', 'lookups.manage'), ('admin', 'year.manage'), ('admin', 'year.reopen'),
+
+  -- Nidhi (Releases 1-3)
+  ('volunteer', 'sponsorship.record'),
+  ('committee', 'sponsorship.record'), ('committee', 'sponsorship.verify'), ('committee', 'report.read'), ('committee', 'expense.approve_high'),
+  ('treasurer', 'sponsorship.record'), ('treasurer', 'sponsorship.verify'), ('treasurer', 'sponsorship.void'), ('treasurer', 'event.manage'),
+  ('treasurer', 'fund.manage'), ('treasurer', 'journal.post'), ('treasurer', 'account.transfer'), ('treasurer', 'advance.manage'),
+  ('treasurer', 'reconcile.manage'), ('treasurer', 'report.read'),
+  ('auditor', 'report.read'),
+  ('admin', 'org.manage'), ('admin', 'event.manage'), ('admin', 'policy.manage'), ('admin', 'report.read'), ('admin', 'report.publish')
 ) as v(role_name, code)
 join public.roles r on r.name = v.role_name
 join public.permissions p on p.code = v.code;
@@ -72,6 +81,11 @@ insert into public.settings (key, value, description, is_public) values
   ('date.future_allowance_days',  '0',    'How many days ahead a date may be', false),
   ('expense.allow_unbudgeted',    'false','Allow an expense in a category with no budget line (it is flagged)', false),
   ('budget.requires_approval',    'false','Budget lines need a second person to approve', false),
+  ('proof.required.donation',    'true', 'A receipt or screenshot is required before a donation is verified', false),
+  ('proof.required.sponsorship',  'true', 'A receipt or screenshot is required before a sponsorship payment is verified', false),
+  ('proof.required.expense',      'true', 'A bill is required before an expense is approved and again before it is paid', false),
+  ('reminder.enabled',        'true', 'Remind people who have approvals or verifications waiting', false),
+  ('reminder.interval_hours', '2',    'Hours between reminders to the same person', false),
   ('proof.max_bytes',  '1048576', 'Largest proof file, bytes', false),
   ('proof.allowed_mime', '["image/webp","image/jpeg","image/png","application/pdf"]', 'Accepted proof file types', false),
   ('labels.status', '{"pending_verification":"Pending verification","verified":"Verified","rejected":"Rejected","void":"Void","submitted":"Submitted","approved":"Approved","paid":"Paid","cancelled":"Cancelled","draft":"Draft"}', 'Display labels for statuses', true);
