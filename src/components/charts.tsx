@@ -4,7 +4,7 @@ import { Area, AreaChart, CartesianGrid, Cell, Legend, Pie, PieChart, Responsive
 import { SERIES } from '@/lib/chart-colors';
 
 /** Chart colours come from CSS variables so light and dark both work; nothing here knows a currency. */
-const C = { primary: 'var(--primary)', accent: 'var(--accent)', cyan: 'var(--cyan)', good: 'var(--success)', warn: 'var(--warning)', grid: 'var(--border)', text: 'var(--muted)' };
+const C = { primary: 'var(--primary)', accent: 'var(--accent)', amber: 'var(--amber)', good: 'var(--success)', warn: 'var(--warning)', grid: 'var(--border)', text: 'var(--muted)' };
 
 
 const tip = (fmt: (n: number) => string) => ({

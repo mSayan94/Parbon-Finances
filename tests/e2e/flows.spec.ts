@@ -118,8 +118,9 @@ test('expenses: vendors can be managed by people who may write vendors', async (
 
 test('documents and vendors are hidden from people without permission', async ({ page }, info) => {
   await mock(page, ['totals.read', 'donation.record']); await page.goto('/home/'); await expect(page.getByText('Income received')).toBeVisible();
-  const scope = info.project.name === 'desktop' ? page.locator('aside[aria-label="Main"]') : page.locator('nav[aria-label="Main"]');
-  await expect(scope.getByRole('link', { name: 'Documents' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More screens and settings' }).click(); const dlg = page.getByRole('dialog');
+  await expect(dlg.getByRole('link', { name: 'Receipts' })).toBeVisible(); await expect(dlg.getByRole('link', { name: 'Documents' })).toHaveCount(0);
+  void info;
 });
 
 test('speed: a dialog closes and the button frees up right after saving, not after every screen refreshes', async ({ page }) => {

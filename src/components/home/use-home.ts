@@ -11,22 +11,22 @@ export interface Attention { id: string; text: string; amount?: number; href: st
 export interface Activity { id: string; kind: 'in' | 'out' | 'move'; title: string; sub: string; date: string; amount: number; status: string; href?: string }
 
 /** Everything the Home dashboard reads, and the figures derived from it. Each query is only asked when the role may see it. */
-export function useHome() {
+export function useHome(active = true) {
   const s = useSession(); const y = s.year!.id; const org = s.org?.id;
-  const full = s.can('money.read_all'); const rep = s.can('report.read');
+  const full = s.can('money.read_all'); const rep = s.can('report.read'); const mine = s.canAny('expense.submit', 'donation.record', 'expense.approve');
   const key = (n: string) => [n, org, y];
-  const q = <T,>(n: string, fn: () => Promise<T>, on: boolean) => useQuery({ queryKey: key(n), queryFn: fn, enabled: on, staleTime: 30_000 });
+  const q = <T,>(n: string, fn: () => Promise<T>, on: boolean) => useQuery({ queryKey: key(n), queryFn: fn, enabled: on && active, staleTime: 30_000 });
   const totals = q('totals', () => data.dashboardTotals(y), s.can('totals.read'));
   const flow = q('cashflow', () => data.cashFlow(y), rep);
   const payables = q('payables-report', () => data.payablesReport(y), full);
   const missing = q('missing', () => data.missingReceipts(y), full);
-  const advances = q('advances', () => data.advances(y), full);
+  const advances = q('advances', () => data.advances(y), full || mine);
   const unrec = q('unreconciled', () => data.unreconciled(), full);
   const events = q('event-summary', () => data.eventSummary(y), full || rep);
   const yoy = q('yoy', () => data.yearOnYear(), rep);
   const budget = q('budget-position', () => data.budgetPosition(y), full || rep);
-  const exps = q('expenses', () => data.expenses(y), full);
-  const cls = q('classifications', () => data.classifications(), full);
+  const exps = q('expenses', () => data.expenses(y), full || mine);
+  const cls = q('classifications', () => data.classifications(), full || mine);
   const pledges = q('pledges', () => data.pledges(y), full);
   const sponsorships = q('sponsorship-status', () => data.sponsorshipStatus(y), full);
   const donations = q('donations', () => data.donations(y), full);
@@ -102,8 +102,9 @@ export function useHome() {
       ...(pledges.data ?? []).filter((p) => Number(p.balance_due) > 0).map((p) => ({ id: `p${p.pledge_id}`, name: donors.name(p.donor_id), kind: 'Promise', committed: Number(p.committed_amount), received: Number(p.received), outstanding: Number(p.balance_due) })),
       ...(sponsorships.data ?? []).filter((p) => Number(p.outstanding) > 0).map((p) => ({ id: `s${p.sponsorship_id}`, name: sponsors.name(p.sponsor_id), kind: 'Sponsor', committed: Number(p.committed_amount), received: Number(p.received), outstanding: Number(p.outstanding) })),
     ].sort((a, b) => b.outstanding - a.outstanding).slice(0, 5);
-    return { f, expected, unreconciledCount: (unrec.data ?? []).length, collected, spent, net: collected - spent, due, cash, byType, pledgeDue, sponsorDue, plannedSum, unplannedSum, alerts, attention, feed, cur, prev, openAdv: open.length };
+    return { f, expected, billed: plannedSum + unplannedSum, unreconciledCount: (unrec.data ?? []).length, collected, spent, net: collected - spent, due, cash, byType, pledgeDue, sponsorDue, plannedSum, unplannedSum, alerts, attention, feed, cur, prev, openAdv: open.length };
   }, [totals.data, payables.data, missing.data, advances.data, unrec.data, events.data, yoy.data, budget.data, exps.data, cls.data, pledges.data, sponsorships.data, donations.data, sponsorPays.data, expPays.data, transfers.data, flags.data, s.pending, s.settings, s, y, donors, sponsors, accounts]);
 
-  return { s, totals, flow, events, budget, yoy, eventsL, ...derived, full, rep };
+  const raw = { exps, cls, pledges, sponsorships, donations, sponsorPays, expPays, transfers, advances, payables, missing, unrec, flags };
+  return { s, totals, flow, events, budget, yoy, eventsL, accounts, raw, ...derived, full, rep };
 }

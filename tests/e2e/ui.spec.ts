@@ -1,99 +1,145 @@
-import { expect, test } from '@playwright/test';
-import { mock } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { mock, type Call } from './helpers';
 
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89]);
 const FULL = ['totals.read', 'report.read', 'expense.approve', 'expense.submit', 'donation.record', 'money.read_all', 'donor.read', 'sponsorship.record'];
+const VOLUNTEER = ['totals.read', 'expense.submit', 'donation.record', 'donor.read', 'proof.upload'];
+const READONLY = ['totals.read', 'report.read', 'money.read_all'];
+const phoneOnly = (info: { project: { name: string } }) => test.skip(info.project.name === 'desktop', 'the bottom bar is for phones');
+const openMenu = (page: Page) => page.getByRole('button', { name: 'More screens and settings' }).click();
 
-test('phones: the + button sits inside the bar, centred, in line with the tabs', async ({ page }, info) => {
-  test.skip(info.project.name === 'desktop', 'the bottom bar is for phones');
-  await mock(page, FULL); await page.goto('/home/'); await expect(page.getByText('Income received')).toBeVisible();
-  const bar = (await page.locator('nav[aria-label="Main"]').boundingBox())!; const plus = (await page.getByRole('button', { name: 'Add' }).boundingBox())!;
-  expect(plus.y).toBeGreaterThanOrEqual(bar.y); expect(plus.y + plus.height).toBeLessThanOrEqual(bar.y + bar.height); // never sticks out above or below the bar
-  expect(Math.abs(plus.x + plus.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(3); // exactly in the middle
-  const home = (await page.locator('nav[aria-label="Main"]').getByRole('link', { name: 'Home' }).boundingBox())!;
-  expect(Math.abs(plus.y + plus.height / 2 - (home.y + home.height / 2))).toBeLessThan(3); // same row as the tabs
+test('phones: an 80 px bottom bar with four tabs and a count on Approvals', async ({ page }, info) => {
+  phoneOnly(info); await mock(page, FULL); await page.goto('/home/'); const bar = page.locator('nav[aria-label="Main"]:visible');
+  await expect(bar.getByRole('link')).toHaveCount(4); expect((await bar.boundingBox())!.height).toBeGreaterThanOrEqual(79);
+  await expect(bar.getByRole('link', { name: /Approvals/ })).toContainText('2'); await expect(bar.getByRole('link', { name: /Home/ })).toHaveAttribute('aria-current', 'page');
+  await bar.getByRole('link', { name: /Money In & Out/ }).click(); await expect(page.getByRole('heading', { name: 'Money in and out' })).toBeVisible();
+  await expect(bar.getByRole('link', { name: /Money In & Out/ })).toHaveAttribute('aria-current', 'page');
 });
 
-test('phones: the bar has four tabs and Approvals lives under More with a count', async ({ page }, info) => {
-  test.skip(info.project.name === 'desktop', 'the bottom bar is for phones');
-  await mock(page, FULL); await page.goto('/home/'); const bar = page.locator('nav[aria-label="Main"]');
-  await expect(bar.getByRole('link')).toHaveCount(3); await expect(bar.getByRole('button', { name: /More/ })).toBeVisible();
-  await expect(bar.getByRole('button', { name: /More/ })).toContainText('2'); // the two waiting approvals
-  await bar.getByRole('button', { name: /More/ }).click(); await expect(page.getByRole('dialog').getByRole('link', { name: /Approvals/ })).toBeVisible();
+test('desktop: a pill navigation under the hero card, no bottom bar', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'desktop only'); await mock(page, FULL); await page.goto('/home/');
+  const nav = page.locator('nav[aria-label="Main"]:visible'); await expect(nav.getByRole('link')).toHaveCount(4);
+  await nav.getByRole('link', { name: /Events & Funds/ }).click(); await expect(page.getByText('Two different things.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Quick Log/ })).toBeVisible();
 });
 
-test('compact: what needs attention, the six key figures and the budget bar fit on the first screen of a phone', async ({ page }, info) => {
-  test.skip(info.project.name === 'desktop', 'checks the phone layout');
-  await mock(page, FULL); await page.goto('/home/'); await expect(page.getByRole('progressbar', { name: 'Budget used' })).toBeVisible();
-  const vh = page.viewportSize()!.height;
-  for (const name of ['Income received', 'Spent', 'Net', 'Cash & bank', 'Still to collect', 'Bills to pay']) {
-    const box = (await page.getByLabel('Key figures').getByText(name, { exact: true }).boundingBox())!;
-    expect(box.y, name).toBeLessThan(vh - 70); // above the bottom bar, no scrolling
-  }
-  expect((await page.getByRole('progressbar', { name: 'Budget used' }).boundingBox())!.y).toBeLessThan(vh - 60);
+test('hero: the actual balance in the display face, the split, and four tiles for an approver', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/home/'); await expect(page.getByLabel('Actual money $500.00')).toBeVisible();
+  for (const n of ['Receive', 'Expense', 'Pledge', 'Analytics & Ledger']) await expect(page.getByText(n, { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /Approvals, 2 waiting/ })).toBeVisible(); // the role-gated bell
 });
 
-test('home: needs-attention list, alerts and folding sections', async ({ page }) => {
-  await mock(page, FULL); await page.goto('/home/');
-  await expect(page.getByText('2 expenses waiting for your approval')).toBeVisible();
-  await expect(page.getByText('2 bills still to pay')).toBeVisible();
-  const fold = page.getByRole('button', { name: /^Received and paid/ }); await expect(fold).toHaveAttribute('aria-expanded', 'true');
-  await fold.click(); await expect(fold).toHaveAttribute('aria-expanded', 'false');
+test('a volunteer gets a plain-English cash advance home and no approvals', async ({ page }) => {
+  await mock(page, VOLUNTEER); await page.goto('/home/'); await expect(page.getByLabel('Actual money $500.00')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Approvals/ })).toHaveCount(0); await expect(page.getByText('Pledge', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: /Quick Log/ }).click(); const dlg = page.getByRole('dialog');
+  await expect(dlg.getByRole('radio', { name: 'Log expense' })).toBeVisible(); await expect(dlg.getByRole('radio', { name: 'Cash receipt' })).toBeVisible(); await expect(dlg.getByRole('radio', { name: 'Pledge' })).toHaveCount(0);
 });
 
-test('theme: one tap switches light and dark, and the choice is remembered', async ({ page }) => {
+test('a read-only member sees the transparency view and cannot log anything', async ({ page }) => {
+  await mock(page, READONLY); await page.goto('/home/'); await expect(page.getByText('Verified transparency summary')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Quick Log/ })).toHaveCount(0); await expect(page.getByText('Read only').first()).toBeVisible();
+});
+
+test('quick log: an expense uploads the bill, submits, attaches and classifies it, and offers Undo', async ({ page }) => {
+  const calls: Call[] = []; const uploads: string[] = [];
+  await mock(page, FULL, calls, uploads); await page.goto('/home/'); await page.getByRole('button', { name: /Quick Log/ }).click(); const dlg = page.getByRole('dialog');
+  await dlg.getByRole('radio', { name: 'Expense' }).click();
+  await dlg.getByRole('button', { name: /^Add \$500/ }).click(); await dlg.getByRole('button', { name: /^Add \$500/ }).click(); await expect(dlg.getByLabel('Bill amount')).toHaveValue('1000'); // the + step comes from settings
+  await dlg.getByLabel(/What is it for/).fill('Lights'); await dlg.getByLabel(/Vendor or shop/).selectOption('v1'); await dlg.getByLabel(/Bill or invoice number/).fill('INV-9');
+  await dlg.getByRole('button', { name: 'Category One' }).click();
+  await dlg.getByRole('switch', { name: 'Unplanned expense' }).click(); await expect(dlg.getByLabel(/Why was it not planned/)).toBeVisible();
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click(); await expect(dlg.getByText('Say why it was not planned')).toBeVisible(); expect(calls.some((c) => c.fn === 'submit_expense')).toBe(false); // nothing sent while incomplete
+  await dlg.getByLabel(/Why was it not planned/).fill('Storm'); await dlg.locator('input[type=file]').setInputFiles({ name: 'bill.png', mimeType: 'image/png', buffer: PNG });
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status').getByText(/expense submitted/)).toBeVisible(); await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  expect(uploads.length).toBe(1); expect(calls.map((c) => c.fn).filter((f) => ['submit_expense', 'attach_proof', 'classify_expense'].includes(f))).toEqual(['submit_expense', 'attach_proof', 'classify_expense']);
+  const sub = calls.find((c) => c.fn === 'submit_expense')!.body; expect(sub.p_bill_amount).toBe(1000); const cl = calls.find((c) => c.fn === 'classify_expense')!.body; expect(cl.p_planned).toBe(false); expect(cl.p_reason).toBe('Storm');
+  await page.getByRole('button', { name: 'Undo' }).click(); await expect.poll(() => calls.some((c) => c.fn === 'cancel_expense')).toBe(true);
+});
+
+test('quick log: a promise needs no proof and is saved through set_pledge', async ({ page }) => {
+  const calls: Call[] = []; await mock(page, FULL, calls); await page.goto('/home/'); await page.getByRole('button', { name: /Quick Log/ }).click(); const dlg = page.getByRole('dialog');
+  await dlg.getByRole('radio', { name: 'Pledge' }).click(); await dlg.getByLabel('Amount promised').fill('700'); await dlg.getByLabel(/^Donor/).selectOption('d1');
+  await dlg.getByRole('button', { name: 'Record promise' }).click(); await expect.poll(() => calls.find((c) => c.fn === 'set_pledge')?.body.p_committed).toBe(700);
+});
+
+test('quick log sheet closes with Escape and the beginner guide shows the organisation\'s own figures', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/home/'); await page.getByRole('button', { name: /Quick Log/ }).click(); await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Beginner guide' }).click(); await expect(page.getByRole('dialog').getByText('$500.00 is what is really in your bank and cash accounts')).toBeVisible();
+});
+
+test('money in and out: category bars on a scale, a donut that switches, and a searchable ledger', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/ledger/'); await expect(page.getByRole('heading', { name: 'Money in and out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Category One/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Total spent/ })).toBeVisible(); await page.getByRole('radio', { name: 'Income sources' }).click(); await expect(page.getByRole('img', { name: /Total income/ })).toBeVisible();
+  await expect(page.getByText('Expected contributions')).toBeVisible(); await expect(page.getByText('Approved unpaid bills')).toBeVisible();
+  await expect(page.getByText('Ledger (3)')).toBeVisible(); await page.getByLabel('Search donor, vendor or item').fill('Donor'); await expect(page.getByText('Ledger (1)')).toBeVisible();
+  await page.getByRole('button', { name: 'Expenses', exact: true }).click(); await expect(page.getByText('No matching entries.')).toBeVisible();
+});
+
+test('events and funds: budgets are explained apart from the real accounts', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/events/'); await expect(page.getByText('Two different things.')).toBeVisible();
+  await expect(page.getByText('Bank and cash accounts', { exact: true })).toBeVisible(); await expect(page.getByText('Account One')).toBeVisible(); await expect(page.getByText('Total real money')).toBeVisible();
+});
+
+test('approvals: only approvers get the page, with the queue, the policy and the people', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/approvals/'); await expect(page.getByText('Someone else expense')).toBeVisible(); await expect(page.getByText('Own expense')).toHaveCount(0); // never your own
+  await expect(page.getByText('How approval works here')).toBeVisible(); await expect(page.getByText('People and roles')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reject' })).toBeVisible(); await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible();
+});
+
+test('approvals page refuses people who cannot approve', async ({ page }) => {
+  await mock(page, VOLUNTEER); await page.goto('/approvals/'); await expect(page.getByText('This page is for the people who approve spending.')).toBeVisible();
+});
+
+test('theme: Light, Dark and Automatic from the menu, remembered, and really dark', async ({ page }) => {
   await mock(page, FULL); await page.emulateMedia({ colorScheme: 'light' }); await page.goto('/home/'); await expect(page.getByText('Income received')).toBeVisible();
-  const html = page.locator('html'); const toggle = page.getByRole('button', { name: /^Theme:/ }).first();
-  await expect(html).not.toHaveAttribute('data-theme', /.+/); // automatic: follows the phone
-  await toggle.click(); await expect(html).toHaveAttribute('data-theme', 'light');
-  await toggle.click(); await expect(html).toHaveAttribute('data-theme', 'dark');
-  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor); expect(bg).toBe('rgb(11, 13, 20)'); // really dark
+  const html = page.locator('html'); await openMenu(page); const dlg = page.getByRole('dialog');
+  await expect(html).not.toHaveAttribute('data-theme', /.+/);
+  await dlg.getByRole('radio', { name: 'Dark' }).click(); await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(21, 19, 16)');
   await page.reload(); await expect(html).toHaveAttribute('data-theme', 'dark'); // remembered, with no flash of the wrong colours
-  await toggle.click(); await expect(html).not.toHaveAttribute('data-theme', /.+/); // back to automatic
+  await openMenu(page); await page.getByRole('dialog').getByRole('radio', { name: 'Automatic' }).click(); await expect(html).not.toHaveAttribute('data-theme', /.+/);
 });
 
-test('theme: Account has Light, Dark and Automatic choices', async ({ page }) => {
-  await mock(page, FULL); await page.goto('/account/'); await page.getByRole('radio', { name: 'Dark' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark'); await expect(page.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+test('the menu reaches the screens that keep their earlier design', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/home/'); await openMenu(page); await page.getByRole('dialog').getByRole('link', { name: 'Receipts' }).click(); await expect(page).toHaveURL(/\/receipts\//);
+  await expect(page.getByRole('heading', { name: 'Receipts' })).toBeVisible(); await expect(page.locator('nav[aria-label="Main"]:visible').getByRole('link', { name: /Home/ })).toBeVisible();
 });
 
-test('share: where the phone cannot share files, the dashboard is saved as a PNG picture', async ({ page }) => {
+test('desktop preview: the mobile app frame is 390 px wide with its own status bar and bottom bar', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the switch is for wide screens'); await mock(page, FULL); await page.goto('/home/');
+  await page.getByRole('radio', { name: /Mobile app/ }).click(); await expect(page.getByText('PWA', { exact: true })).toBeVisible();
+  expect(Math.round((await page.locator('.phone-frame').boundingBox())!.width)).toBe(390);
+  await expect(page.locator('nav[aria-label="Main"]:visible')).toHaveCount(1); await page.getByRole('radio', { name: /Desktop view/ }).click(); await expect(page.locator('.phone-frame')).toHaveCount(0);
+});
+
+test('share: the dashboard is saved as a PNG, with the Share button itself left out of the picture', async ({ page }) => {
   await mock(page, FULL); await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); });
-  await page.goto('/home/'); await expect(page.getByText('Income received')).toBeVisible();
+  await page.goto('/home/'); await expect(page.getByText('Income received')).toBeVisible(); await expect(page.locator('[data-no-capture]')).toHaveCount(1);
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.getByRole('button', { name: 'Share' }).click()]);
   expect(dl.suggestedFilename()).toMatch(/\.png$/); expect(dl.suggestedFilename()).toContain('Test-Org');
 });
 
-test('share: on a phone that can share files, the picture goes to the share sheet', async ({ page }) => {
-  await mock(page, FULL);
-  await page.addInitScript(() => {
-    (window as unknown as { __shared: unknown[] }).__shared = [];
-    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
-    Object.defineProperty(navigator, 'share', { value: async (d: ShareData) => { (window as unknown as { __shared: unknown[] }).__shared.push({ n: d.files?.length, type: d.files?.[0]?.type, size: d.files?.[0]?.size, title: d.title }); }, configurable: true });
-  });
-  await page.goto('/home/'); await expect(page.getByText('Income received')).toBeVisible(); await page.getByRole('button', { name: 'Share' }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared.length), { timeout: 30000 }).toBe(1);
-  const got = (await page.evaluate(() => (window as unknown as { __shared: { n: number; type: string; size: number; title: string }[] }).__shared[0]))!;
-  expect(got.n).toBe(1); expect(got.type).toBe('image/png'); expect(got.size).toBeGreaterThan(5000); expect(got.title).toContain('Test Org');
-});
-
-test('share: the Share button and the quick-action chips are left out of the picture', async ({ page }) => {
-  await mock(page, FULL); await page.goto('/home/'); await expect(page.getByText('Income received')).toBeVisible();
-  await expect(page.locator('[data-no-capture]')).toHaveCount(2); // Share button + quick-action chips
-});
-
-test('view as: an admin previews another user read-only, and can exit', async ({ page }, info) => {
+test('view as: an admin previews another user read-only, and can exit', async ({ page }) => {
   await mock(page, [...FULL, 'users.manage']); await page.goto('/account/');
   await page.getByRole('button', { name: 'View as Other Person' }).click();
-  const banner = page.getByRole('status'); await expect(banner).toContainText('Viewing as Other Person (Role Two) · read only');
+  await expect(page.getByRole('status')).toContainText('Viewing as Other Person (Role Two) · read only');
   await page.goto('/home/'); await expect(page.getByRole('status')).toBeVisible(); // survives moving around and reloading
-  const scope = info.project.name === 'desktop' ? page.locator('aside[aria-label="Main"]') : page.locator('nav[aria-label="Main"]');
-  await expect(scope.getByRole('link', { name: 'Expenses' })).toHaveCount(0); // that user cannot see expenses
-  await expect(scope.getByRole('link', { name: 'Receipts' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Approvals/ })).toHaveCount(0); // that user cannot approve
   await page.getByRole('button', { name: 'Exit' }).click(); await expect(page.getByRole('status')).toHaveCount(0);
-  await expect(scope.getByRole('link', { name: 'Expenses' })).toBeVisible();
+  await expect(page.locator('nav[aria-label="Main"]:visible').getByRole('link', { name: /Approvals/ })).toBeVisible();
+});
+
+test('view as: the Preview as bar switches roles for admins only', async ({ page }) => {
+  await mock(page, [...FULL, 'users.manage']); await page.goto('/home/');
+  await page.getByRole('radio', { name: 'Role Two' }).click(); await expect(page.getByRole('status')).toContainText('read only');
+  await page.getByRole('radio', { name: 'Me' }).click(); await expect(page.getByRole('status')).toHaveCount(0);
 });
 
 test('view as: people who may not manage users never see the picker', async ({ page }) => {
   await mock(page, FULL); await page.goto('/account/'); await expect(page.getByText('This phone')).toBeVisible();
-  await expect(page.getByText('View as another user')).toHaveCount(0);
+  await expect(page.getByText('View as another user')).toHaveCount(0); await expect(page.getByText('Preview as')).toHaveCount(0);
 });
