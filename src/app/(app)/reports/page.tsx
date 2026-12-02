@@ -1,0 +1,89 @@
+'use client';
+import { type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Download, Printer } from 'lucide-react';
+import { data } from '@/lib/data';
+import { useSession } from '@/lib/session';
+import { monthLabel } from '@/lib/format';
+import { downloadCsv } from '@/lib/csv';
+import { useTab, useToday } from '@/lib/queries';
+import { Card, CardTitle, Empty, ErrorBox, PageTitle, Pill, Skeleton, Stat } from '@/components/ui';
+import { Bars, Donut, TrendArea } from '@/components/charts-lazy';
+import { DateInput } from '@/components/form';
+import { useState } from 'react';
+
+const TABS = ['cash', 'ie', 'bs', 'events', 'payables', 'restricted', 'yoy', 'tb', 'integrity'] as const;
+type Tab = (typeof TABS)[number];
+const NAMES: Record<Tab, string> = { cash: 'Cash flow', ie: 'Income & expenditure', bs: 'Balance sheet', events: 'By event', payables: 'Payables', restricted: 'Restricted funds', yoy: 'Year on year', tb: 'Trial balance', integrity: 'Books check' };
+
+function Table({ head, rows, foot, right = [] }: { head: string[]; rows: ReactNode[][]; foot?: ReactNode[]; right?: number[] }) {
+  const al = (i: number) => (right.includes(i) ? 'text-right tabular-nums' : 'text-left');
+  return (
+    <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-line text-xs text-muted">{head.map((h, i) => <th key={h} className={`py-2 pr-3 font-medium ${al(i)}`}>{h}</th>)}</tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-line/60">{r.map((c, j) => <td key={j} className={`py-2 pr-3 ${al(j)}`}>{c}</td>)}</tr>)}</tbody>
+      {foot && <tfoot><tr className="font-bold">{foot.map((c, j) => <td key={j} className={`py-2 pr-3 ${al(j)}`}>{c}</td>)}</tr></tfoot>}</table></div>
+  );
+}
+const Actions = ({ onCsv }: { onCsv?: () => void }) => (
+  <div className="no-print flex gap-2">{onCsv && <button onClick={onCsv} className="flex items-center gap-1 rounded-xl bg-alt px-3 py-1.5 text-sm font-medium"><Download size={14} />CSV</button>}
+    <button onClick={() => window.print()} className="flex items-center gap-1 rounded-xl bg-alt px-3 py-1.5 text-sm font-medium"><Printer size={14} />Print</button></div>
+);
+
+export default function Reports() {
+  const s = useSession(); const [tab, setTab] = useTab<Tab>('cash', TABS); const m = s.money; const y = s.year!; const org = s.org!.id; const today = useToday(); const [asOf, setAsOf] = useState(today);
+  const run = <T,>(key: string, fn: () => Promise<T>, enabled = true) => useQuery({ queryKey: ['rep', org, key, y.id], queryFn: fn, enabled: enabled && tab === (key as Tab) }); // eslint-disable-line react-hooks/rules-of-hooks
+  const cash = run('cash', () => data.cashFlow(y.id)); const ie = run('ie', () => data.incomeExpenditure(y.id)); const bs = useQuery({ queryKey: ['rep', org, 'bs', asOf], queryFn: () => data.balanceSheet(asOf), enabled: tab === 'bs' });
+  const ev = run('events', () => data.eventSummary(y.id)); const pay = run('payables', () => data.payablesReport(y.id)); const rf = run('restricted', data.restricted);
+  const yoy = run('yoy', data.yearOnYear); const tb = run('tb', data.trialBalance); const ig = run('integrity', data.booksIntegrity);
+  if (!s.can('report.read')) return <PageTitle title="Reports" sub="You do not have permission to view reports." />;
+  const err = [cash, ie, bs, ev, pay, rf, yoy, tb, ig].find((q) => q.error)?.error;
+
+  return (
+    <>
+      <PageTitle title="Reports" sub={tab === 'bs' ? undefined : y.label} right={tab === 'bs' ? <DateInput aria-label="As of" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="!w-auto" /> : undefined} />
+      <div role="tablist" className="no-scrollbar no-print mb-4 flex gap-2 overflow-x-auto">{TABS.map((t) => (
+        <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium ${tab === t ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{NAMES[t]}</button>))}</div>
+      {err ? <ErrorBox error={err} /> : null}
+
+      {tab === 'cash' && (!cash.data ? <Skeleton className="h-64" /> : cash.data.length === 0 ? <Empty title="No cash movements yet" /> : <>
+        <Card className="mb-4"><CardTitle right={<Actions onCsv={() => downloadCsv('cash-flow.csv', ['Month', 'Received', 'Paid', 'Net', 'Closing'], cash.data!.map((r) => [r.month.slice(0, 7), r.received, r.paid, r.net, r.closing]))} />}>Cash flow</CardTitle>
+          <TrendArea rows={cash.data.map((r) => ({ label: monthLabel(r.month), received: Number(r.received), paid: Number(r.paid), closing: Number(r.closing) }))} keys={[{ key: 'received', label: 'Received', color: 'var(--success)' }, { key: 'paid', label: 'Paid', color: 'var(--accent)' }, { key: 'closing', label: 'Balance', color: 'var(--primary)' }]} fmt={m.full} compact={m.compact} /></Card>
+        <Card><Table head={['Month', 'Received', 'Paid', 'Net', 'Closing']} right={[1, 2, 3, 4]} rows={cash.data.map((r) => [monthLabel(r.month), m.full(r.received), m.full(r.paid), m.full(r.net), m.full(r.closing)])} /></Card></>)}
+
+      {tab === 'ie' && (!ie.data ? <Skeleton className="h-64" /> : (() => {
+        const inc = ie.data.filter((r) => r.type === 'income'); const exp = ie.data.filter((r) => r.type === 'expense'); const ti = inc.reduce((a, r) => a + Number(r.amount), 0); const te = exp.reduce((a, r) => a + Number(r.amount), 0);
+        return <><div className="mb-4 grid grid-cols-3 gap-3"><Stat label="Income" value={m.full(ti)} tone="good" /><Stat label="Expenditure" value={m.full(te)} /><Stat label={ti - te >= 0 ? 'Surplus' : 'Deficit'} value={m.full(Math.abs(ti - te))} tone={ti - te >= 0 ? 'good' : 'bad'} /></div>
+          <div className="grid gap-4 lg:grid-cols-2"><Card><CardTitle right={<Actions onCsv={() => downloadCsv('income-expenditure.csv', ['Type', 'Code', 'Name', 'Amount'], ie.data!.map((r) => [r.type, r.code, r.name, r.amount]))} />}>Spending by head</CardTitle><Donut rows={exp.filter((r) => Number(r.amount) > 0).map((r) => ({ name: r.name, value: Number(r.amount) }))} fmt={m.full} /></Card>
+            <Card><Table head={['Income', '']} right={[1]} rows={inc.map((r) => [r.name, m.full(r.amount)])} foot={['Total income', m.full(ti)]} /><div className="h-4" /><Table head={['Expenditure', '']} right={[1]} rows={exp.map((r) => [r.name, m.full(r.amount)])} foot={['Total expenditure', m.full(te)]} /></Card></div></>;
+      })())}
+
+      {tab === 'bs' && (!bs.data ? <Skeleton className="h-64" /> : <Card><CardTitle right={<Actions onCsv={() => downloadCsv('balance-sheet.csv', ['Section', 'Code', 'Name', 'Amount'], bs.data!.map((r) => [r.section, r.code, r.name, r.amount]))} />}>As of {asOf}</CardTitle>
+        {[...new Set(bs.data.map((r) => r.section))].map((sec) => <div key={sec} className="mb-4"><Table head={[sec.replace(/_/g, ' '), '']} right={[1]} rows={bs.data!.filter((r) => r.section === sec).map((r) => [r.name, m.full(r.amount)])} foot={['Total', m.full(bs.data!.filter((r) => r.section === sec).reduce((a, r) => a + Number(r.amount), 0))]} /></div>)}</Card>)}
+
+      {tab === 'events' && (!ev.data ? <Skeleton className="h-64" /> : ev.data.length === 0 ? <Empty title="No events this year" /> : <>
+        <Card className="mb-4"><CardTitle right={<Actions onCsv={() => downloadCsv('by-event.csv', ['Event', 'Allocated', 'Sponsorship received', 'Spent', 'Committed'], ev.data!.map((r) => [r.event_name, r.allocated, r.sponsorship_received, r.spent, r.committed]))} />}>Allocated and spent</CardTitle>
+          <Bars rows={ev.data.map((r) => ({ label: r.event_name, allocated: Number(r.allocated), spent: Number(r.spent), sponsorship: Number(r.sponsorship_received) }))} keys={[{ key: 'allocated', label: 'Allocated' }, { key: 'spent', label: 'Spent' }, { key: 'sponsorship', label: 'Sponsorship received' }]} fmt={m.full} compact={m.compact} /></Card>
+        <Card><Table head={['Event', 'Allocated', 'Sponsors paid', 'Spent', 'Billed, unpaid']} right={[1, 2, 3, 4]} rows={ev.data.map((r) => [r.event_name, m.full(r.allocated), m.full(r.sponsorship_received), m.full(r.spent), m.full(r.committed)])} /></Card></>)}
+
+      {tab === 'payables' && (!pay.data ? <Skeleton className="h-64" /> : pay.data.length === 0 ? <Empty title="Nothing is owed" hint="Every approved bill is paid." /> :
+        <Card><CardTitle right={<Actions onCsv={() => downloadCsv('payables.csv', ['Bill', 'Vendor', 'Description', 'Bill date', 'Amount', 'Paid', 'Due'], pay.data!.map((r) => [r.doc_no, r.vendor, r.description, r.bill_date, r.bill_amount, r.paid, r.due]))} />}>Owed to vendors</CardTitle>
+          <Table head={['Bill', 'Vendor', 'Date', 'Amount', 'Paid', 'Due']} right={[3, 4, 5]} rows={pay.data.map((r) => [r.doc_no, r.vendor, r.bill_date, m.full(r.bill_amount), m.full(r.paid), m.full(r.due)])} foot={['Total', '', '', '', '', m.full(pay.data.reduce((a, r) => a + Number(r.due), 0))]} /></Card>)}
+
+      {tab === 'restricted' && (!rf.data ? <Skeleton className="h-64" /> : rf.data.length === 0 ? <Empty title="No restricted funds" /> :
+        <Card><CardTitle right={<Actions onCsv={() => downloadCsv('restricted-funds.csv', ['Fund', 'Received', 'Allocated', 'Spent', 'Balance'], rf.data!.map((r) => [r.name, r.received, r.allocated, r.spent, r.balance]))} />}>Restricted funds</CardTitle>
+          <Table head={['Fund', 'Received', 'Allocated', 'Spent', 'Balance']} right={[1, 2, 3, 4]} rows={rf.data.map((r) => [r.name, m.full(r.received), m.full(r.allocated), m.full(r.spent), <span key="b" className={Number(r.balance) < 0 ? 'text-bad' : ''}>{m.full(r.balance)}</span>])} /></Card>)}
+
+      {tab === 'yoy' && (!yoy.data ? <Skeleton className="h-64" /> : yoy.data.length === 0 ? <Empty title="No years to compare" /> : <>
+        <Card className="mb-4"><CardTitle right={<Actions onCsv={() => downloadCsv('year-on-year.csv', ['Year', 'Donations', 'Sponsorships', 'Income', 'Expenses', 'Surplus'], yoy.data!.map((r) => [r.year_label, r.donations, r.sponsorships, r.income, r.expenses, r.surplus]))} />}>Year on year</CardTitle>
+          <Bars rows={[...yoy.data].sort((a, b) => a.start_date.localeCompare(b.start_date)).map((r) => ({ label: r.year_label, income: Number(r.income), expenses: Number(r.expenses), surplus: Number(r.surplus) }))} keys={[{ key: 'income', label: 'Income' }, { key: 'expenses', label: 'Expenses' }, { key: 'surplus', label: 'Surplus' }]} fmt={m.full} compact={m.compact} /></Card>
+        <Card><Table head={['Year', 'Donations', 'Sponsorships', 'Income', 'Expenses', 'Surplus']} right={[1, 2, 3, 4, 5]} rows={yoy.data.map((r) => [r.year_label, m.full(r.donations), m.full(r.sponsorships), m.full(r.income), m.full(r.expenses), m.full(r.surplus)])} /></Card></>)}
+
+      {tab === 'tb' && (!tb.data ? <Skeleton className="h-64" /> : <Card><CardTitle right={<Actions onCsv={() => downloadCsv('trial-balance.csv', ['Code', 'Name', 'Type', 'Debit', 'Credit'], tb.data!.map((r) => [r.code, r.name, r.type, r.debit_total, r.credit_total]))} />}>Trial balance</CardTitle>
+        <Table head={['Code', 'Account', 'Debit', 'Credit']} right={[2, 3]} rows={tb.data.map((r) => [r.code, r.name, m.full(r.debit_total), m.full(r.credit_total)])}
+          foot={['', 'Total', m.full(tb.data.reduce((a, r) => a + Number(r.debit_total), 0)), m.full(tb.data.reduce((a, r) => a + Number(r.credit_total), 0))]} /></Card>)}
+
+      {tab === 'integrity' && (!ig.data ? <Skeleton className="h-40" /> : <Card><CardTitle>Do the books add up?</CardTitle><p className="mb-3 text-sm text-muted">Checks that the ledger agrees with the cash book. All should pass.</p>
+        <ul className="divide-y divide-line">{ig.data.map((r, i) => <li key={i} className="flex items-center justify-between py-2 text-sm"><span>{r.check_code.replace(/_/g, ' ')}{r.subject ? ` · ${r.subject}` : ''}</span><Pill tone={r.ok ? 'good' : 'bad'}>{r.ok ? 'OK' : 'Check'}</Pill></li>)}</ul></Card>)}
+    </>
+  );
+}

@@ -1,17 +1,42 @@
 {
-  "name": "parbon-finances",
-  "version": "2.0.0",
+  "name": "nidhi",
+  "version": "3.0.0",
   "private": true,
-  "description": "Parbon Sanskritik Samity fund tracker — installable PWA frontend. Tooling only; the app itself ships as plain static files with no build step.",
+  "description": "Nidhi: installable PWA for community fund management. Static Next.js app; all rules are enforced by the Supabase database.",
   "type": "module",
   "scripts": {
-    "test": "npm run test:static && npm run test:ui",
+    "dev": "next dev",
+    "build": "next build && node scripts/build-sw.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:static && npm run test:unit",
     "test:static": "node --test tests/static/*.test.mjs",
-    "test:ui": "playwright test",
-    "serve": "python3 -m http.server 8123",
+    "test:unit": "vitest run --config config/vitest.config.ts",
+    "test:e2e": "playwright test --config config/playwright.config.ts",
+    "test:db": "scripts/db-test.sh",
     "icons": "python3 scripts/make-icons.py"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1"
+    "@playwright/test": "^1.65.2",
+    "@supabase/supabase-js": "^2.120.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.10",
+    "@tanstack/react-query": "^5.108.4",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.86.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.92.0",
+    "recharts": "^3.11.3",
+    "zod": "^4.6.7"
   }
 }

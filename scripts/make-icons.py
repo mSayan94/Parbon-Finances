@@ -20,8 +20,8 @@ import pathlib
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SRC = ROOT / "scripts" / "logo-source.jpg"
-OUT = ROOT / "icons"
+SRC = ROOT / "scripts" / "assets" / "logo-source.jpg"
+OUT = ROOT / "public" / "icons"
 OUT.mkdir(exist_ok=True)
 
 # Sampled from the source logo's corners so the maskable padding is seamless.

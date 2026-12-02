@@ -1,0 +1,71 @@
+# v2 decisions (Phase 0)
+
+Status: **provisional**. The treasurer said "go ahead, we can modify later", so every
+"assumed" line below was a proposed default, not an explicit answer. Change them here
+first, then in `app_settings` / lookups (never in code).
+
+## Decided by the treasurer
+
+| # | Decision |
+|---|---|
+| D1 | **Approvals:** an expense up to the threshold needs no approval. Above it needs **at least one** approver (treasurer/committee, never the submitter, enforced in the database). Threshold = **₹2,000**, approver count = **1**. Both live in settings. The two-approver tier is dropped. |
+| D2 | **Cash and online both recorded.** Cash lands in a cash account, UPI / bank transfer / cheque in a bank account. Both donations and expense payments keep their mode. |
+| D3 | Everything configurable (years, donor categories, payment modes, accounts, roles, permissions, settings). Values only in seed and test fixtures. |
+| D4 | Business rules carried over from the sheet are listed in the brief §7. |
+
+## Assumed (proposed defaults, not yet confirmed)
+
+| # | Assumption | Where it lives |
+|---|---|---|
+| A1 | Exactly ₹2,000 is **exempt** (approval needed when amount > threshold). | setting |
+| A2 | Volunteers see dashboard totals and their own entries only. | role permissions |
+| A3 | Proof: UPI / bank / cheque donations need a screenshot before verification. Cash donations optional. Every expense payment needs a bill unless "no bill" + reason (flagged). | payment-mode flags + settings |
+| A4 | Donor data: name, block, flat, optional phone/email. No PAN/Aadhaar. | schema |
+| A5 | Opening balance carried forward is treated as **bank** until the treasurer says part is cash. | opening ledger entry |
+| A6 | Spending past a category's budget is **allowed with a flag**, not blocked (the sheet allowed it). | setting |
+| A7 | Duplicate donor rows in one year are **merged into one pledge** (the sheet's merge rule); payments accumulate. | import |
+| A8 | Expense rows with no payment mode import with an explicit "unknown" mode and are flagged. | import |
+| A9 | Overpayment is allowed and shown as an `overpaid` indicator. | view |
+| A10 | The Lokkhi Pujo tab is **out of scope** (stays a spreadsheet). | n/a |
+
+## Answered after Phase 0
+
+- **Repos:** one repo only (this one). The frontend is the Next.js app in `src/` (it replaced the old `web/` page, which stays in git history). There is no separate backend repo. `supabase/` (migrations, seed, tests) lives here. Consequence: the repo is public, so it may hold schema, policies and tests but never secrets, the service-role key, donor data or `docs/private/`. Security rests on RLS, not on the schema being secret.
+- **Workbook:** `Durga_Puja_Fund_Tracker_2026.xlsx` (repo copy, identical to the Downloads copy) is the source of truth.
+- **Sheets-direct version:** removed. It stays recoverable in git history on branch `pwa-migration`.
+- **Database:** one cloud Supabase project (ref `cgcwadfwdlrhzckuxnqc`). Treated as the **dev** project (disposable). A separate prod project comes later. The connection string and password live only in an untracked `.env`, never in git or chat.
+- Direct host `db.<ref>.supabase.co:5432` resolves to IPv6 only and this machine has no IPv6, so migrations must use the **Session pooler** string (Dashboard → Connect → Session pooler) or the Supabase CLI.
+
+## Receipts post instantly (2026-12-02, treasurer's decision)
+
+- A donation or sponsorship payment is recorded and posted to the cash book in one step. There is no "pending" and no verifier. This **replaces non-negotiable 3 (maker-checker) for receipts only**; expenses keep approval by someone other than the requester.
+- Proof is mandatory and arrives with the receipt (`p_proof`), so a receipt cannot exist without it. A mistake is corrected by voiding (a reversing cash-book entry).
+- Promises are separate from payments: donors via `set_pledge`, sponsors via `create_sponsorship`. Part payments are normal. Overpayment is allowed and flagged.
+- A donor who pays a vendor directly is counted against their pledge (derived from the posted expense payment, so voiding that payment restores the promise). The same applies to a sponsor paying a vendor directly (migration 032): it reduces what they promised, is booked as sponsorship income, and with several sponsorships in a year it is applied to the oldest first.
+
+## Approvers, push (2026-12-02, treasurer's decisions)
+
+- Only the Treasurer and Admin can approve expenses (`expense.approve`; the senior step `expense.approve_high` is Admin only). Committee no longer approves. There is no delegation; whoever holds the role approves. Never their own.
+- Reminders go out as **push notifications to phones only** (Android or iOS installed app). No email. Desktop browsers cannot register.
+
+## Frontend rebuild (2026-12-02, treasurer's decisions)
+
+- **Static Next.js + TypeScript** at the repo root; the database enforces every rule, so no Next server. The old `web/` and `legacy/` were deleted (recoverable from git at `693fc1b`).
+- **Sign-in:** email + password. **Phone unlock:** Face ID / fingerprint via WebAuthn as an app lock on the saved sign-in (new; the old app had none). It is a local lock, not a server-verified login.
+- Unused receipt verify/reject functions and permissions dropped (031, 035).
+- Charts: Recharts, light indigo base with glass and glow accents; every chart is also readable as data.
+
+## Still open
+
+- Real users and their roles (needed for Phase 2).
+- Local Docker is not set up; with a cloud dev project, SQL tests run against it (use a scratch schema, never real data).
+
+## Verified against current Supabase docs (Phase 0)
+
+- **Passkeys:** Supabase Auth passkeys are in **beta** (announced 28 May 2026), configured under Authentication → Passkeys with relying-party ID, display name and allowed origins; JS has `registerPasskey()` and `signInWithPasskey()`. Passkeys as an MFA factor are not generally available. Treat as an **optional** second method; keep a local biometric unlock fallback. Origin-bound, so a domain move means re-enrolment.
+  <https://supabase.com/docs/guides/auth/passkeys>, <https://supabase.com/changelog/46458-passkeys-for-supabase-auth-beta>
+- **Local dev:** `supabase start` needs a running Docker-compatible runtime (Docker Desktop, OrbStack, Rancher Desktop, Podman, colima), about 7 GB RAM. An experimental native runtime exists for Apple-silicon Macs and Linux without containers.
+  <https://supabase.com/docs/guides/local-development>
+- **Free plan:** 500 MB database and 1 GB file storage per project (50 MB max upload), 2 active projects, pause after about a week of low activity (restorable for 90 days), **no automatic backups**.
+  <https://supabase.com/pricing>
+- Not yet re-verified (needed in Phase 1/4): RLS performance patterns, Storage policy syntax, Realtime filters, Edge Function invite flow.
