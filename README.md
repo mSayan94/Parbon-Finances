@@ -10,31 +10,32 @@ Donation, expense and budget tracker for **Parbon Sanskritik Samity**'s annual D
 ## Layout
 
 ```
-web/         The installable app. Static files, no build step; this folder is what GitHub Pages serves.
-  index.html, config.js, sw.js, manifest.webmanifest, js/, icons/
+src/         The app (Next.js App Router, TypeScript, Tailwind; static export).
+  app/         routes: (auth)/sign-in, (app)/home, receipts, expenses, approvals, money, plan, reports, admin, account
+  lib/         data.ts (the only database access), supabase.ts (client + x-organisation-id), session.tsx, biometric.ts, push.ts, config.ts, i18n.ts
+  components/  shell (rail + bottom bar), charts, pwa, gate/lock
+public/      manifest, icons, sw.template.js (stamped into out/sw.js at build)
+config/      Test settings (Vitest, Playwright). Next.js, PostCSS and TypeScript settings must stay at the root.
 supabase/    The database: versioned migrations, seed data, SQL tests.
-  migrations/  schema, RLS, workflow functions, audit, tenancy
-  tests/       SQL tests (npm run test:db)
-tests/       static/ file-level checks · e2e/ Playwright browser tests · server.mjs test server
-scripts/     db-test.sh, release.sh (version bump), make-icons.py, assets/
+tests/       static/ file-level checks · e2e/ Playwright (against out/, mocked Supabase)
+scripts/     db-test.sh, build-sw.mjs, make-icons.py, assets/
 docs/        decisions, roadmap, spec, deploy and setup notes · archive/ old notes · private/ (gitignored)
-legacy/      The old single-file page. Removed once every screen is migrated.
-.github/     CI: tests, then deploy web/ to GitHub Pages
+.github/     CI: typecheck, tests, build, then deploy out/ to GitHub Pages
 ```
 
 ## Working on it
 
 ```sh
 npm install && npx playwright install chromium
-npm run serve        # quick look at web/ on http://localhost:8123
-npm test             # static checks + browser tests
+npm run dev          # http://localhost:3000 (the service worker only runs in a production build)
+npm run build        # static site in out/
+npm test             # static checks + unit tests
+npm run test:e2e     # browser tests at 360/390/412 px and desktop (run npm run build first)
 npm run test:db      # database tests on a scratch local Postgres (needs postgresql@17)
-./scripts/release.sh 2.3.0   # bump the app and service-worker versions together
-npm run icons        # regenerate web/icons from scripts/assets/logo-source.jpg
+npm run icons        # regenerate public/icons from scripts/assets/logo-source.jpg
 ```
 
-Browser tests serve `web/` under `/Parbon-Finances/`, the way GitHub Pages serves a project site, so a wrong
-relative path or service-worker scope fails here and not in production.
+Set `NEXT_PUBLIC_BASE_PATH=/<repo>` when building for a GitHub Pages project site (CI does).
 
 ## Rules that never bend
 

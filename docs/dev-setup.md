@@ -9,7 +9,7 @@ Current machine: macOS, Node 25, Homebrew present. **No Docker or Supabase CLI i
 3. **Dev cloud project** (free plan, 500 MB DB, pauses after about a week idle, no backups). Works without Docker but tests then hit a shared cloud database; keep it disposable.
 
 ## Repo split (to confirm names)
-- Public frontend: static PWA, `config.js` with anon key + URL only, GitHub Actions to Pages.
-- Private backend: `supabase/` (migrations, seed, pgTAP), `functions/`, `import/`, `legacy/`, `docs/`.
+- Public frontend: static PWA, `src/lib/config.ts` with anon key + URL only, GitHub Actions to Pages.
+- Database: `supabase/` (migrations, seed, SQL tests). Private data and notes: `docs/private/` (gitignored).
 
 Until the backend repo exists, Phase 1 SQL is drafted on a branch of this repo and moved over; no secrets or data are committed.

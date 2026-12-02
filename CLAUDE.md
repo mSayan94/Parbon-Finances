@@ -1,7 +1,8 @@
 # Parbon Fund Tracker: working notes
 
 Treasurer's app for a community's annual Durga Puja. v2 moves it from a Google Sheet to
-Supabase (Postgres) behind an installable PWA. Decisions: `docs/decisions.md`.
+Supabase (Postgres) behind an installable PWA, a static Next.js + TypeScript app at the repo root (`src/`).
+Decisions: `docs/decisions.md`. Product spec: `docs/nidhi-spec.md`; status: `docs/nidhi-roadmap.md`.
 
 ## How we work
 - Phased (0-7). Stop for the treasurer's review after each phase. Small commits on branches (`v2/phase-N`). Never touch production, never push without being asked.
@@ -21,13 +22,15 @@ Supabase (Postgres) behind an installable PWA. Decisions: `docs/decisions.md`.
 Years, donor categories, payment modes, stages, accounts, expense categories, roles, permissions, thresholds, org name, currency, labels are admin-managed data. They may appear as literals only in `seed.sql`, test fixtures and the i18n layer. CI must fail otherwise. Statuses are a fixed state machine in code; their display labels come from settings.
 
 ## Code conventions
-- UI talks only to `data.js`; one Supabase adapter sits behind it.
-- Relative paths everywhere; origin-specific values only in `config.js` (anon key + URL; no secrets).
+- Screens talk only to `src/lib/data.ts` (reads from RLS-filtered views, writes only via RPC); one Supabase client sits behind it.
+- Static export (`output: 'export'`); relative paths; origin-specific values only in `src/lib/config.ts` (anon key + URL; no secrets).
+- UI wording only in `src/lib/i18n.ts`; business labels, currency and org name come from settings.
+- The org switcher sets `x-organisation-id` (`src/lib/supabase.ts`); the database enforces it.
 - Amounts and dates are never parsed from locale text; dates are plain `YYYY-MM-DD`.
-- The previous Sheets-direct implementation lives on branch `pwa-migration`. Reuse its service-worker update flow and PWA shell; do not reuse its Sheets backend.
+- The old vanilla PWA and the Apps Script backend were deleted on `v2/nidhi-app`; the PWA stays in git history (last commit `693fc1b`) and the Sheets-direct version on branch `pwa-migration`. Do not reuse either backend.
 
 ## Testing
-pgTAP for tables x roles, Playwright on local Supabase, installability via CDP, 360/390/412 px. Say what could not be tested (no real Android phone here).
+Database: SQL tests (`npm run test:db`). App: `npm run typecheck`, `test:static`, `test:unit` (Vitest), `test:e2e` (Playwright against `out/` with mocked Supabase, 360/390/412 px + desktop; run `npm run build` first). Say what could not be tested (no real Android phone here).
 
 ## Database conventions (Phase 1)
 - New table => add it to `20260101000016_rls_and_grants.sql`-style grants and enable RLS; tests fail otherwise. Money tables get no write policy.

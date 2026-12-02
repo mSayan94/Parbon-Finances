@@ -1,22 +1,16 @@
-# The Apps Script side of the app. Code.gs carries the spreadsheet's file ID and
-# Api.gs is the gate in front of the data, so neither belongs in a repository
-# that has to be public for GitHub Pages to serve it. Kept here only as a local
-# working copy — paste it into script.google.com by hand.
-apps-script/
-*.gs
-
-# Never commit a passcode, a token, or a local endpoint override.
+# Never commit a password, a token or a local environment file.
 .env
 .env.*
-config.local.js
 
 # Per-machine editor/agent settings, which can contain local paths and tokens.
 .claude/settings.local.json
+.vscode/
 
 # Test + tooling noise
 node_modules/
 test-results/
 playwright-report/
+coverage/
 .playwright/
 .DS_Store
 
@@ -25,3 +19,14 @@ playwright-report/
 *.csv
 import-data/
 docs/private/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Old Apps Script backend, kept only until it is deleted by hand. Its Code.gs carries the spreadsheet's file ID, so it must never be committed.
+apps-script/
+legacy/
+*.gs

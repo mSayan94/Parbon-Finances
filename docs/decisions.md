@@ -30,9 +30,9 @@ first, then in `app_settings` / lookups (never in code).
 
 ## Answered after Phase 0
 
-- **Repos:** one repo only (this one, whose frontend is `web/index.html`; `legacy/index.legacy.html` is the old UI). There is no separate backend repo. `supabase/` (migrations, seed, tests) lives here. Consequence: the repo is public, so it may hold schema, policies and tests but never secrets, the service-role key, donor data or `docs/private/`. Security rests on RLS, not on the schema being secret.
+- **Repos:** one repo only (this one). The frontend is the Next.js app in `src/` (it replaced the old `web/` page, which stays in git history). There is no separate backend repo. `supabase/` (migrations, seed, tests) lives here. Consequence: the repo is public, so it may hold schema, policies and tests but never secrets, the service-role key, donor data or `docs/private/`. Security rests on RLS, not on the schema being secret.
 - **Workbook:** `Durga_Puja_Fund_Tracker_2026.xlsx` (repo copy, identical to the Downloads copy) is the source of truth.
-- **Sheets-direct version:** may be removed. It stays recoverable in git history on `pwa-migration`. Its files (`js/google.js`, `js/backend.js`, their tests) are deleted in Phase 3 when the Supabase adapter replaces them, so the branch keeps working until then.
+- **Sheets-direct version:** removed. It stays recoverable in git history on branch `pwa-migration`.
 - **Database:** one cloud Supabase project (ref `cgcwadfwdlrhzckuxnqc`). Treated as the **dev** project (disposable). A separate prod project comes later. The connection string and password live only in an untracked `.env`, never in git or chat.
 - Direct host `db.<ref>.supabase.co:5432` resolves to IPv6 only and this machine has no IPv6, so migrations must use the **Session pooler** string (Dashboard → Connect → Session pooler) or the Supabase CLI.
 
@@ -47,6 +47,13 @@ first, then in `app_settings` / lookups (never in code).
 
 - Only the Treasurer and Admin can approve expenses (`expense.approve`; the senior step `expense.approve_high` is Admin only). Committee no longer approves. There is no delegation; whoever holds the role approves. Never their own.
 - Reminders go out as **push notifications to phones only** (Android or iOS installed app). No email. Desktop browsers cannot register.
+
+## Frontend rebuild (2026-12-02, treasurer's decisions)
+
+- **Static Next.js + TypeScript** at the repo root; the database enforces every rule, so no Next server. The old `web/` and `legacy/` were deleted (recoverable from git at `693fc1b`).
+- **Sign-in:** email + password. **Phone unlock:** Face ID / fingerprint via WebAuthn as an app lock on the saved sign-in (new; the old app had none). It is a local lock, not a server-verified login.
+- Unused receipt verify/reject functions and permissions dropped (031, 035).
+- Charts: Recharts, light indigo base with glass and glow accents; every chart is also readable as data.
 
 ## Still open
 

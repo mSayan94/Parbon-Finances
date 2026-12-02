@@ -1,0 +1,45 @@
+'use client';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { data } from '@/lib/data';
+import { useSession } from '@/lib/session';
+import { useLookup, useStatusLabel } from '@/lib/queries';
+import type { EventRow } from '@/lib/data/lookups';
+import { Card, Empty, Skeleton, Stat, StatusPill } from '@/components/ui';
+import { Button, DateInput, Field, Modal, Select, TextArea, TextInput, useAction } from '@/components/form';
+
+const STATUSES = ['planned', 'active', 'completed', 'cancelled'];
+export function Events() {
+  const s = useSession(); const m = s.money; const label = useStatusLabel(); const events = useLookup('events'); const types = useLookup('eventTypes');
+  const sum = useQuery({ queryKey: ['eventsummary', s.org?.id, s.year?.id], queryFn: () => data.eventSummary(s.year!.id) });
+  const [edit, setEdit] = useState<EventRow | 'new' | null>(null);
+  const rows = events.rows.filter((e) => e.year_id === s.year!.id); const by = new Map((sum.data ?? []).map((x) => [x.event_id, x]));
+  return (
+    <>
+      <div className="mb-4 flex justify-end">{s.can('event.manage') && <Button onClick={() => setEdit('new')}>New event</Button>}</div>
+      {events.loading ? <Skeleton className="h-32" /> : rows.length === 0 ? <Empty title="No events this year" hint="Events group allocations, sponsorships and spending." /> : <div className="grid gap-3 md:grid-cols-2">{rows.map((e) => {
+        const x = by.get(e.id);
+        return (
+          <Card key={e.id}><div className="flex items-start justify-between gap-3"><div><div className="font-semibold">{e.name}</div><div className="text-xs text-muted">{types.name(e.event_type_id)}{e.starts_on ? ` · ${e.starts_on}${e.ends_on ? ` to ${e.ends_on}` : ''}` : ''}</div></div><StatusPill status={e.status} label={label(e.status)} /></div>
+            {x && <div className="mt-3 grid grid-cols-2 gap-2"><Stat label="Allocated" value={m.full(x.allocated)} /><Stat label="Sponsorship received" value={m.full(x.sponsorship_received)} tone="good" /><Stat label="Spent" value={m.full(x.spent)} /><Stat label="Billed, unpaid" value={m.full(x.committed)} tone="warn" /></div>}
+            {s.can('event.manage') && <button className="mt-3 text-sm font-semibold text-primary" onClick={() => setEdit(e)}>Edit</button>}</Card>);
+      })}</div>}
+      {edit && <EventDialog event={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+    </>
+  );
+}
+function EventDialog({ event, onClose }: { event: EventRow | null; onClose: () => void }) {
+  const s = useSession(); const types = useLookup('eventTypes'); const label = useStatusLabel();
+  const [f, setF] = useState({ name: event?.name ?? '', type: event?.event_type_id ?? '', description: event?.description ?? '', starts: event?.starts_on ?? '', ends: event?.ends_on ?? '', status: event?.status ?? 'planned' });
+  const act = useAction(() => data.saveEvent({ id: event?.id, year_id: s.year!.id, name: f.name.trim(), event_type_id: f.type || null, description: f.description || null, starts_on: f.starts || null, ends_on: f.ends || null, status: f.status }), 'Event saved');
+  return (
+    <Modal title={event ? 'Edit event' : 'New event'} onClose={onClose}>
+      <div className="grid gap-3"><Field label="Name"><TextInput value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="Type"><Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} placeholder="None" options={types.rows.filter((t) => t.is_active).map((t) => ({ value: t.id, label: t.name }))} /></Field>
+        <div className="grid grid-cols-2 gap-3"><Field label="Starts"><DateInput value={f.starts} onChange={(e) => setF({ ...f, starts: e.target.value })} /></Field><Field label="Ends"><DateInput value={f.ends} onChange={(e) => setF({ ...f, ends: e.target.value })} /></Field></div>
+        <Field label="Status"><Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} options={STATUSES.map((x) => ({ value: x, label: label(x) }))} /></Field>
+        <Field label="Description"><TextArea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field></div>
+      <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={onClose}>Cancel</Button><Button disabled={!f.name.trim() || act.isPending} onClick={() => act.mutate(undefined, { onSuccess: onClose })}>Save</Button></div>
+    </Modal>
+  );
+}

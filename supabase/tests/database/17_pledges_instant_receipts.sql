@@ -77,4 +77,7 @@ select t.as_user(:'tre');
 select public.void_expense_payment(:'ep2', 'wrong sponsor');
 select t.as_owner();
 select t.is((select outstanding from public.v_sponsorship_status where sponsorship_id = :'sps'), 9000.00, 'voiding it restores the promise');
+select t.ok(not exists (select 1 from public.permissions where code in ('donation.verify', 'sponsorship.verify'))
+                and not exists (select 1 from public.role_permissions where permission_code in ('donation.verify', 'sponsorship.verify')),
+         'the verify permissions are gone, nobody can be granted them');
 rollback;

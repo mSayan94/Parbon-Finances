@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+
+/* Light indigo, as in the previous app. Tokens are the only place colours live. */
+:root {
+  --bg: #F4F5FA; --surface: #FFFFFF; --surface-alt: #F1F2F9; --text: #0F172A; --muted: #64748B; --border: #E6E8F1;
+  --primary: #4F46E5; --primary-hover: #6D5DF6; --on-primary: #FFFFFF; --accent: #EC4899; --cyan: #06B6D4;
+  --success: #059669; --success-bg: #E4F6EE; --danger: #E11D48; --danger-bg: #FDE8EC; --warning: #D97706; --warning-bg: #FEF1DC;
+  --glow: 0 0 0 1px rgba(79,70,229,.08), 0 10px 40px -12px rgba(79,70,229,.35);
+  --shadow: 0 1px 2px rgba(30,41,90,.05), 0 6px 18px rgba(30,41,90,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0B0D14; --surface: #151925; --surface-alt: #1C2133; --text: #E9ECF6; --muted: #8B93AB; --border: #252B3F;
+    --primary: #8B8CFF; --primary-hover: #A5A6FF; --on-primary: #0B0D14; --accent: #F472B6; --cyan: #22D3EE;
+    --success: #34D399; --success-bg: #12281F; --danger: #FB7185; --danger-bg: #2D1620; --warning: #FBBF24; --warning-bg: #2B2210;
+    --glow: 0 0 0 1px rgba(139,140,255,.18), 0 10px 40px -12px rgba(139,140,255,.45); --shadow: 0 8px 20px rgba(0,0,0,.35);
+  }
+}
+@theme inline {
+  --color-bg: var(--bg); --color-surface: var(--surface); --color-alt: var(--surface-alt); --color-ink: var(--text);
+  --color-muted: var(--muted); --color-line: var(--border); --color-primary: var(--primary); --color-onprimary: var(--on-primary);
+  --color-accent: var(--accent); --color-cyan: var(--cyan); --color-good: var(--success); --color-goodbg: var(--success-bg);
+  --color-bad: var(--danger); --color-badbg: var(--danger-bg); --color-warn: var(--warning); --color-warnbg: var(--warning-bg);
+}
+html, body { background: var(--bg); color: var(--text); }
+body { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased;
+  padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); overscroll-behavior-y: none; }
+/* Futuristic accents: soft aurora behind the page, glass cards, glow on the hero. */
+.aurora::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60rem 30rem at 85% -10%, color-mix(in oklab, var(--primary) 22%, transparent), transparent 60%),
+              radial-gradient(40rem 24rem at -10% 20%, color-mix(in oklab, var(--cyan) 14%, transparent), transparent 60%); }
+.glass { background: color-mix(in oklab, var(--surface) 78%, transparent); backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 20px; }
+.hero { background: linear-gradient(135deg, var(--primary), color-mix(in oklab, var(--primary) 60%, var(--accent))); color: var(--on-primary);
+  box-shadow: var(--glow); border-radius: 24px; }
+.rise { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.sk { background: linear-gradient(90deg, var(--surface) 25%, var(--surface-alt) 50%, var(--surface) 75%); background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite; border-radius: 16px; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .rise, .sk { animation: none; } }
+button { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .55; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
+input[type='date'] { min-height: 2.75rem; }
+@media print { aside, nav, header, button, .no-print { display: none !important; } body { background: #fff; } .glass { box-shadow: none; border: 1px solid #ddd; } }

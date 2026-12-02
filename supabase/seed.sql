@@ -36,11 +36,11 @@ select r.id, p.code from (values
 
   ('committee', 'donor.read'), ('committee', 'donor.write'), ('committee', 'vendor.write'),
   ('committee', 'donation.record'), ('committee', 'expense.submit'), ('committee', 'proof.upload'), ('committee', 'totals.read'),
-  ('committee', 'donation.verify'), ('committee', 'budget.approve'), ('committee', 'money.read_all'),
+  ('committee', 'budget.approve'), ('committee', 'money.read_all'),
 
   ('treasurer', 'donor.read'), ('treasurer', 'donor.write'), ('treasurer', 'vendor.write'),
   ('treasurer', 'donation.record'), ('treasurer', 'expense.submit'), ('treasurer', 'proof.upload'), ('treasurer', 'totals.read'),
-  ('treasurer', 'donation.verify'), ('treasurer', 'expense.approve'), ('treasurer', 'budget.approve'), ('treasurer', 'money.read_all'),
+  ('treasurer', 'expense.approve'), ('treasurer', 'budget.approve'), ('treasurer', 'money.read_all'),
   ('treasurer', 'expense.pay'), ('treasurer', 'donation.void'), ('treasurer', 'expense.void'), ('treasurer', 'budget.manage'),
   ('treasurer', 'audit.read'), ('treasurer', 'integrity.read'), ('treasurer', 'year.close'),
 
@@ -51,8 +51,8 @@ select r.id, p.code from (values
 
   -- Nidhi (Releases 1-3)
   ('volunteer', 'sponsorship.record'),
-  ('committee', 'sponsorship.record'), ('committee', 'sponsorship.verify'), ('committee', 'report.read'),
-  ('treasurer', 'sponsorship.record'), ('treasurer', 'sponsorship.verify'), ('treasurer', 'sponsorship.void'), ('treasurer', 'event.manage'),
+  ('committee', 'sponsorship.record'), ('committee', 'report.read'),
+  ('treasurer', 'sponsorship.record'), ('treasurer', 'sponsorship.void'), ('treasurer', 'event.manage'),
   ('treasurer', 'fund.manage'), ('treasurer', 'journal.post'), ('treasurer', 'account.transfer'), ('treasurer', 'advance.manage'),
   ('treasurer', 'reconcile.manage'), ('treasurer', 'report.read'),
   ('auditor', 'report.read'),
