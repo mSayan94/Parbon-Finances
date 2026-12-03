@@ -29,7 +29,7 @@ export function Lists() {
   if (allowed.length === 0) return <p className="text-sm text-muted">You cannot edit lists.</p>;
   return (
     <>
-      <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">{allowed.map((l) => <button key={l.table} onClick={() => setSel(l.table)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium ${sel === l.table ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{l.label}</button>)}</div>
+      <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">{allowed.map((l) => <button key={l.table} onClick={() => setSel(l.table)} className={`shrink-0 rounded-ctl-sm px-3.5 py-1.5 text-sm font-medium ${sel === l.table ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{l.label}</button>)}</div>
       <div className="mb-3 flex justify-end"><Button onClick={() => setEdit('new')}>Add</Button></div>
       {!rows.data ? <Skeleton className="h-40" /> : <Card className="divide-y divide-line !p-0">{rows.data.map((r) => (
         <div key={String(r.id)} className="flex items-center justify-between gap-3 p-4"><div className="min-w-0"><div className={`truncate font-medium ${r.is_active ? '' : 'text-muted line-through'}`}>{String(r.name)}</div>

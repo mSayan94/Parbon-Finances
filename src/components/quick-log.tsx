@@ -85,9 +85,9 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
   return (
     <Sheet open={open} onClose={onClose} title="Quick financial log" header={
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={onClose} className="m3-state rounded-full px-3 py-1.5 text-xs font-medium text-muted">Cancel</button>
+        <button type="button" onClick={onClose} className="m3-state rounded-ctl-sm px-3 py-1.5 text-xs font-medium text-muted">Cancel</button>
         <h2 className="text-sm font-medium">Quick financial log</h2>
-        <button type="button" disabled={busy} onClick={save} className="m3-state rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-onprimary shadow-[var(--shadow)]">{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" disabled={busy} onClick={save} className="m3-state rounded-ctl-sm bg-primary px-4 py-1.5 text-xs font-medium text-onprimary shadow-[var(--shadow)]">{busy ? 'Saving…' : 'Save'}</button>
       </div>}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} noValidate className="grid gap-4" style={{ ['--field-bg' as string]: 'var(--sheet)' }}>
         {types.length === 0 ? <p className="text-sm text-muted">You do not have permission to record anything.</p> : <>
@@ -95,10 +95,10 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
           <div className="rounded-[20px] border border-line bg-alt p-4 text-center">
             <div className="mb-2 text-[11px] font-medium tracking-wider text-muted uppercase">{caption}</div>
             <div className="flex items-center justify-center gap-4">
-              {step && <button type="button" aria-label={`Subtract ${m.full(step)}`} onClick={() => bump(-step)} className="m3-state grid h-11 w-11 place-items-center rounded-full bg-pcont text-onpcont"><Icon name="remove" /></button>}
+              {step && <button type="button" aria-label={`Subtract ${m.full(step)}`} onClick={() => bump(-step)} className="m3-state grid h-11 w-11 place-items-center rounded-ctl bg-pcont text-onpcont"><Icon name="remove" /></button>}
               <div className="flex items-baseline"><span className="mr-1 text-2xl text-muted">{m.symbol}</span>
                 <input aria-label={caption} inputMode="decimal" value={f.amount} placeholder="0" onChange={(e) => set('amount', e.target.value)} className="num w-36 border-b-2 border-outline bg-transparent text-center text-4xl outline-none focus:border-primary" /></div>
-              {step && <button type="button" aria-label={`Add ${m.full(step)}`} onClick={() => bump(step)} className="m3-state grid h-11 w-11 place-items-center rounded-full bg-pcont text-onpcont"><Icon name="add" /></button>}
+              {step && <button type="button" aria-label={`Add ${m.full(step)}`} onClick={() => bump(step)} className="m3-state grid h-11 w-11 place-items-center rounded-ctl bg-pcont text-onpcont"><Icon name="add" /></button>}
             </div>
             {err.amount && <p role="alert" className="mt-2 text-xs text-bad">{err.amount}</p>}
             {chips.length > 0 && <div className="mt-3 flex flex-wrap justify-center gap-1.5">{chips.map((c) => <button key={c} type="button" onClick={() => set('amount', String(c))} className="m3-state rounded-lg border border-line bg-surface px-3 py-1 text-[11px] font-medium text-muted">{m.whole(c)}</button>)}</div>}
@@ -141,7 +141,7 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
             <p className="rounded-2xl bg-alt p-3 text-xs text-muted">A promise is not money yet. It is counted under what is still to collect until a payment arrives.</p>
           </>}
 
-          <button type="submit" disabled={busy} className="m3-state flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-medium text-onprimary shadow-[var(--shadow)]"><Icon name="check_circle" filled size={18} />{busy ? 'Saving…' : type === 'expense' ? 'Record expense' : type === 'receive' ? 'Record receipt' : 'Record promise'}</button>
+          <button type="submit" disabled={busy} className="m3-state flex h-12 w-full items-center justify-center gap-2 rounded-ctl bg-primary text-sm font-medium text-onprimary shadow-[var(--shadow)]"><Icon name="check_circle" filled size={18} />{busy ? 'Saving…' : type === 'expense' ? 'Record expense' : type === 'receive' ? 'Record receipt' : 'Record promise'}</button>
         </>}
       </form>
     </Sheet>

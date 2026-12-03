@@ -10,7 +10,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
   const { choice, set } = useTheme(); const Icon = choice === 'light' ? Sun : choice === 'dark' ? Moon : Monitor;
   return (
     <button type="button" onClick={() => set(NEXT[choice])} aria-label={`Theme: ${LABEL[choice]}. Tap to change`} title={`Theme: ${LABEL[choice]}`}
-      className={`grid h-9 w-9 place-items-center rounded-full bg-alt text-ink ${className}`}><Icon size={17} /></button>
+      className={`grid h-9 w-9 place-items-center rounded-ctl bg-alt text-ink ${className}`}><Icon size={17} /></button>
   );
 }
 

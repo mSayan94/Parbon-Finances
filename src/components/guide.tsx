@@ -18,7 +18,7 @@ export function Guide({ open, onClose }: { open: boolean; onClose: () => void })
         <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-scont text-onscont"><Icon name="lightbulb" filled /></span>
           <div><h3 className="text-base font-medium">How {s.orgName || 'Nidhi'} tracks its money</h3><p className="text-muted">Simple rules for anyone who is not an accountant</p></div></div>
         {cards.map((c) => <div key={c.h} className="rounded-2xl border border-line bg-surface p-3.5"><div className="font-semibold">{c.h}</div><p className="mt-0.5 text-muted">{c.b}</p></div>)}
-        <button type="button" onClick={onClose} className="m3-state justify-self-end rounded-full bg-primary px-5 py-2.5 text-xs font-medium text-onprimary">Got it</button>
+        <button type="button" onClick={onClose} className="m3-state justify-self-end rounded-ctl bg-primary px-5 py-2.5 text-xs font-medium text-onprimary">Got it</button>
       </div>
     </Sheet>
   );

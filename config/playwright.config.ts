@@ -10,5 +10,5 @@ export default defineConfig({
   webServer: { command: 'python3 -m http.server 8123 --directory out', cwd: root, url: 'http://localhost:8123/', reuseExistingServer: true },
   use: { baseURL: 'http://localhost:8123' },
   projects: [360, 390, 412].map((w) => ({ name: `phone-${w}`, use: { viewport: { width: w, height: 800 }, isMobile: true, hasTouch: true } }))
-    .concat([{ name: 'desktop', use: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false } }]),
+    .concat([{ name: 'desktop', use: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false } }, { name: 'wide-1920', use: { viewport: { width: 1920, height: 1080 }, isMobile: false, hasTouch: false } }]),
 });

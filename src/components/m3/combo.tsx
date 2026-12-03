@@ -34,7 +34,7 @@ export function Combo({ value, onChange, options, placeholder = 'Choose', look =
     else if (e.key === ' ' && !open && e.target === e.currentTarget) { e.preventDefault(); setOpen(true); }
   };
   const trigger = look === 'pill'
-    ? 'inline-flex items-center gap-1 rounded-full bg-white/10 py-0.5 pr-1.5 pl-2.5 text-[10px] font-medium text-onespresso'
+    ? 'inline-flex h-7 items-center gap-1 rounded-ctl-sm bg-white/10 pr-1.5 pl-2.5 text-[11px] font-medium text-onespresso'
     : look === 'outlined'
       ? clsx('m3-trigger flex h-[52px] w-full items-center justify-between gap-2 rounded-xl border bg-transparent px-4 text-left text-[16px]', error ? 'border-bad' : 'border-outline hover:border-ink', open && '!border-primary shadow-[0_0_0_1px_var(--primary)]')
       : clsx('flex w-full items-center justify-between gap-2 rounded-2xl border bg-surface px-3.5 py-2.5 text-left text-[16px]', error ? 'border-bad' : 'border-line', open && 'border-primary');

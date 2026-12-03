@@ -41,7 +41,7 @@
   --color-oat: var(--oat); --color-sand: var(--sand); --color-espresso: var(--espresso); --color-onespresso: var(--on-espresso); --color-onespressomuted: var(--on-espresso-muted);
   --color-pcont: var(--pcont); --color-onpcont: var(--on-pcont); --color-scont: var(--scont); --color-onscont: var(--on-scont); --color-tcont: var(--tcont); --color-ontcont: var(--on-tcont);
   --color-outline: var(--outline); --color-track: var(--track); --color-page: var(--page); --color-sheet: var(--sheet);
-  --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif; --radius-m3: 28px; --radius-m3-lg: 20px; --radius-m3-md: 16px; --radius-m3-sm: 12px;
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif; --radius-ctl: 14px; --radius-ctl-sm: 10px; --radius-m3: 28px; --radius-m3-lg: 20px; --radius-m3-md: 16px; --radius-m3-sm: 12px;
 }
 html, body { background: var(--page); color: var(--text); transition: background-color .3s ease, color .3s ease; }
 body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;

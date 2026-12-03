@@ -17,7 +17,7 @@ export function KpiCard({ icon, tone, label, value, chip, chipTone = 'good', foo
     <Link href={href} className="m3-state group flex flex-col justify-between gap-3 rounded-[20px] border border-line bg-surface p-5 shadow-[var(--shadow)]">
       <div className="flex items-center justify-between">
         <span className={clsx('grid h-10 w-10 place-items-center rounded-full', bg)}><Icon name={icon} filled /></span>
-        {chip && <span className={clsx('rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums', chipTone === 'good' && 'bg-goodbg text-good', chipTone === 'bad' && 'bg-tcont text-ontcont', chipTone === 'primary' && 'text-primary')}>{chip}</span>}
+        {chip && <span className={clsx('rounded-ctl-sm px-2.5 py-0.5 text-[11px] font-semibold tabular-nums', chipTone === 'good' && 'bg-goodbg text-good', chipTone === 'bad' && 'bg-tcont text-ontcont', chipTone === 'primary' && 'text-primary')}>{chip}</span>}
       </div>
       <div><div className="text-xs font-medium text-muted">{label}</div><div className="num mt-1 text-2xl sm:text-[28px]">{value}</div></div>
       {bar && <Linear pct={bar.pct} label={bar.label} />}

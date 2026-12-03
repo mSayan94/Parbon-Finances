@@ -11,7 +11,7 @@ export { Icon } from './icon';
 /** Outlined segmented buttons. The tick slides in on the selected segment. */
 export function Segmented<T extends string>({ value, onChange, items, label, block, small }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; icon?: IconName }[]; label: string; block?: boolean; small?: boolean }) {
   return (
-    <div role="radiogroup" aria-label={label} className={clsx('inline-flex overflow-hidden rounded-full border border-outline bg-surface', block && 'flex w-full')}>
+    <div role="radiogroup" aria-label={label} className={clsx('inline-flex overflow-hidden rounded-ctl border border-outline bg-surface', block && 'flex w-full')}>
       {items.map((i, n) => { const on = value === i.id; return (
         <button key={i.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(i.id)}
           className={clsx('m3-state inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium', small ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-2 text-xs', block && 'flex-1', n > 0 && 'border-l border-outline', on ? 'bg-pcont font-semibold text-onpcont' : 'text-ink')}>
@@ -97,7 +97,7 @@ export function Sheet({ open, onClose, title, children, header }: { open: boolea
         <div className="shrink-0 border-b border-line bg-alt px-5 pt-3 pb-3">
           <div className="mx-auto mb-3 h-1 w-8 rounded-full bg-outline/40" />
           {header ?? <div className="flex items-center justify-between"><h2 className="text-base font-medium">{title}</h2>
-            <button type="button" aria-label="Close" onClick={onClose} className="m3-state grid h-9 w-9 place-items-center rounded-full"><Icon name="close" /></button></div>}
+            <button type="button" aria-label="Close" onClick={onClose} className="m3-state grid h-9 w-9 place-items-center rounded-ctl"><Icon name="close" /></button></div>}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
       </div>

@@ -5,7 +5,7 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0
 const FULL = ['totals.read', 'report.read', 'expense.approve', 'expense.submit', 'donation.record', 'money.read_all', 'donor.read', 'sponsorship.record'];
 const VOLUNTEER = ['totals.read', 'expense.submit', 'donation.record', 'donor.read', 'proof.upload'];
 const READONLY = ['totals.read', 'report.read', 'money.read_all'];
-const phoneOnly = (info: { project: { name: string } }) => test.skip(info.project.name === 'desktop', 'the bottom bar is for phones');
+const phoneOnly = (info: { project: { name: string } }) => test.skip(!info.project.name.startsWith('phone'), 'the bottom bar is for phones');
 const openMenu = (page: Page) => page.getByRole('button', { name: 'More screens and settings' }).click();
 
 test('phones: an 80 px bottom bar with four tabs and a count on Approvals', async ({ page }, info) => {
@@ -17,7 +17,7 @@ test('phones: an 80 px bottom bar with four tabs and a count on Approvals', asyn
 });
 
 test('desktop: a pill navigation under the hero card, no bottom bar', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'desktop only'); await mock(page, FULL); await page.goto('/home/');
+  test.skip(info.project.name.startsWith('phone'), 'desktop only'); await mock(page, FULL); await page.goto('/home/');
   const nav = page.locator('nav[aria-label="Main"]:visible'); await expect(nav.getByRole('link')).toHaveCount(4);
   await nav.getByRole('link', { name: /Events & Funds/ }).click(); await expect(page.getByText('Two different things.')).toBeVisible();
   await expect(page.getByRole('button', { name: /Quick Log/ })).toBeVisible();
@@ -110,7 +110,7 @@ test('the menu reaches the screens that keep their earlier design', async ({ pag
 });
 
 test('desktop preview: one dropdown holds the layout, and the mobile app frame is 390 px wide with its own status bar and bottom bar', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'the switch is for wide screens'); await mock(page, [...FULL, 'users.manage']); await page.goto('/home/');
+  test.skip(info.project.name.startsWith('phone'), 'the switch is for wide screens'); await mock(page, [...FULL, 'users.manage']); await page.goto('/home/');
   await page.getByRole('button', { name: 'View as' }).click(); await page.getByRole('option', { name: /Me · Mobile app/ }).click(); await expect(page.getByText('PWA', { exact: true })).toBeVisible();
   expect(Math.round((await page.locator('.phone-frame').boundingBox())!.width)).toBe(390);
   await expect(page.locator('nav[aria-label="Main"]:visible')).toHaveCount(1);
@@ -150,4 +150,38 @@ test('view as: switched off by the flag, nobody sees the controls', async ({ pag
 test('view as: people who may not manage users never see the picker', async ({ page }) => {
   await mock(page, FULL); await page.goto('/account/'); await expect(page.getByText('This phone')).toBeVisible();
   await expect(page.getByText('View as another user')).toHaveCount(0); await expect(page.getByRole('button', { name: 'View as' })).toHaveCount(0);
+});
+
+// ---- Round 3: edge to edge, phone-safe, rounded controls ----
+const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.body.scrollWidth <= window.innerWidth);
+
+test('no screen is wider than the screen, on every size, even after Show all', async ({ page }) => {
+  await mock(page, FULL);
+  for (const p of ['/home/', '/ledger/', '/events/', '/approvals/']) { await page.goto(p); await expect(page.locator('main')).toBeVisible(); await page.waitForTimeout(250); expect(await noOverflow(page), p).toBe(true); }
+  await page.goto('/ledger/'); const more = page.getByRole('button', { name: /Show all \d+ categories/ });
+  if (await more.count()) { await more.click(); await page.waitForTimeout(300); expect(await noOverflow(page), 'after show all').toBe(true); }
+  await page.getByRole('button', { name: /Quick Log/ }).click(); await expect(page.getByRole('dialog')).toBeVisible(); expect(await noOverflow(page), 'quick log').toBe(true);
+});
+
+test('the category chart fits its card, shows about five columns on a phone and never widens the page', async ({ page }, info) => {
+  await mock(page, FULL); await page.goto('/ledger/'); const strip = page.getByTestId('category-strip'); await expect(strip).toBeVisible();
+  const card = await strip.locator('xpath=ancestor::section[1]').boundingBox(); const box = (await strip.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(card!.width); expect(box.x).toBeGreaterThanOrEqual(card!.x);
+  const cols = await strip.locator('[data-col]').count(); expect(cols).toBeGreaterThan(0);
+  const first = (await strip.locator('[data-col]').first().boundingBox())!; expect(first.width).toBeLessThanOrEqual(box.width); if (info.project.name.startsWith('phone') && cols > 5) { expect(first.width).toBeGreaterThan(box.width / 12); expect(first.width).toBeLessThan(box.width / 4); } // with few categories the columns fill the width; with many, about five show
+  const sel = strip.locator('[aria-pressed="true"]'); await expect(sel).toHaveCount(1); await sel.focus(); await page.keyboard.press('ArrowRight');
+});
+
+test('the header art reaches both edges of the screen and joins the hero card with no step', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/home/'); const art = page.locator('[data-header-art]'); await expect(art).toBeVisible();
+  const vw = page.viewportSize()!.width; const b = (await art.boundingBox())!; expect(Math.round(b.x)).toBe(0); expect(Math.round(b.x + b.width)).toBe(vw);
+  const svgs = art.locator('svg:visible'); const n = await svgs.count(); expect(n).toBe(vw >= 1412 ? 3 : vw > 706 ? 2 : 1); // phones: your shape alone; wider: shape, filler, mirror
+  const l = (await svgs.nth(0).boundingBox())!; const r = (await svgs.nth(n - 1).boundingBox())!; expect(Math.round(l.x)).toBe(0); expect(Math.round(r.x + r.width)).toBe(vw);
+  if (vw >= 1412) { const mid = (await svgs.nth(1).boundingBox())!; expect(mid.width).toBeGreaterThan(100); expect(Math.round(l.height)).toBe(238); } if (vw <= 706) expect(Math.round(l.width)).toBe(vw); // wide screens keep the shapes at full size and fill the middle
+});
+
+test('the logo box is 128 px and every tappable control is a rounded rectangle, not a circle', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/home/'); const logo = (await page.getByRole('img', { name: 'Test Org' }).first().boundingBox())!; expect(Math.round(logo.width)).toBe(128); expect(Math.round(logo.height)).toBe(128);
+  const bad = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button, a[href], [role="button"], [role="radio"], [role="tab"]')].filter((el) => { const r = el.getBoundingClientRect(); if (!r.width || !r.height || el.closest('[aria-hidden="true"]')) return false; const bl = parseFloat(getComputedStyle(el).borderTopLeftRadius); return r.height > 0 && bl >= Math.min(r.width, r.height) / 2 - 0.5 && Math.min(r.width, r.height) < 80 && !el.matches('[role="switch"]'); }).map((el) => (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30)));
+  expect(bad).toEqual([]);
 });
