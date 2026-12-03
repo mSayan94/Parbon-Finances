@@ -46,7 +46,7 @@ function NewPassword() {
   const r = useRouter(); const [msg, setMsg] = useState<string | null>(null);
   const f = useForm<{ password: string }>({ resolver: zodResolver(z.object({ password: z.string().min(8) })) });
   const submit = f.handleSubmit(async (v) => {
-    const { error } = await supabase.auth.updateUser({ password: v.password });
+    const { error } = await supabase.auth.updateUser({ password: v.password, data: { must_change_password: false } });
     if (error) setMsg(error.message); else { location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/home/`); void r; }
   });
   return (

@@ -114,7 +114,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [ready, org, qc]);
 
   const value: Ctx = {
-    status, session, recovery, orgs, org, switchOrg, years, year, setYear, settings, perms,
+    status, session, recovery: recovery || !!session?.user.user_metadata?.must_change_password, orgs, org, switchOrg, years, year, setYear, settings, perms,
     can: (...c) => c.every((x) => perms.includes(x)), canAny: (...c) => c.some((x) => perms.includes(x)),
     pending: pendingQ.data ?? [], money, orgName: typeof settings['org.name'] === 'string' ? (settings['org.name'] as string) : (org?.name ?? ''),
     unlock, signOut, ready, bootError, retry, viewAs: viewing, canViewAs, startViewAs, stopViewAs,
