@@ -185,3 +185,18 @@ test('the logo box is 128 px and every tappable control is a rounded rectangle, 
   const bad = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button, a[href], [role="button"], [role="radio"], [role="tab"]')].filter((el) => { const r = el.getBoundingClientRect(); if (!r.width || !r.height || el.closest('[aria-hidden="true"]')) return false; const bl = parseFloat(getComputedStyle(el).borderTopLeftRadius); return r.height > 0 && bl >= Math.min(r.width, r.height) / 2 - 0.5 && Math.min(r.width, r.height) < 80 && !el.matches('[role="switch"]'); }).map((el) => (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30)));
   expect(bad).toEqual([]);
 });
+
+test('a popover dropdown stays inside the screen and never widens the page, even when its button is at the far edge', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/home/');
+  const trigger = page.getByRole('button', { name: 'Year' });
+  await expect(trigger).toBeVisible();
+  const before = await page.evaluate(() => document.documentElement.scrollWidth);
+  // push the button against the right edge, the case in the screenshot where the list ran off the screen
+  await trigger.evaluate((el) => { (el.parentElement as HTMLElement).style.cssText += ';position:fixed;right:2px;top:120px;z-index:60'; });
+  await trigger.click();
+  const list = page.getByRole('listbox', { name: 'Year' }); await expect(list).toBeVisible();
+  const box = (await list.boundingBox())!; const vw = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(vw);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(Math.max(before, vw));
+  await page.keyboard.press('Escape'); await expect(list).toHaveCount(0);
+});
