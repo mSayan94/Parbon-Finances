@@ -29,7 +29,7 @@ export function useHome(active = true) {
   const cls = q('classifications', () => data.classifications(), full || mine);
   const pledges = q('pledges', () => data.pledges(y), full);
   const sponsorships = q('sponsorship-status', () => data.sponsorshipStatus(y), full);
-  const donations = q('donations', () => data.donations(y), full || s.can('donation.record'));   // without money.read_all the database returns only the person's own
+  const donations = q('donations', () => data.donations(y), full);
   const sponsorPays = q('sponsor-payments', () => data.sponsorPayments(y), full);
   const expPays = q('expense-payments-recent', () => data.recentExpensePayments(y), full);
   const transfers = q('transfers', () => data.transfers(y), full);
