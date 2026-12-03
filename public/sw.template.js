@@ -24,7 +24,7 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('push', (event) => {
   const p = event.data ? event.data.json() : {};
-  event.waitUntil(self.registration.showNotification(p.title || 'Nidhi', { body: p.body || '', icon: './icons/icon-192.png', badge: './icons/favicon-32.png', data: { url: p.url || './' } }));
+  event.waitUntil(self.registration.showNotification(p.title || 'Nidhi', { body: p.body || '', icon: './icons/icon-192.png', badge: './icons/badge-96.png', data: { url: p.url || './' } }));
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

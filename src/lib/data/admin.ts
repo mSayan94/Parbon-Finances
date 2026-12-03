@@ -33,6 +33,16 @@ export const admin = {
   async profiles() { return ok(await supabase.from('profiles').select('id,full_name,email,status').order('full_name')) as unknown as { id: string; full_name: string; email: string | null; status: string }[]; },
   async invites() { return ok(await supabase.from('user_invites').select('id,email,full_name,role_id,status,created_at').eq('status', 'pending').order('created_at', { ascending: false })) as unknown as Invite[]; },
   async inviteUser(email: string, fullName: string, roleId: string) { return ok(await supabase.rpc('invite_user', { p_email: email, p_full_name: fullName, p_role_id: roleId })) as string; },
+  /** Creates the sign-in for a pending invite and returns a one-time temporary password (never stored or emailed). */
+  async createLogin(email: string): Promise<{ email: string; password: string }> {
+    const { data: d, error } = await supabase.functions.invoke('create-login', { body: { email } });
+    if (error) {
+      let msg = error.message;
+      try { const j = await (error as unknown as { context: Response }).context.json(); if (j?.error) msg = j.error; } catch { /* keep the generic text */ }
+      throw new Error(msg);
+    }
+    return d as { email: string; password: string };
+  },
   async cancelInvite(id: string, reason: string) { ok(await supabase.rpc('cancel_invite', { p_invite_id: id, p_reason: reason })); },
   async grantRole(user: string, role: string) { return ok(await supabase.rpc('grant_role', { p_user_id: user, p_role_id: role })) as string; },
   async revokeRole(user: string, role: string, reason: string) { ok(await supabase.rpc('revoke_role', { p_user_id: user, p_role_id: role, p_reason: reason })); },

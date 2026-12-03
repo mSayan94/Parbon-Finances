@@ -18,6 +18,7 @@ export function blockedInViewAs(method: string, url: string): boolean {
   const path = new URL(url, 'http://x').pathname;
   if (path.includes('/rest/v1/rpc/')) return !READ_ONLY_RPC.has(path.split('/rpc/')[1] ?? '');
   if (path.includes('/storage/v1/object/sign/')) return false;
+  if (path.includes('/functions/v1/')) return true;
   return path.includes('/rest/v1/') || path.includes('/storage/v1/');
 }
 

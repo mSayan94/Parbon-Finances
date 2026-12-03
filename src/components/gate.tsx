@@ -9,9 +9,10 @@ import { t } from '@/lib/i18n';
 
 export function Gate({ children }: { children: ReactNode }) {
   const s = useSession(); const r = useRouter();
-  useEffect(() => { if (s.status === 'out') r.replace('/sign-in/'); }, [s.status, r]);
+  // A person with a temporary password must choose their own before anything else (the sign-in page shows that step).
+  useEffect(() => { if (s.status === 'out' || (s.status === 'in' && s.recovery)) r.replace('/sign-in/'); }, [s.status, s.recovery, r]);
   if (s.status === 'locked') return <LockScreen />;
-  if (s.status !== 'in') return <Splash />;
+  if (s.status !== 'in' || s.recovery) return <Splash />;
   if (!s.ready) return <Splash orgMissing={s.orgs.length === 0} />;
   return <Shell>{children}</Shell>;
 }
