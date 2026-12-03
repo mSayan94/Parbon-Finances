@@ -47,7 +47,7 @@ export default function Expenses() {
       </div>
       <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">
         {FILTERS.map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium ${filter === f ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{f === 'all' ? 'All' : label(f)}</button>
+          <button key={f} onClick={() => setFilter(f)} className={`shrink-0 rounded-ctl-sm px-3.5 py-1.5 text-sm font-medium ${filter === f ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{f === 'all' ? 'All' : label(f)}</button>
         ))}
       </div>
       <div className="mb-3"><SearchBox value={q} onChange={setQ} placeholder="Search bills, vendors, categories" /></div>

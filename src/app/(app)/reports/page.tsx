@@ -42,7 +42,7 @@ export default function Reports() {
     <>
       <PageTitle title="Reports" sub={tab === 'bs' ? undefined : y.label} right={tab === 'bs' ? <DateInput aria-label="As of" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="!w-auto" /> : undefined} />
       <div role="tablist" className="no-scrollbar no-print mb-4 flex gap-2 overflow-x-auto">{TABS.map((t) => (
-        <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium ${tab === t ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{NAMES[t]}</button>))}</div>
+        <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`shrink-0 rounded-ctl-sm px-3.5 py-1.5 text-sm font-medium ${tab === t ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{NAMES[t]}</button>))}</div>
       {err ? <ErrorBox error={err} /> : null}
 
       {tab === 'cash' && (!cash.data ? <Skeleton className="h-64" /> : cash.data.length === 0 ? <Empty title="No cash movements yet" /> : <>

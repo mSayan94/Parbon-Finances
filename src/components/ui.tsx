@@ -14,7 +14,7 @@ export const PageTitle = ({ title, sub, right }: { title: string; sub?: string; 
   </div>
 );
 export function Pill({ tone = 'neutral', children }: { tone?: 'good' | 'bad' | 'warn' | 'neutral'; children: ReactNode }) {
-  return <span className={clsx('rounded-full px-2.5 py-0.5 text-xs font-semibold',
+  return <span className={clsx('rounded-ctl-sm px-2.5 py-0.5 text-xs font-semibold',
     tone === 'good' && 'bg-goodbg text-good', tone === 'bad' && 'bg-badbg text-bad', tone === 'warn' && 'bg-warnbg text-warn', tone === 'neutral' && 'bg-alt text-muted')}>{children}</span>;
 }
 export const ErrorBox = ({ error }: { error: unknown }) => (

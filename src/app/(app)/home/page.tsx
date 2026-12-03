@@ -15,8 +15,8 @@ import { StatusPill } from '@/components/ui';
 import { ActivityList, AlertList, AttentionList, HealthBox, KpiCard } from '@/components/home/sections';
 import { useStatusLabel } from '@/lib/queries';
 
-const Panel = ({ title, sub, right, children, flush }: { title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; flush?: boolean }) => (
-  <section className="overflow-hidden rounded-[28px] border border-line bg-surface shadow-[var(--shadow)]">
+const Panel = ({ title, sub, right, children, flush, className }: { title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; flush?: boolean; className?: string }) => (
+  <section className={`min-w-0 overflow-hidden rounded-[28px] border border-line bg-surface shadow-[var(--shadow)] ${className ?? ''}`}>
     <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-4"><div><h2 className="text-base font-medium">{title}</h2>{sub && <p className="text-xs text-muted">{sub}</p>}</div>{right}</div>
     <div className={flush ? '' : 'p-4'}>{children}</div>
   </section>
@@ -38,6 +38,7 @@ export default function Home() {
   const adv = mine.reduce((a, r) => ({ given: a.given + Number(r.issued), spent: a.spent + Number(r.spent) + Number(r.returned), left: a.left + Number(r.remaining) }), { given: 0, spent: 0, left: 0 });
   const myBills = (f.raw.exps.data ?? []).filter((e) => e.requested_by === uid).slice(0, 5);
   const waiting = (f.raw.exps.data ?? []).filter((e) => e.status === 'submitted' && e.requested_by !== uid && s.pending.some((p) => p.subject_id === e.id)).slice(0, 3);
+  const hasAtt = persona === 'manager' && (f.attention.length > 0 || waiting.length > 0); const sideBySide = (persona === 'manager' && f.alerts.length > 0) || (persona === 'contributor' && myBills.length > 0);
   const approve = async (id: string) => { setBusy(id); try { await data.approve(id); toast('Approved'); void qc.invalidateQueries(); } catch (e) { toast(e instanceof Error ? e.message : 'Failed', 'bad'); } setBusy(null); };
 
   const share = async () => {
@@ -47,34 +48,34 @@ export default function Home() {
     setSharing(false);
   };
   return (
-    <div ref={capture} className="stagger grid gap-6 bg-bg">
-      <div data-no-capture className="-mb-2 flex justify-end"><button type="button" onClick={share} disabled={sharing} className="m3-state flex items-center gap-1.5 rounded-full bg-oat px-3.5 py-1.5 text-xs font-semibold"><Icon name="upload_file" size={16} />{sharing ? '…' : 'Share'}</button></div>
+    <div ref={capture} className="stagger grid min-w-0 gap-6 bg-bg xl:grid-cols-12 [&>*]:min-w-0 xl:[&>*]:col-span-12">
+      <div data-no-capture className="-mb-2 flex justify-end"><button type="button" onClick={share} disabled={sharing} className="m3-state flex items-center gap-1.5 rounded-ctl-sm bg-oat px-3.5 py-1.5 text-xs font-semibold"><Icon name="upload_file" size={16} />{sharing ? '…' : 'Share'}</button></div>
       {persona === 'viewer' && <div className="flex items-center gap-3 rounded-[20px] border border-line bg-pcont p-4 text-onpcont"><Icon name="verified_user" filled /><div className="text-sm"><div className="font-semibold">Verified transparency summary</div><div className="text-xs opacity-80">You can see how the community's money is held and used. Nothing here can be changed.</div></div></div>}
 
       {persona === 'contributor' && mine.length > 0 && (
         <section className="grid gap-4 rounded-[28px] border border-primary/20 bg-pcont/60 p-5">
           <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-onprimary"><Icon name="account_balance_wallet" filled /></span>
             <div><h2 className="text-base font-semibold text-onpcont">Cash advance from the treasurer</h2><p className="mt-0.5 text-xs leading-relaxed text-onpcont/80">Money handed to you upfront, so you never pay from your own pocket.</p></div></div>
-            <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold tabular-nums text-onpcont">{adv.given > 0 ? Math.round((adv.spent / adv.given) * 100) : 0}% settled</span></div>
+            <span className="shrink-0 rounded-ctl-sm bg-surface px-2.5 py-1 text-[11px] font-semibold tabular-nums text-onpcont">{adv.given > 0 ? Math.round((adv.spent / adv.given) * 100) : 0}% settled</span></div>
           <div className="grid grid-cols-3 gap-2.5 text-center">
             {[['Given upfront', adv.given, 'bg-surface'], ['Bills and returns', adv.spent, 'bg-surface'], ['Cash left with you', adv.left, 'bg-scont']].map(([l, v, bg]) => (
               <div key={l as string} className={clsx('rounded-2xl border border-line p-3', bg as string)}><span className="block text-[11px] text-muted">{l as string}</span><span className="num mt-0.5 block text-base">{m.whole(v as number)}</span></div>))}
           </div>
           <Linear pct={adv.given > 0 ? (adv.spent / adv.given) * 100 : 0} label="Advance settled" />
-          {s.can('expense.submit') && <button type="button" onClick={() => shell.openLog('expense')} className="m3-state flex h-10 items-center justify-center gap-1.5 rounded-full bg-primary text-xs font-medium text-onprimary"><Icon name="receipt_long" size={18} />Submit a bill</button>}
+          {s.can('expense.submit') && <button type="button" onClick={() => shell.openLog('expense')} className="m3-state flex h-10 items-center justify-center gap-1.5 rounded-ctl bg-primary text-xs font-medium text-onprimary"><Icon name="receipt_long" size={18} />Submit a bill</button>}
         </section>)}
 
       {persona === 'manager' && (f.attention.length > 0 || waiting.length > 0) && (
-        <Panel title="Needs your attention" sub="Decisions and follow-ups waiting for you">
+        <Panel className="xl:col-span-4!" title="Needs your attention" sub="Decisions and follow-ups waiting for you">
           {waiting.length > 0 && <div className="mb-3 grid gap-2.5">{waiting.map((e) => (
             <div key={e.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-alt p-3">
               <Link href={`/expenses/view/?id=${e.id}`} className="min-w-0"><div className="truncate text-sm font-semibold">{e.description}</div><div className="text-xs text-muted">{e.doc_no} · {e.bill_date}</div></Link>
               <div className="flex shrink-0 items-center gap-2"><span className="num text-sm">{m.full(e.bill_amount)}</span>
-                <button type="button" disabled={busy === e.id} onClick={() => approve(e.id)} className="m3-state rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-onprimary">{busy === e.id ? '…' : 'Approve'}</button></div></div>))}</div>}
+                <button type="button" disabled={busy === e.id} onClick={() => approve(e.id)} className="m3-state rounded-ctl-sm bg-primary px-3.5 py-1.5 text-xs font-medium text-onprimary">{busy === e.id ? '…' : 'Approve'}</button></div></div>))}</div>}
           <AttentionList items={f.attention.filter((a) => a.id !== 'appr' || waiting.length === 0)} fmt={m.full} />
         </Panel>)}
 
-      <div className="grid gap-4 md:grid-cols-3" aria-label="Key figures">
+      <div className={`grid gap-4 md:grid-cols-3 ${hasAtt ? "xl:col-span-8!" : ""}`} aria-label="Key figures">
         <KpiCard icon="volunteer_activism" tone="pcont" label="Income received" value={m.whole(f.collected)} chip={delta === null ? undefined : `${delta > 0 ? '+' : ''}${delta}% vs ${prev?.year_label}`} foot="Donations and sponsorships received" href="/ledger/" />
         <KpiCard icon="receipt_long" tone="tcont" label="Total spent" value={m.whole(f.spent)} chip={unpPct === null ? undefined : `${unpPct}% unplanned`} chipTone="bad" foot={`Planned ${m.whole(f.plannedSum)} • Unplanned ${m.whole(f.unplannedSum)}`} href="/ledger/" />
         <KpiCard icon="pie_chart" tone="scont" label="Event budget left" value={m.whole(left)} chip={cap > 0 ? `${usedPct}% used` : undefined} chipTone="primary" bar={cap > 0 ? { pct: usedPct, label: 'Event budget used' } : undefined} foot={cap > 0 ? `Of ${m.whole(cap)} planned` : 'No budget set yet'} href="/events/" />
@@ -91,16 +92,16 @@ export default function Home() {
         </div>
       </section>
 
-      {persona === 'manager' && f.alerts.length > 0 && <Panel title={`Alerts (${f.alerts.length})`} sub="Based on your own budgets and records"><AlertList items={f.alerts} /></Panel>}
+      {persona === 'manager' && f.alerts.length > 0 && <Panel className="xl:col-span-6!" title={`Alerts (${f.alerts.length})`} sub="Based on your own budgets and records"><AlertList items={f.alerts} /></Panel>}
 
       {persona === 'contributor' && myBills.length > 0 && (
-        <Panel title="My submitted bills" flush>
+        <Panel className="xl:col-span-6!" title="My submitted bills" flush>
           <ul className="divide-y divide-line/70">{myBills.map((e) => (
             <li key={e.id}><Link href={`/expenses/view/?id=${e.id}`} className="m3-state flex items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><div className="truncate text-sm font-medium">{e.description}</div><div className="text-xs text-muted">{e.doc_no} · {e.bill_date}</div></div>
               <div className="flex shrink-0 flex-col items-end gap-1"><span className="num text-sm">{m.full(e.bill_amount)}</span><StatusPill status={e.status} label={label(e.status)} /></div></Link></li>))}</ul>
         </Panel>)}
 
-      <Panel title="Recent financial activity" sub="Latest money in and out" flush right={<Link href="/ledger/" className="m3-state rounded-full bg-pcont px-3.5 py-1.5 text-xs font-medium text-onpcont">See full ledger</Link>}>
+      <Panel className={sideBySide ? "xl:col-span-6!" : ""} title="Recent financial activity" sub="Latest money in and out" flush right={<Link href="/ledger/" className="m3-state rounded-ctl-sm bg-pcont px-3.5 py-1.5 text-xs font-medium text-onpcont">See full ledger</Link>}>
         <ActivityList rows={f.feed.slice(0, 6)} fmt={m.full} />
       </Panel>
     </div>
