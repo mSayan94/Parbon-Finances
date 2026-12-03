@@ -3,6 +3,7 @@
 export const en = {
   nav: { home: 'Home', receipts: 'Receipts', expenses: 'Expenses', approvals: 'Approvals', money: 'Money', plan: 'Plan', reports: 'Reports', admin: 'Admin', more: 'More', documents: 'Documents', account: 'Account' },
   tabs: { home: 'Home', ledger: 'Money In & Out', events: 'Events & Funds', approvals: 'Approvals' },
+  limitedView: 'You can see the community totals and the entries you made yourself. Ask the treasurer if you need to see more.',
   action: { donation: 'Record a donation', sponsorship: 'Record a sponsor payment', expense: 'Submit an expense' },
   signIn: { title: 'Sign in', email: 'Email', password: 'Password', go: 'Sign in', forgot: 'Forgot password?', reset: 'Send reset link', sent: 'Check your email for the link', newPassword: 'Choose a new password', save: 'Save password' },
   invite: {

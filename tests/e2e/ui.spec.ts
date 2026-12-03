@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mock, USER_ID, type Call } from './helpers';
+import { mock, RPC, USER_ID, type Call } from './helpers';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89]);
 const FULL = ['totals.read', 'report.read', 'expense.approve', 'expense.submit', 'donation.record', 'money.read_all', 'donor.read', 'sponsorship.record'];
@@ -77,6 +77,19 @@ test('money in and out: category bars on a scale, a donut that switches, and a s
   await expect(page.getByText('Expected contributions')).toBeVisible(); await expect(page.getByText('Approved unpaid bills')).toBeVisible();
   await expect(page.getByText('Ledger (3)')).toBeVisible(); await page.getByLabel('Search donor, vendor or item').fill('Donor'); await expect(page.getByText('Ledger (1)')).toBeVisible();
   await page.getByRole('button', { name: 'Expenses', exact: true }).click(); await expect(page.getByText('No matching entries.')).toBeVisible();
+});
+
+test('money in and out for a role that sees totals only: charts come from the totals, with a note and no filters it cannot honour', async ({ page }) => {
+  await mock(page, ['totals.read', 'donation.record', 'donor.read']);
+  const totals = (RPC.dashboard_totals as Record<string, unknown>);
+  await page.route('**/rest/v1/rpc/dashboard_totals', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ ...totals, budget: [{ category: 'Category Two', category_id: 'c2', spent: 700, budget_amount: 900 }, { category: 'Category Three', category_id: 'c3', spent: 100, budget_amount: 0 }] }) }));
+  await page.goto('/ledger/'); await expect(page.getByRole('heading', { name: 'Money in and out' })).toBeVisible();
+  await expect(page.getByText(/You can see the community totals and the entries you made yourself/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Category Two: / })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Total income/ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Planned vs unplanned' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'All events' })).toHaveCount(0);
 });
 
 test('events and funds: budgets are explained apart from the real accounts', async ({ page }) => {

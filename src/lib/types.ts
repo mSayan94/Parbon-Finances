@@ -5,7 +5,7 @@ export interface Totals {
   accounts_all_time: { account_id: string; name: string; type: string; balance: number }[];
   accounts_year: unknown[];
   by_category: { category_id: string; name: string; color: string | null; committed: number; received: number }[];
-  budget: { category: string; budget?: number; approved?: number; actual?: number; spent?: number }[];
+  budget: { category: string; category_id?: string; budget_amount?: number; budget?: number; approved?: number; actual?: number; spent?: number }[];
 }
 export interface CashFlowRow { month: string; received: number; paid: number; net: number; closing: number }
 export interface PendingWork { kind: string; subject_id: string }

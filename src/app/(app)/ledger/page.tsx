@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
 import { useFinance } from '@/components/finance';
+import { t } from '@/lib/i18n';
 import { useLookup, useStatusLabel } from '@/lib/queries';
 import { Chip, Icon, OField, Segmented } from '@/components/m3';
 import { CategoryColumns, Donut, PALETTE } from '@/components/m3/charts';
@@ -28,11 +29,14 @@ export default function Ledger() {
   const live = useMemo(() => (f.raw.exps.data ?? []).filter((e) => !['rejected', 'cancelled', 'draft'].includes(e.status)), [f.raw.exps.data]);
   const caps = useMemo(() => new Map((f.budget.data ?? []).map((b) => [b.category_id, Number(b.approved_budget)])), [f.budget.data]);
 
+  const full = f.full;   // money.read_all; without it the database returns only the person's own entries, so the charts use the totals they may read
   const bars = useMemo(() => {
+    if (!full) return (f.totals.data?.budget ?? []).map((b) => ({ id: b.category_id ?? b.category, name: b.category, a: Number(b.spent ?? b.actual ?? 0), b: 0, cap: Number(b.budget_amount ?? b.approved ?? 0) || undefined }))
+      .filter((r) => r.a > 0 || (r.cap ?? 0) > 0).sort((x, y) => y.a - x.a);
     const by = new Map<string, { a: number; b: number }>();
     live.forEach((e) => { const c = planned.get(e.id); if (ev && c?.event_id !== ev) return; const x = by.get(e.category_id) ?? { a: 0, b: 0 }; if (c?.is_planned === false) x.b += Number(e.bill_amount); else x.a += Number(e.bill_amount); by.set(e.category_id, x); });
     return cats.rows.filter((c) => c.is_active || by.has(c.id)).map((c) => ({ id: c.id, name: c.name, a: by.get(c.id)?.a ?? 0, b: by.get(c.id)?.b ?? 0, cap: ev ? undefined : caps.get(c.id) })).filter((r) => r.a + r.b > 0 || (r.cap ?? 0) > 0).sort((x, y) => y.a + y.b - (x.a + x.b));
-  }, [live, planned, cats.rows, caps, ev]);
+  }, [full, f.totals.data, live, planned, cats.rows, caps, ev]);
   const shownBars = allBars ? bars : bars.slice(0, L.top); const picked = cat ?? shownBars[0]?.id ?? null; const pickedBar = bars.find((b) => b.id === picked);
   const pl = bars.reduce((a, r) => a + r.a, 0), un = bars.reduce((a, r) => a + r.b, 0);
   const income = useMemo(() => {
@@ -54,14 +58,16 @@ export default function Ledger() {
   const shown = rows.filter((r) => (!ev || r.event === evName) && (!cat || r.category === cats.name(cat)) && (kind === 'all' || (kind === 'in' && r.kind === 'in') || (kind === 'out' && r.kind === 'out') || (kind === 'unplanned' && r.unplanned))
     && (!needle || `${r.title} ${r.party} ${r.category} ${r.event}`.toLowerCase().includes(needle)));
 
-  const mixRows = mix === 'planned' ? [{ name: 'Planned', value: pl }, { name: 'Unplanned', value: un }].filter((x) => x.value > 0) : income;
-  const mixColors = mix === 'planned' ? [PALETTE[0]!, PALETTE[1]!] : PALETTE; const mixTotal = mixRows.reduce((a, x) => a + x.value, 0);
+  const showMix: Mix = full ? mix : 'income';   // planned vs unplanned needs every expense, which a limited role cannot read
+  const mixRows = showMix === 'planned' ? [{ name: 'Planned', value: pl }, { name: 'Unplanned', value: un }].filter((x) => x.value > 0) : income;
+  const mixColors = showMix === 'planned' ? [PALETTE[0]!, PALETTE[1]!] : PALETTE; const mixTotal = mixRows.reduce((a, x) => a + x.value, 0);
 
   return (
     <div className="stagger grid min-w-0 gap-6 [&>*]:min-w-0">
       <div className="grid gap-2.5">
-        <div className="flex items-center justify-between"><h2 className="text-lg font-medium">Money in and out</h2><span className="text-xs text-muted">Filter by event</span></div>
-        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1"><Chip on={ev === ''} onClick={() => setEv('')}>All events</Chip>{yearEvents.map((e) => <Chip key={e.id} on={ev === e.id} onClick={() => setEv(e.id)}>{e.name}</Chip>)}</div>
+        <div className="flex items-center justify-between"><h2 className="text-lg font-medium">Money in and out</h2>{full && <span className="text-xs text-muted">Filter by event</span>}</div>
+        {!full && <p className="rounded-[20px] border border-line bg-pcont p-3 text-xs text-onpcont">{t.limitedView}</p>}
+        {full && <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1"><Chip on={ev === ''} onClick={() => setEv('')}>All events</Chip>{yearEvents.map((e) => <Chip key={e.id} on={ev === e.id} onClick={() => setEv(e.id)}>{e.name}</Chip>)}</div>}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
@@ -73,14 +79,14 @@ export default function Ledger() {
                   <span className={clsx('grid h-9 w-9 place-items-center rounded-xl', ['bg-amber text-white', 'bg-primary text-onprimary', 'bg-mauve text-white'][i])}><Icon name={(['sell', 'inventory_2', 'category'] as const)[i]!} filled size={18} /></span>
                   <span className="mt-1 truncate text-xs text-muted">{b.name}</span><span className="num text-base">{m.whole(b.a + b.b)}</span></button>))}</div>
               <CategoryColumns visible={L.visible} height={L.height} rows={shownBars.map((b) => ({ id: b.id, label: b.name, value: b.a + b.b }))} selected={picked} onPick={(id) => setCat(cat === id ? null : id)} fmt={m.whole} avg={bars.reduce((a, b) => a + b.a + b.b, 0) / bars.length} />
-              {pickedBar && <p className="-mt-1 text-center text-xs text-muted"><strong className="text-ink">{pickedBar.name}</strong> · {Math.round(((pickedBar.a + pickedBar.b) / Math.max(1, bars.reduce((a, b) => a + b.a + b.b, 0))) * 100)}% of spending · planned {m.whole(pickedBar.a)} · unplanned {m.whole(pickedBar.b)}{pickedBar.cap ? ` · budget ${m.whole(pickedBar.cap)}` : ''}</p>}
+              {pickedBar && <p className="-mt-1 text-center text-xs text-muted"><strong className="text-ink">{pickedBar.name}</strong> · {Math.round(((pickedBar.a + pickedBar.b) / Math.max(1, bars.reduce((a, b) => a + b.a + b.b, 0))) * 100)}% of spending{full ? ` · planned ${m.whole(pickedBar.a)} · unplanned ${m.whole(pickedBar.b)}` : ''}{pickedBar.cap ? ` · budget ${m.whole(pickedBar.cap)}` : ''}</p>}
               {bars.length > L.top && <button type="button" onClick={() => setAllBars(!allBars)} className="m3-state rounded-ctl bg-pcont py-2 text-xs font-medium text-onpcont">{allBars ? `Show the top ${L.top}` : `Show all ${bars.length} categories`}</button>}
             </div>)}
         </Panel></div>
         <div className="min-w-0 lg:col-span-5 2xl:col-span-4"><Panel title="Where it comes from and goes">
-          <div className="grid gap-4"><Segmented block label="Breakdown" value={mix} onChange={setMix} items={[{ id: 'planned', label: 'Planned vs unplanned' }, { id: 'income', label: 'Income sources' }]} />
+          <div className="grid gap-4">{full && <Segmented block label="Breakdown" value={mix} onChange={setMix} items={[{ id: 'planned', label: 'Planned vs unplanned' }, { id: 'income', label: 'Income sources' }]} />}
             {mixRows.length === 0 ? <p className="py-8 text-center text-xs text-muted">Nothing to show yet.</p> : <>
-              <Donut rows={mixRows} colors={mixColors} label={mix === 'planned' ? 'Total spent' : 'Total income'} total={m.whole(mixTotal)} />
+              <Donut rows={mixRows} colors={mixColors} label={showMix === 'planned' ? 'Total spent' : 'Total income'} total={m.whole(mixTotal)} />
               <ul className="grid grid-cols-2 gap-2 text-[11px]">{mixRows.map((x, i) => <li key={x.name} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-alt p-2.5"><span className="flex min-w-0 items-center gap-1.5 font-medium"><i className="h-2 w-2 shrink-0 rounded-full" style={{ background: mixColors[i % mixColors.length] }} /><span>{x.name} ({Math.round((x.value / mixTotal) * 100)}%)</span></span><strong className="tabular-nums">{m.whole(x.value)}</strong></li>)}</ul></>}
           </div>
         </Panel></div>
