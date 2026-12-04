@@ -230,9 +230,9 @@ export function Shell({ children }: { children: ReactNode }) {
               <ViewAsBanner />
               <Header api={api} />
               <HeaderArt />
-              {isTab ? <Hero api={api} /> : <div aria-hidden data-header-join className="h-6 shrink-0 rounded-b-[28px] border-b border-line bg-oat" />}
+              {isTab ? <Hero api={api} /> : <div aria-hidden data-header-join className="pointer-events-none relative -mb-16 h-16 shrink-0" style={{ background: 'linear-gradient(to bottom, var(--oat) 0%, color-mix(in srgb, var(--oat) 70%, var(--bg)) 30%, color-mix(in srgb, var(--oat) 25%, var(--bg)) 70%, var(--bg) 100%)' }} />}
               {!phone && <DesktopNav />}
-              <main key={path} className="route-in min-w-0 flex-1 px-4 py-5 pb-44 sm:px-7 lg:px-12 lg:pb-24 2xl:px-16">{children}</main>
+              <main key={path} className="route-in relative min-w-0 flex-1 px-4 py-5 pb-44 sm:px-7 lg:px-12 lg:pb-24 2xl:px-16">{children}</main>
             </div>
             <div className={clsx(phone ? 'contents' : 'lg:hidden')}><BottomNav phone={phone} /></div>
             {canLog && <Fab phone={phone} onClick={() => api.openLog()} />}

@@ -96,11 +96,15 @@ test('people: disabled and removed people are hidden until asked for, from a dro
   await expect(page.getByText('Paused Person')).toHaveCount(0); await expect(page.getByText('Gone Person')).toBeVisible();
 });
 
-test('a screen without the hero card still has the header art flow into an oat strip, not straight into the page colour', async ({ page }) => {
+test('a screen without the hero card fades the header art into the page colour with a gradient, with no hard edge', async ({ page }) => {
   await mock(page, FULL); await page.goto('/admin/');
   const art = (await page.locator('[data-header-art]').boundingBox())!; const join = page.locator('[data-header-join]'); await expect(join).toBeVisible(); const j = (await join.boundingBox())!;
-  expect(Math.round(j.y)).toBeLessThanOrEqual(Math.round(art.y + art.height) + 1); expect(Math.round(j.x)).toBe(0);
-  expect(await join.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await page.locator('[data-header-art] svg').first().evaluate((e) => getComputedStyle(e.querySelector('path')!).fill));
+  expect(Math.round(j.y)).toBeLessThanOrEqual(Math.round(art.y + art.height) + 1); expect(Math.round(j.x)).toBe(0); expect(Math.round(j.width)).toBe(Math.round(art.width));
+  const g = await join.evaluate((e) => getComputedStyle(e).backgroundImage); expect(g).toContain('linear-gradient');
+  const oat = await page.locator('[data-header-art] svg').first().evaluate((e) => getComputedStyle(e.querySelector('path')!).fill);
+  const page_bg = await page.locator('main').evaluate((e) => getComputedStyle(e.parentElement!.parentElement!).backgroundColor);
+  expect(g.indexOf(oat)).toBeGreaterThan(-1); expect(g.lastIndexOf(page_bg)).toBeGreaterThan(g.indexOf(oat));   // starts as the art's colour, ends as the page's
+  if ((page.viewportSize()?.width ?? 0) < 768) { const h = (await page.locator('main h1, main h2').first().boundingBox())!; expect(h.y).toBeLessThan(j.y + j.height); } // on a phone the heading starts on the gradient, not below it
 });
 
 test('short buttons are tall enough for their corners to read as rounded rectangles', async ({ page }) => {
