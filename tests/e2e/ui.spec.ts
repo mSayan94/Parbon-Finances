@@ -79,6 +79,38 @@ test('money in and out: category bars on a scale, a donut that switches, and a s
   await page.getByRole('button', { name: 'Expenses', exact: true }).click(); await expect(page.getByText('No matching entries.')).toBeVisible();
 });
 
+test('people: disabled and removed people are hidden until asked for, from a dropdown with two checkboxes', async ({ page }) => {
+  await mock(page, ['users.manage', 'totals.read']);
+  const rows = [{ id: USER_ID, full_name: 'Tester', email: 't@example.test', status: 'active' }, { id: 'u2', full_name: 'Paused Person', email: 'p@example.test', status: 'disabled' },
+    { id: 'u3', full_name: 'Gone Person', email: 'g@example.test', status: 'disabled' }];   // u2 still holds a role (disabled); u3 holds none (removed)
+  await page.route('**/rest/v1/profiles*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }));
+  await page.goto('/admin/');
+  await expect(page.getByText('Tester', { exact: true })).toBeVisible();
+  await expect(page.getByText('Paused Person')).toHaveCount(0); await expect(page.getByText('Gone Person')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Show/ }).click();
+  await page.getByRole('checkbox', { name: 'Show disabled' }).check();
+  await expect(page.getByText('Paused Person')).toBeVisible(); await expect(page.getByText('Gone Person')).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Show removed' }).check();
+  await expect(page.getByText('Gone Person')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Show disabled' }).uncheck();
+  await expect(page.getByText('Paused Person')).toHaveCount(0); await expect(page.getByText('Gone Person')).toBeVisible();
+});
+
+test('a screen without the hero card still has the header art flow into an oat strip, not straight into the page colour', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/admin/');
+  const art = (await page.locator('[data-header-art]').boundingBox())!; const join = page.locator('[data-header-join]'); await expect(join).toBeVisible(); const j = (await join.boundingBox())!;
+  expect(Math.round(j.y)).toBeLessThanOrEqual(Math.round(art.y + art.height) + 1); expect(Math.round(j.x)).toBe(0);
+  expect(await join.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await page.locator('[data-header-art] svg').first().evaluate((e) => getComputedStyle(e.querySelector('path')!).fill));
+});
+
+test('short buttons are tall enough for their corners to read as rounded rectangles', async ({ page }) => {
+  await mock(page, FULL); await page.goto('/ledger/');
+  const more = page.getByRole('button', { name: /Show all \d+ categories/ });
+  if (await more.count()) expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  await page.goto('/home/');
+  for (const name of ['Share']) { const b = page.getByRole('button', { name }).first(); if (await b.count()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(40); }
+});
+
 test('events and funds: budgets are explained apart from the real accounts', async ({ page }) => {
   await mock(page, FULL); await page.goto('/events/'); await expect(page.getByText('Two different things.')).toBeVisible();
   await expect(page.getByText('Bank and cash accounts', { exact: true })).toBeVisible(); await expect(page.getByText('Account One')).toBeVisible(); await expect(page.getByText('Total real money')).toBeVisible();

@@ -230,7 +230,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <ViewAsBanner />
               <Header api={api} />
               <HeaderArt />
-              {isTab && <Hero api={api} />}
+              {isTab ? <Hero api={api} /> : <div aria-hidden data-header-join className="h-6 shrink-0 rounded-b-[28px] border-b border-line bg-oat" />}
               {!phone && <DesktopNav />}
               <main key={path} className="route-in min-w-0 flex-1 px-4 py-5 pb-44 sm:px-7 lg:px-12 lg:pb-24 2xl:px-16">{children}</main>
             </div>

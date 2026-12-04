@@ -97,7 +97,7 @@ export function Sheet({ open, onClose, title, children, header }: { open: boolea
         <div className="shrink-0 border-b border-line bg-alt px-5 pt-3 pb-3">
           <div className="mx-auto mb-3 h-1 w-8 rounded-full bg-outline/40" />
           {header ?? <div className="flex items-center justify-between"><h2 className="text-base font-medium">{title}</h2>
-            <button type="button" aria-label="Close" onClick={onClose} className="m3-state grid h-9 w-9 place-items-center rounded-ctl"><Icon name="close" /></button></div>}
+            <button type="button" aria-label="Close" onClick={onClose} className="m3-state grid h-10 w-10 place-items-center rounded-ctl"><Icon name="close" /></button></div>}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
       </div>

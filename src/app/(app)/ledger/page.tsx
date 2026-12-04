@@ -74,7 +74,7 @@ export default function Ledger() {
                   <span className="mt-1 truncate text-xs text-muted">{b.name}</span><span className="num text-base">{m.whole(b.a + b.b)}</span></button>))}</div>
               <CategoryColumns visible={L.visible} height={L.height} rows={shownBars.map((b) => ({ id: b.id, label: b.name, value: b.a + b.b }))} selected={picked} onPick={(id) => setCat(cat === id ? null : id)} fmt={m.whole} avg={bars.reduce((a, b) => a + b.a + b.b, 0) / bars.length} />
               {pickedBar && <p className="-mt-1 text-center text-xs text-muted"><strong className="text-ink">{pickedBar.name}</strong> · {Math.round(((pickedBar.a + pickedBar.b) / Math.max(1, bars.reduce((a, b) => a + b.a + b.b, 0))) * 100)}% of spending · planned {m.whole(pickedBar.a)} · unplanned {m.whole(pickedBar.b)}{pickedBar.cap ? ` · budget ${m.whole(pickedBar.cap)}` : ''}</p>}
-              {bars.length > L.top && <button type="button" onClick={() => setAllBars(!allBars)} className="m3-state rounded-ctl bg-pcont py-2 text-xs font-medium text-onpcont">{allBars ? `Show the top ${L.top}` : `Show all ${bars.length} categories`}</button>}
+              {bars.length > L.top && <button type="button" onClick={() => setAllBars(!allBars)} className="m3-state flex h-11 items-center justify-center rounded-ctl bg-pcont text-xs font-medium text-onpcont">{allBars ? `Show the top ${L.top}` : `Show all ${bars.length} categories`}</button>}
             </div>)}
         </Panel></div>
         <div className="min-w-0 lg:col-span-5 2xl:col-span-4"><Panel title="Where it comes from and goes">

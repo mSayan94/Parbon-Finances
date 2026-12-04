@@ -13,7 +13,7 @@ export function Bell_() {
   const unread = (q.data ?? []).filter((n) => !n.read_at).length;
   return (
     <>
-      <button aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} onClick={() => setOpen(true)} className="relative grid h-9 w-9 place-items-center rounded-ctl bg-alt">
+      <button aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} onClick={() => setOpen(true)} className="relative grid h-10 w-10 place-items-center rounded-ctl bg-alt">
         <Bell size={18} />{unread > 0 && <span className="absolute -top-0.5 -right-0.5 rounded-ctl-sm bg-accent px-1.5 text-[10px] font-bold text-white">{unread}</span>}
       </button>
       {open && (
