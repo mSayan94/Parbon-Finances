@@ -5,6 +5,7 @@ export const en = {
   tabs: { home: 'Home', ledger: 'Money In & Out', events: 'Events & Funds', approvals: 'Approvals' },
   action: { donation: 'Record a donation', sponsorship: 'Record a sponsor payment', expense: 'Submit an expense' },
   signIn: { title: 'Sign in', email: 'Email', password: 'Password', go: 'Sign in', forgot: 'Forgot password?', reset: 'Send reset link', sent: 'Check your email for the link', newPassword: 'Choose a new password', save: 'Save password' },
+  people: { show: 'Show', showDisabled: 'Show disabled', showRemoved: 'Show removed', disabled: 'Disabled', removed: 'Removed' },
   invite: {
     /** The message an admin passes on with a new person's sign-in. English first, then Bengali. */
     message: (a: { name: string; org: string; url: string; email: string; password: string }) => [

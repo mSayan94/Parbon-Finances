@@ -85,9 +85,9 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
   return (
     <Sheet open={open} onClose={onClose} title="Quick financial log" header={
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={onClose} className="m3-state rounded-ctl-sm px-3 py-1.5 text-xs font-medium text-muted">Cancel</button>
+        <button type="button" onClick={onClose} className="m3-state inline-flex h-10 items-center rounded-ctl px-3.5 text-xs font-medium text-muted">Cancel</button>
         <h2 className="text-sm font-medium">Quick financial log</h2>
-        <button type="button" disabled={busy} onClick={save} className="m3-state rounded-ctl-sm bg-primary px-4 py-1.5 text-xs font-medium text-onprimary shadow-[var(--shadow)]">{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" disabled={busy} onClick={save} className="m3-state inline-flex h-10 items-center rounded-ctl bg-primary px-5 text-xs font-medium text-onprimary shadow-[var(--shadow)]">{busy ? 'Saving…' : 'Save'}</button>
       </div>}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} noValidate className="grid gap-4" style={{ ['--field-bg' as string]: 'var(--sheet)' }}>
         {types.length === 0 ? <p className="text-sm text-muted">You do not have permission to record anything.</p> : <>

@@ -49,7 +49,7 @@ export default function Home() {
   };
   return (
     <div ref={capture} className="stagger grid min-w-0 gap-6 bg-bg xl:grid-cols-12 [&>*]:min-w-0 xl:[&>*]:col-span-12">
-      <div data-no-capture className="-mb-2 flex justify-end"><button type="button" onClick={share} disabled={sharing} className="m3-state flex items-center gap-1.5 rounded-ctl-sm bg-oat px-3.5 py-1.5 text-xs font-semibold"><Icon name="upload_file" size={16} />{sharing ? '…' : 'Share'}</button></div>
+      <div data-no-capture className="-mb-2 flex justify-end"><button type="button" onClick={share} disabled={sharing} className="m3-state flex h-10 items-center gap-1.5 rounded-ctl bg-oat px-4 text-xs font-semibold"><Icon name="upload_file" size={16} />{sharing ? '…' : 'Share'}</button></div>
       {persona === 'viewer' && <div className="flex items-center gap-3 rounded-[20px] border border-line bg-pcont p-4 text-onpcont"><Icon name="verified_user" filled /><div className="text-sm"><div className="font-semibold">Verified transparency summary</div><div className="text-xs opacity-80">You can see how the community's money is held and used. Nothing here can be changed.</div></div></div>}
 
       {persona === 'contributor' && mine.length > 0 && (
@@ -71,7 +71,7 @@ export default function Home() {
             <div key={e.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-alt p-3">
               <Link href={`/expenses/view/?id=${e.id}`} className="min-w-0"><div className="truncate text-sm font-semibold">{e.description}</div><div className="text-xs text-muted">{e.doc_no} · {e.bill_date}</div></Link>
               <div className="flex shrink-0 items-center gap-2"><span className="num text-sm">{m.full(e.bill_amount)}</span>
-                <button type="button" disabled={busy === e.id} onClick={() => approve(e.id)} className="m3-state rounded-ctl-sm bg-primary px-3.5 py-1.5 text-xs font-medium text-onprimary">{busy === e.id ? '…' : 'Approve'}</button></div></div>))}</div>}
+                <button type="button" disabled={busy === e.id} onClick={() => approve(e.id)} className="m3-state inline-flex h-10 items-center rounded-ctl bg-primary px-4 text-xs font-medium text-onprimary">{busy === e.id ? '…' : 'Approve'}</button></div></div>))}</div>}
           <AttentionList items={f.attention.filter((a) => a.id !== 'appr' || waiting.length === 0)} fmt={m.full} />
         </Panel>)}
 
@@ -101,7 +101,7 @@ export default function Home() {
               <div className="flex shrink-0 flex-col items-end gap-1"><span className="num text-sm">{m.full(e.bill_amount)}</span><StatusPill status={e.status} label={label(e.status)} /></div></Link></li>))}</ul>
         </Panel>)}
 
-      <Panel className={sideBySide ? "xl:col-span-6!" : ""} title="Recent financial activity" sub="Latest money in and out" flush right={<Link href="/ledger/" className="m3-state rounded-ctl-sm bg-pcont px-3.5 py-1.5 text-xs font-medium text-onpcont">See full ledger</Link>}>
+      <Panel className={sideBySide ? "xl:col-span-6!" : ""} title="Recent financial activity" sub="Latest money in and out" flush right={<Link href="/ledger/" className="m3-state inline-flex h-10 items-center rounded-ctl bg-pcont px-4 text-xs font-medium text-onpcont">See full ledger</Link>}>
         <ActivityList rows={f.feed.slice(0, 6)} fmt={m.full} />
       </Panel>
     </div>

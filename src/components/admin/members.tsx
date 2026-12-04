@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { Icon } from '@/components/m3';
 import { useQuery } from '@tanstack/react-query';
 import { data } from '@/lib/data';
 import { useSession } from '@/lib/session';
@@ -14,6 +15,7 @@ export function Members() {
   const pr = useQuery({ queryKey: ['profiles', org], queryFn: data.profiles }); const inv = useQuery({ queryKey: ['invites', org], queryFn: data.invites });
   const [dlg, setDlg] = useState<null | 'invite' | { grant: string } | { revoke: { user: string; role: string } } | { status: { user: string; to: 'active' | 'disabled' } } | { remove: string } | { cancel: string }>(null);
   const [login, setLogin] = useState<{ email: string; password: string; name?: string } | null>(null);
+  const [showDisabled, setShowDisabled] = useState(false); const [showRemoved, setShowRemoved] = useState(false);
   const toast = useToast();
   const makeLogin = async (email: string, name: string) => { try { setLogin({ ...(await data.createLogin(email)), name }); } catch (e) { toast(e instanceof Error ? e.message : 'Could not create the sign-in', 'bad'); } };
   const revoke = useAction(({ user, role, reason }: { user: string; role: string; reason: string }) => data.revokeRole(user, role, reason), 'Role removed');
@@ -24,11 +26,11 @@ export function Members() {
   const rn = new Map(roles.data.map((r) => [r.id, r.name])); const manage = s.can('users.manage');
   return (
     <>
-      <div className="mb-3 flex justify-end">{manage && <Button onClick={() => setDlg('invite')}>Invite someone</Button>}</div>
-      <div className="grid gap-3 md:grid-cols-2">{pr.data.map((p) => {
-        const mine = ur.data!.filter((u) => u.user_id === p.id);
+      <div className="mb-3 flex items-center justify-end gap-2"><ShowMenu disabled={showDisabled} removed={showRemoved} onDisabled={setShowDisabled} onRemoved={setShowRemoved} />{manage && <Button onClick={() => setDlg('invite')}>Invite someone</Button>}</div>
+      <div className="grid gap-3 md:grid-cols-2">{pr.data.filter((p) => { const k = kindOf(p.status, ur.data!.some((u) => u.user_id === p.id)); return k === 'active' || (k === 'disabled' && showDisabled) || (k === 'removed' && showRemoved); }).map((p) => {
+        const mine = ur.data!.filter((u) => u.user_id === p.id); const kind = kindOf(p.status, mine.length > 0);
         return (
-          <Card key={p.id}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="truncate font-semibold">{p.full_name || p.email}</div><div className="truncate text-xs text-muted">{p.email}</div></div>{p.status !== 'active' && <Pill tone="bad">Disabled</Pill>}</div>
+          <Card key={p.id}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="truncate font-semibold">{p.full_name || p.email}</div><div className="truncate text-xs text-muted">{p.email}</div></div>{kind !== 'active' && <Pill tone="bad">{kind === 'removed' ? t.people.removed : t.people.disabled}</Pill>}</div>
             <div className="mt-2 flex flex-wrap gap-1.5">{mine.map((u) => <span key={u.role_id} className="flex items-center gap-1 rounded-ctl-sm bg-alt px-2.5 py-1 text-xs font-medium">{rn.get(u.role_id)}{manage && <button aria-label={`Remove ${rn.get(u.role_id)}`} className="text-muted" onClick={() => setDlg({ revoke: { user: p.id, role: u.role_id } })}>×</button>}</span>)}{mine.length === 0 && <span className="text-xs text-muted">No role</span>}</div>
             {manage && <div className="mt-3 flex gap-3 text-sm"><button className="font-semibold text-primary" onClick={() => setDlg({ grant: p.id })}>Add role</button>
               <button className="text-muted underline" onClick={() => setDlg({ status: { user: p.id, to: p.status === 'active' ? 'disabled' : 'active' } })}>{p.status === 'active' ? 'Disable' : 'Enable'}</button>
@@ -46,6 +48,27 @@ export function Members() {
     </>
   );
 }
+/** A disabled person who still holds roles is "disabled" (a pause); one with no roles left was removed. Neither shows unless asked for. */
+const kindOf = (status: string, hasRoles: boolean): 'active' | 'disabled' | 'removed' => (status === 'active' ? 'active' : hasRoles ? 'disabled' : 'removed');
+
+function ShowMenu({ disabled, removed, onDisabled, onRemoved }: { disabled: boolean; removed: boolean; onDisabled: (v: boolean) => void; onRemoved: (v: boolean) => void }) {
+  const [open, setOpen] = useState(false); const n = Number(disabled) + Number(removed);
+  const row = 'flex min-h-11 cursor-pointer items-center gap-3 px-4 text-sm';
+  return (
+    <div className="relative">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className="m3-state inline-flex h-10 items-center gap-1.5 rounded-ctl border border-line bg-surface px-4 text-sm font-medium">
+        {t.people.show}{n > 0 && <span className="rounded-ctl-sm bg-pcont px-1.5 text-[11px] font-semibold text-onpcont">{n}</span>}<Icon name="expand_more" size={18} className={open ? 'rotate-180' : ''} />
+      </button>
+      {open && <>
+        <button type="button" aria-label="Close" tabIndex={-1} className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
+        <div role="menu" className="absolute right-0 z-50 mt-1.5 w-56 overflow-hidden rounded-2xl border border-line bg-surface py-1 shadow-[var(--shadow-2)]">
+          <label className={row}><input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={disabled} onChange={(e) => onDisabled(e.target.checked)} />{t.people.showDisabled}</label>
+          <label className={row}><input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={removed} onChange={(e) => onRemoved(e.target.checked)} />{t.people.showRemoved}</label>
+        </div></>}
+    </div>
+  );
+}
+
 function InviteDialog({ roles, onClose, onLogin }: { roles: { id: string; name: string; is_active: boolean }[]; onClose: () => void; onLogin: (l: { email: string; password: string; name?: string }) => void }) {
   const [f, setF] = useState({ email: '', name: '', role: '' }); const qc = useQueryClient(); const toast = useToast(); const [busy, setBusy] = useState(false);
   const go = async () => {
