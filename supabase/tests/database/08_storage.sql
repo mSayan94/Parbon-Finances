@@ -39,4 +39,5 @@ select t.is((select count(*) from storage.objects)::int, 1, 'a reader with money
 select t.as_user(:'vol2');
 select t.is((select count(*) from storage.objects)::int, 0, 'still not visible to a different volunteer');
 select t.as_owner();
+select t.settle();
 rollback;

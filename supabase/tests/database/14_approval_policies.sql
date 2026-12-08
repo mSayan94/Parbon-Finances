@@ -62,7 +62,7 @@ select t.as_user(:'vol1');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'pandal', 60000, 'I-5', date '2026-03-02') as e_big \gset
 select t.as_owner();
 select t.as_user(:'tre');
-select t.throws(format($$select public.approve_expense(%L)$$, :'e_big'), 'available to you', 'the treasurer cannot approve an admin-level expense');
+select t.throws(format($$select public.approve_expense(%L)$$, :'e_big'), 'none of the remaining approval steps', 'the treasurer cannot approve an admin-level expense');
 select t.as_owner();
 select t.as_user(:'adm'); select public.approve_expense(:'e_big'); select t.as_owner();
 select t.is((select status from public.expenses where id = :'e_big'), 'submitted', 'one admin approval of two is not enough');
@@ -81,7 +81,7 @@ select t.is((select version from public.expense_approval_plans where expense_id 
 select t.is((select (steps -> 0 ->> 'permission') from public.expense_approval_plans where expense_id = :'e_unp' and is_current), 'expense.approve_high', 'the unplanned plan asks for admin approval');
 select t.is((select count(*)::int from public.expense_approval_plans where expense_id = :'e_unp'), 2, 'the first plan is kept as history');
 select t.as_user(:'tre');
-select t.throws(format($$select public.approve_expense(%L)$$, :'e_unp'), 'available to you', 'the treasurer cannot approve an unplanned expense');
+select t.throws(format($$select public.approve_expense(%L)$$, :'e_unp'), 'none of the remaining approval steps', 'the treasurer cannot approve an unplanned expense');
 select t.as_owner();
 select t.as_user(:'adm'); select public.approve_expense(:'e_unp'); select t.as_owner();
 select t.is((select status from public.expenses where id = :'e_unp'), 'approved', 'an admin approves it');

@@ -14,11 +14,17 @@ create function t.proof(p_kind uuid, p_n text) returns jsonb language sql as $$
 update public.settings set value = 'true' where key like 'proof.required.%';
 
 -- ---------------------------------------------------------------- donations: proof comes with the receipt
+select t.as_owner();
+update public.payment_modes set requires_proof = true where id = :'m_bank';
 select t.as_user(:'vol1');
-select t.throws(format($$select public.record_donation(%L,%L,700,%L,date '2026-03-01',null,700)$$, :'y', :'d_asha', :'m_cash'), 'proof is required', 'a donation cannot be recorded without proof, even in cash');
+select t.throws(format($$select public.record_donation(%L,%L,700,%L,date '2026-03-01','UTR0',700)$$, :'y', :'d_asha', :'m_bank'), 'proof is required', 'a bank or UPI donation cannot be recorded without proof (cash may be, as agreed)');
 select t.is((select count(*)::int from public.donation_payments), 0, 'and nothing was saved');
+select t.as_owner();
+update public.payment_modes set requires_proof = false where id = :'m_bank';
+select t.as_user(:'vol1');
 select public.record_donation(:'y', :'d_asha', 700, :'m_cash', date '2026-03-01', null, 700, null, null, t.proof(:'k_shot', 'p1')) as p1 \gset
 select t.as_owner();
+select t.settle();
 select t.is((select status from public.donation_payments where id = :'p1'), 'verified', 'with proof, the donation is recorded and posted');
 select t.is((select count(*)::int from public.attachments where donation_payment_id = :'p1'), 1, 'the proof is stored with it');
 
@@ -119,8 +125,10 @@ select t.as_user(:'tre');
 select public.create_fund('Carried fund', 'unrestricted') as f1 \gset
 select t.as_user(:'vol1');
 select public.record_donation(:'y', :'d_chitra', 5000, :'m_bank', date '2026-04-01', 'UTR-F1', 5000, null, null, t.proof(:'k_shot', 'p3')) as p3 \gset
+select t.as_owner(); select t.settle();
 select t.as_user(:'tre'); select public.designate_payment_fund('donation_payment', :'p3', :'f1');
 select t.as_owner();
+select t.settle();
 select (coalesce(sum(case direction when 'in' then amount else -amount end), 0)) as bank_close from public.ledger_entries where year_id = :'y' and account_id = :'a_bank' \gset
 
 select t.as_user(:'adm');
@@ -138,6 +146,7 @@ select t.is((select opening from public.v_fund_year_position where fund_id = :'f
 select t.as_user(:'vol1');
 select public.record_donation(:'y', :'d_asha', 2500, :'m_bank', date '2026-05-01', 'UTR-L1', 2500, null, null, t.proof(:'k_shot', 'p4')) as p4 \gset
 select t.as_owner();
+select t.settle();
 select t.is((select difference from public.v_carry_forward where year_id = :'y2' and account_id = :'a_bank'), 2500.00, 'the late entry shows as a gap');
 select t.as_user(:'vol1');
 select t.throws(format($$select public.carry_forward_sync(%L)$$, :'y2'), 'permission denied', 'only year managers can sync');

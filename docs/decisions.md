@@ -83,3 +83,17 @@ first, then in `app_settings` / lookups (never in code).
 - The role preview and phone-frame controls are a developer tool: they show only when setting `ui.role_preview` is 1 and the signed-in user is the one named in `ui.role_preview_user`. Set `ui.role_preview` to 0 to hide them.
 - The 2026 budget (28 category lines, 7,29,850) was already in the database. The event "Durga Puja 2026", a "General fund" and an allocation of the full budget were added so Events & Funds shows it, and the 94 imported 2026 bills were attached to that event.
 - Dropdowns are the app's own (`src/components/m3/combo.tsx`), with search when a list has seven or more entries. The organisation logo comes from `org.logo_url`.
+
+## Nidhi v2.0 build (2026-12-08, treasurer's decisions; branch `v2/nidhi-2.0`)
+Requirements baseline: "Nidhi - Final Business Requirements and UI UX Specification" (v2.0 + section 31 supersede earlier sections).
+- **Validation (replaces "post instantly" for non-Treasurer entries):** a donation is recorded at once but counts in balances, the cash book and the Thank You note only once the Treasurer validates it: one by one, in bulk (`verify_donations`), or by accepting a cash handover. Entries made by an Admin/Treasurer are validated on the spot. A person cannot validate a donation they recorded or were named on. Same principle for expenses: nothing leaves Bank/Cash until approved and paid. Unvalidated money is shown separately and never added to balances.
+- Cash proof is optional; Bank/UPI/Cheque need proof (spec 13.4). Proof rules stay per payment mode.
+- Menu follows spec 31.6 (Income, Expenses, Budgets, Cash & Bank, Action Centre, Reports & History, Notifications, My Activity, Settings). Old Plan/Money/Approvals content is folded in.
+- Double-entry journals, trial balance, balance sheet, advances and bank-statement matching are hidden from the menu (data and code kept). "Reopen year" is not offered (deferred in spec).
+- Year selector: current and previous year; older through an Archive link.
+- Reports: PDF through the browser's print dialog (no new package). CSV stays.
+- Reminders: daily in-app until resolved; phone push stays optional.
+- Direct-to-vendor sponsorship: Treasurer chooses to create sponsorship and expense together, or link later (Treasurer only).
+- Thank You note: short editable English template (setting); Bengali on request.
+- Self-registration screens are built; "allow sign-ups" is switched on in the Supabase dashboard by the treasurer.
+- Dev database only; nothing is pushed or applied to production.

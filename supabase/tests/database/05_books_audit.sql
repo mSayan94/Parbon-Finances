@@ -15,6 +15,7 @@ select public.attach_proof(:'k_shot', 'x/1.webp', 'x.webp', 'image/webp', 1000, 
 select public.record_donation(:'y', :'d_bimal', 300, :'m_cash', date '2026-03-02', null, 300) as p2 \gset
 select public.submit_expense(:'y', :'c_idol', :'v1', 'Big', 5000, null, date '2026-03-03') as e1 \gset
 select t.as_owner();
+select t.settle();
 select t.as_user(:'adm'); select public.approve_expense(:'e1'); select t.as_owner();
 select t.as_user(:'tre'); select public.pay_expense(:'e1', 4000, :'m_upi', :'st_adv', :'f_bank', date '2026-03-04', null, 'U9', 'no bill yet') is not null; select t.as_owner();
 
@@ -91,6 +92,7 @@ end $$;
 select t.as_user(:'vol1');
 select public.record_donation(:'y', :'d_chitra', 10, :'m_cash', date '2026-03-05', null, 10) as p3 \gset
 select t.as_owner();
+select t.settle();
 select t.is((select doc_no from public.donation_payments where id = :'p3'), 'DON-2026-0003', 'a rolled-back attempt left no gap in the numbers');
 
 -- Closed years reject writes; reopening needs admin and a reason.

@@ -14,6 +14,7 @@ select public.record_donation(:'y', :'d_asha', 1000, :'m_cash', date '2026-03-01
 select public.record_donation(:'y', :'d_bimal', 500, :'m_bank', date '2026-04-02', 'UTR2') as p2 \gset
 select public.submit_expense(:'y', :'c_idol', :'v1', 'Idol', 3000, null, date '2026-03-03') as x1 \gset
 select public.submit_expense(:'y', :'c_idol', :'v1', 'Lights', 2500, null, date '2026-03-04') as x2 \gset
+select t.as_owner(); select t.settle();
 select t.as_user(:'tre');
 select public.designate_payment_fund('donation_payment', :'p1', :'f1');
 select public.classify_expense(:'x1', true, null, :'ev');
@@ -21,6 +22,7 @@ select t.as_user(:'adm'); select public.approve_expense(:'x1');
 select t.as_user(:'tre');
 select public.pay_expense(:'x1', 1000, :'m_cash', :'st_adv', :'f_bank', date '2026-03-10', null, null, 'bill to follow');
 select t.as_owner();
+select t.settle();
 
 -- cash flow
 select t.is((select received from public.cash_flow(:'y') where month = date '2026-03-01'), 1000.00, 'March: what came in');

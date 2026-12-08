@@ -18,6 +18,7 @@ select t.is((select status from public.v_pledge_status where pledge_id = :'pl'),
 select t.as_user(:'vol1');
 select public.record_donation(:'y', :'d_asha', 1000, :'m_cash', date '2026-03-01') as pay1 \gset
 select t.as_owner();
+select t.settle();
 select t.is((select amount from public.ledger_entries where source_id = :'pay1'), 1000.00, 'the first part payment is in the cash book immediately');
 select t.is((select balance_due from public.v_pledge_status where pledge_id = :'pl'), 4000.00, 'the promise falls by what was paid');
 select t.is((select status from public.v_pledge_status where pledge_id = :'pl'), 'partial', 'status: partial');
@@ -48,6 +49,7 @@ select t.is((select balance_due from public.v_pledge_status where pledge_id = :'
 select t.as_user(:'vol1');
 select public.record_donation(:'y', :'d_asha', 4500, :'m_cash', date '2026-03-04') as pay2 \gset
 select t.as_owner();
+select t.settle();
 select t.is((select status from public.v_pledge_status where pledge_id = :'pl'), 'overpaid', 'more than promised is shown as overpaid');
 
 -- ---------------------------------------------------------------- the same for a sponsor paying a vendor directly
@@ -77,7 +79,7 @@ select t.as_user(:'tre');
 select public.void_expense_payment(:'ep2', 'wrong sponsor');
 select t.as_owner();
 select t.is((select outstanding from public.v_sponsorship_status where sponsorship_id = :'sps'), 9000.00, 'voiding it restores the promise');
-select t.ok(not exists (select 1 from public.permissions where code in ('donation.verify', 'sponsorship.verify'))
-                and not exists (select 1 from public.role_permissions where permission_code in ('donation.verify', 'sponsorship.verify')),
-         'the verify permissions are gone, nobody can be granted them');
+select t.ok(not exists (select 1 from public.permissions where code = 'sponsorship.verify')
+                and not exists (select 1 from public.role_permissions where permission_code = 'sponsorship.verify'),
+         'sponsorship payments still post at once: there is no sponsorship verify permission');
 rollback;

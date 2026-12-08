@@ -102,6 +102,7 @@ select t.as_user(:'vol1');
 select public.record_donation(:'y', :'d_chitra', 100, :'m_cash', date '2026-03-04', null, 5000) is not null;
 select public.submit_expense(:'y', :'c_banq', :'v1', 'Caterer', 1500, 'INV9', date '2026-03-04') as e7 \gset
 select t.as_owner();
+select t.settle();
 select t.as_user(:'tre');
 select t.throws(format($$select public.pay_expense(%L, 1500, %L, %L, %L, date '2026-03-04', null, null, 'handed over')$$, :'e7', :'m_cash', :'st_full', :'f_donor'), 'donor is required', 'a donor-funded payment must name the donor');
 select public.pay_expense(:'e7', 1500, :'m_cash', :'st_full', :'f_donor', date '2026-03-04', :'d_chitra', null, 'donor paid caterer directly') as ep3 \gset

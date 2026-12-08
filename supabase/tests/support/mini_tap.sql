@@ -58,3 +58,17 @@ begin
   execute 'reset role';
 end $$;
 grant execute on all functions in schema t to anon, authenticated;
+
+-- Test helper: validate every pending donation (as the Treasurer would, in bulk). Used by older tests that only care
+-- about what happens to money once it counts. Run as owner.
+create function t.settle() returns int language plpgsql security definer as $$
+declare r record; n int := 0;
+begin
+  for r in select id, organisation_id from public.donation_payments where status = 'pending_verification' order by doc_no loop
+    perform set_config('app.org_id', r.organisation_id::text, true);
+    perform app.validate_donation(r.id, false);
+    n := n + 1;
+  end loop;
+  perform set_config('app.org_id', '', true);
+  return n;
+end $$;
