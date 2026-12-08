@@ -7,14 +7,15 @@ import { useLookup, useStatusLabel } from '@/lib/queries';
 import type { EventRow } from '@/lib/data/lookups';
 import { Card, Empty, Skeleton, Stat, StatusPill } from '@/components/ui';
 import { t } from '@/lib/i18n';
-import { Button, DateInput, Field, Modal, Select, TextArea, TextInput, useAction } from '@/components/form';
+import { parseAmount } from '@/lib/queries';
+import { Button, MoneyInput, DateInput, Field, Modal, Select, TextArea, TextInput, useAction } from '@/components/form';
 
 const STATUSES = ['planned', 'active', 'completed', 'cancelled'];
 export function Events() {
   const s = useSession(); const m = s.money; const label = useStatusLabel(); const events = useLookup('events'); const types = useLookup('eventTypes');
   const sum = useQuery({ queryKey: ['eventsummary', s.org?.id, s.year?.id], queryFn: () => data.eventSummary(s.year!.id) });
   const activate = useAction((id: string) => data.activateEvent(id), t.activate.done);
-  const [edit, setEdit] = useState<EventRow | 'new' | null>(null); const [closing, setClosing] = useState<EventRow | null>(null);
+  const [edit, setEdit] = useState<EventRow | 'new' | null>(null); const [closing, setClosing] = useState<EventRow | null>(null); const [budgets, setBudgets] = useState<EventRow | null>(null);
   const rows = events.rows.filter((e) => e.year_id === s.year!.id); const by = new Map((sum.data ?? []).map((x) => [x.event_id, x]));
   return (
     <>
@@ -25,9 +26,11 @@ export function Events() {
           <Card key={e.id}><div className="flex items-start justify-between gap-3"><div><div className="font-semibold">{e.name}</div><div className="text-xs text-muted">{types.name(e.event_type_id)}{e.starts_on ? ` · ${e.starts_on}${e.ends_on ? ` to ${e.ends_on}` : ''}` : ''}</div></div><StatusPill status={e.status} label={label(e.status)} /></div>
             {x && <div className="mt-3 grid grid-cols-2 gap-2"><Stat label="Allocated" value={m.full(x.allocated)} /><Stat label="Sponsorship received" value={m.full(x.sponsorship_received)} tone="good" /><Stat label="Spent" value={m.full(x.spent)} /><Stat label="Billed, unpaid" value={m.full(x.committed)} tone="warn" /></div>}
             {s.can('event.manage') && <button className="mt-3 text-sm font-semibold text-primary" onClick={() => setEdit(e)}>Edit</button>}
+            {s.canAny('budget.manage', 'event.manage') && <button className="mt-3 ml-4 text-sm font-semibold text-primary" onClick={() => setBudgets(e)}>{t.actBudget.button}</button>}
             {s.can('event.manage') && e.status === 'planned' && <button className="mt-3 ml-4 text-sm font-semibold text-primary" disabled={activate.isPending} onClick={() => activate.mutate(e.id)}>{t.activate.button}</button>}
             {s.can('event.close') && e.status === 'active' && <button className="mt-3 ml-4 text-sm font-semibold text-primary" onClick={() => setClosing(e)}>{t.closing.button}</button>}</Card>);
       })}</div>}
+      {budgets && <ActivityBudgetDialog event={budgets} onClose={() => setBudgets(null)} />}
       {closing && <CloseEventDialog event={closing} onClose={() => setClosing(null)} />}
       {edit && <EventDialog event={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </>
@@ -61,6 +64,28 @@ function CloseEventDialog({ event, onClose }: { event: EventRow; onClose: () => 
         <ul className="divide-y divide-line">{rows.map((r) => <li key={r.item} className="flex justify-between py-2 text-sm"><span>{t.closing.items[r.item] ?? r.item}</span><span className="num">{r.n} • {s.money.full(r.amount)}</span></li>)}</ul>
         <div className="mt-3"><Field label={t.closing.reason}><TextArea value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div></>}
       <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={onClose}>Cancel</Button><Button disabled={q.isLoading || blocked || act.isPending} onClick={() => act.mutate(undefined, { onSuccess: onClose })}>{t.closing.confirm}</Button></div>
+    </Modal>
+  );
+}
+
+function ActivityBudgetDialog({ event, onClose }: { event: EventRow; onClose: () => void }) {
+  const s = useSession(); const m = s.money; const publisher = s.can('budget.manage'); const [vals, setVals] = useState<Record<string, string>>({}); const [reason, setReason] = useState('');
+  const acts = useQuery({ queryKey: ['activities', s.org?.id], queryFn: data.activities });
+  const bud = useQuery({ queryKey: ['act-budgets', s.org?.id, event.id], queryFn: () => data.activityBudgets(event.id) });
+  const by = new Map((bud.data ?? []).map((b) => [b.activity_id, b]));
+  const save = useAction(({ id, amount }: { id: string; amount: number }) => (publisher ? data.publishActivityBudget(event.id, id, amount, reason.trim() || undefined) : data.suggestActivityBudget(event.id, id, amount)), t.actBudget.saved);
+  const list = (acts.data ?? []).filter((a) => a.is_active);
+  return (
+    <Modal title={`${t.actBudget.title}: ${event.name}`} onClose={onClose} wide>
+      {acts.isLoading || bud.isLoading ? <Skeleton className="h-16" /> : list.length === 0 ? <p className="text-sm text-muted">{t.actBudget.none}</p> : (
+        <ul className="divide-y divide-line">{list.map((a) => { const b = by.get(a.id); const v = vals[a.id] ?? ''; return (
+          <li key={a.id} className="grid items-center gap-2 py-2 sm:grid-cols-[1fr_auto_auto_auto]">
+            <span className="text-sm font-medium">{a.name}</span>
+            <span className="text-xs text-muted">{t.actBudget.suggested}: {b?.suggested_amount != null ? m.full(b.suggested_amount) : '—'}</span>
+            <span className="text-xs text-muted">{t.actBudget.approved}: {b ? m.full(b.approved_budget) : '—'}</span>
+            <div className="flex gap-2"><MoneyInput aria-label={a.name} className="!w-28" value={v} onChange={(e) => setVals({ ...vals, [a.id]: e.target.value })} />
+              <Button disabled={parseAmount(v) === null || save.isPending} onClick={() => save.mutate({ id: a.id, amount: parseAmount(v)! }, { onSuccess: () => setVals({ ...vals, [a.id]: '' }) })}>{publisher ? t.actBudget.publish : t.actBudget.suggest}</Button></div></li>); })}</ul>)}
+      {publisher && <div className="mt-3"><Field label={t.actBudget.reason}><TextArea value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div>}
     </Modal>
   );
 }

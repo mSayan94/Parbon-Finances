@@ -24,7 +24,7 @@ export default function People() {
 
 function Members() {
   const s = useSession(); const admin = s.can('users.manage'); const me = s.session?.user.id;
-  const q = useQuery({ queryKey: ['members-dir', s.org?.id], queryFn: data.members });
+  const q = useQuery({ queryKey: ['members-dir', s.org?.id], queryFn: data.memberDirectory });
   const [dlg, setDlg] = useState<{ kind: 'persona' | 'status' | 'primary'; id: string; value?: string } | null>(null);
   const persona = useAction(({ id, value, reason }: { id: string; value: string; reason: string }) => data.setMemberPersona(id, value, null, reason), 'Saved');
   const status = useAction(({ id, value, reason }: { id: string; value: string; reason: string }) => data.setMemberStatus(id, value as 'active' | 'inactive', reason), 'Saved');

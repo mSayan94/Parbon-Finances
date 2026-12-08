@@ -79,7 +79,7 @@ All screens call `src/lib/data` only; wording is in `src/lib/i18n.ts`. Browser t
 | Search | `/search/` (`global_search`) | Built |
 | My Activity | `/activity/` (`volunteer_activity`) | Built |
 | Validation | `/validation/`: validate, bulk validate, reject; cash handover submit and reconcile | Built |
-| Claims | `/claims/`: reimbursements (submit, approve, return, reject, mark paid), direct-to-vendor (record, verify, return) | Built. Returned items cannot yet be resubmitted from the UI (`resubmit_expense`, `resubmit_reimbursement` are not wired) |
+| Claims | `/claims/`: reimbursements (submit, approve, return, reject, mark paid), direct-to-vendor (record, verify, return) | Built. Returned items can be corrected and resubmitted by their owner (amount and description only; proof is not re-attached) |
 | Direct vendor sponsorship | `/receipts/vendor-sponsorship/` | Built. Linking to an expense (Treasurer) and voiding are not in the UI |
 | People and committee | `/people/`: members, persona change, activate/deactivate, Primary Treasurer transfer, committee history, access requests | Built |
 | Access request | Shown to a signed-in person with no organisation | Built |
@@ -89,4 +89,6 @@ All screens call `src/lib/data` only; wording is in `src/lib/i18n.ts`. Browser t
 | Hidden by decision | Journals, trial balance, balance sheet, advances, bank matching, Reopen year | Hidden (code kept) |
 | Home | Persona band (treasurer, volunteer, read-only) above the existing role-based home | Built. The three personas share one dashboard below the band |
 
-Not built: activity budgets (`suggest_activity_budget`, `publish_activity_budget`), expense category management through `save_expense_category`, commitments with restricted purpose (`create_commitment`) and solicitor fields on the donation form, `correct_expense_post_payment`, `override_d2v_amount`, the year Archive link, a dev-data script for personas, and a merged menu exactly as in spec 31.6 (the old menu entries remain alongside the new ones).
+Activity budgets: dialog on each event (volunteers suggest, `budget.manage` publishes with a reason).
+
+Not built: expense category management through `save_expense_category`, commitments with restricted purpose (`create_commitment`) and solicitor fields on the donation form, `correct_expense_post_payment`, `override_d2v_amount`, the year Archive link, a dev-data script for personas, and a merged menu exactly as in spec 31.6 (the old menu entries remain alongside the new ones).

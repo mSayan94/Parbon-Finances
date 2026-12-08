@@ -42,3 +42,13 @@ test('accounting screens are hidden: money has only accounts, reports have no tr
   await mock(page, ALL); await page.goto('/money/'); await expect(page.getByRole('tab', { name: 'Journal' })).toHaveCount(0);
   await page.goto('/reports/'); await expect(page.getByRole('tab', { name: 'Trial balance' })).toHaveCount(0);
 });
+
+test('members lookup still resolves names after the v2 data module was added', async ({ page }) => {
+  await mock(page, ALL); await page.goto('/claims/'); await expect(page.getByText(/Other Person/)).toBeVisible();
+});
+
+test('notification preferences: a person switches off a non-critical reminder', async ({ page }) => {
+  const calls: Call[] = []; await mock(page, ALL, calls); await page.goto('/account/');
+  await page.getByRole('checkbox', { name: 'Approval reminders' }).click();
+  await expect.poll(() => calls.some((c) => c.fn === 'set_notification_preference')).toBe(true);
+});

@@ -15,6 +15,8 @@ export interface D2vExpense { id: string; doc_no: string; description: string; b
 export interface Member { user_id: string; full_name: string; persona: string; is_primary_treasurer: boolean; designation: string | null; status: string }
 export interface CommitteeRow { id: string; person_name: string; designation: string; persona: string; is_primary_treasurer: boolean; started_on: string; ended_on: string | null; change_note: string | null }
 export interface AccessRequest { id: string; email: string; full_name: string; note: string | null; status: string; created_at: string }
+export interface ActivityBudget { id: string; event_id: string; activity_id: string; suggested_amount: number | null; approved_budget: number; status: string; revision: number; revision_reason: string | null }
+export interface Activity { id: string; name: string; is_active: boolean; sort_order: number }
 export interface FlagRow { [k: string]: unknown }
 
 /** v2.0 reads and writes. Every write is an RPC; the database checks permission and workflow state. */
@@ -70,7 +72,7 @@ export const v2 = {
   async verifyD2v(id: string, comment?: string) { return ok(await supabase.rpc('verify_d2v_expense', { p_expense_id: id, p_comment: comment || null })) as string; },
   async returnExpense(id: string, reason: string) { ok(await supabase.rpc('return_expense', { p_expense_id: id, p_reason: reason })); },
   // ---- people, committee, access
-  async members() { return ok(await supabase.rpc('org_members_directory')) as Member[]; },
+  async memberDirectory() { return ok(await supabase.rpc('org_members_directory')) as Member[]; },
   async committee() { return ok(await supabase.from('committee_history').select('id,person_name,designation,persona,is_primary_treasurer,started_on,ended_on,change_note').order('started_on', { ascending: false })) as unknown as CommitteeRow[]; },
   async setMemberPersona(userId: string, persona: string, designation: string | null, reason: string | null) { ok(await supabase.rpc('set_member_persona', { p_user_id: userId, p_persona: persona, p_designation: designation, p_reason: reason })); },
   async setMemberStatus(userId: string, status: 'active' | 'inactive', reason: string) { ok(await supabase.rpc('set_member_status', { p_user_id: userId, p_status: status, p_reason: reason })); },
@@ -87,4 +89,16 @@ export const v2 = {
   },
   async reimbursementLiability() { return ok(await supabase.from('v_reimbursement_liability').select('*')) as unknown as Record<string, unknown>[]; },
   async flagsAll(yearId: string) { return ok(await supabase.from('v_flags').select('*').eq('year_id', yearId)) as unknown as FlagRow[]; },
+  async activities() { return ok(await supabase.from('activities').select('id,name,is_active,sort_order').order('sort_order')) as unknown as Activity[]; },
+  async activityBudgets(eventId: string) {
+    return ok(await supabase.from('event_activity_budgets').select('id,event_id,activity_id,suggested_amount,approved_budget,status,revision,revision_reason').eq('event_id', eventId).eq('is_current', true)) as unknown as ActivityBudget[];
+  },
+  async suggestActivityBudget(eventId: string, activityId: string, amount: number, notes?: string) { return ok(await supabase.rpc('suggest_activity_budget', { p_event_id: eventId, p_activity_id: activityId, p_amount: amount, p_notes: notes || null })) as string; },
+  async publishActivityBudget(eventId: string, activityId: string, amount: number, reason?: string) { return ok(await supabase.rpc('publish_activity_budget', { p_event_id: eventId, p_activity_id: activityId, p_amount: amount, p_reason: reason || null })) as string; },
+  async resubmitExpense(a: { id: string; description: string; amount: number; categoryId: string; vendorId?: string | null; invoiceNo?: string; billDate?: string }) {
+    ok(await supabase.rpc('resubmit_expense', { p_expense_id: a.id, p_description: a.description, p_bill_amount: a.amount, p_category_id: a.categoryId, p_vendor_id: a.vendorId ?? null, p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null }));
+  },
+  async resubmitReimbursement(a: { id: string; amount: number; paidOn: string; description?: string; notes?: string }) {
+    ok(await supabase.rpc('resubmit_reimbursement', { p_claim_id: a.id, p_amount: a.amount, p_paid_to_vendor_on: a.paidOn, p_description: a.description || null, p_notes: a.notes || null }));
+  },
 };
