@@ -56,10 +56,46 @@ select r.id, p.code from (values
   ('treasurer', 'fund.manage'), ('treasurer', 'journal.post'), ('treasurer', 'account.transfer'), ('treasurer', 'advance.manage'),
   ('treasurer', 'reconcile.manage'), ('treasurer', 'report.read'),
   ('auditor', 'report.read'),
-  ('admin', 'expense.approve'), ('admin', 'expense.approve_high'), ('admin', 'org.manage'), ('admin', 'event.manage'), ('admin', 'policy.manage'), ('admin', 'report.read'), ('admin', 'report.publish')
+  ('admin', 'expense.approve'), ('admin', 'expense.approve_high'), ('admin', 'org.manage'), ('admin', 'event.manage'), ('admin', 'policy.manage'), ('admin', 'report.read'), ('admin', 'report.publish'),
+
+  -- Nidhi v2.0: Admin/Treasurer powers
+  ('treasurer', 'donation.verify'), ('treasurer', 'expense.verify_d2v'), ('treasurer', 'expense.disburse'), ('treasurer', 'event.close'),
+  ('treasurer', 'category.manage'), ('treasurer', 'report.download'), ('treasurer', 'obo.submit'), ('treasurer', 'donor.info_read'),
+  ('treasurer', 'volunteer.activity_read'), ('treasurer', 'finance.detail_read'),
+  ('admin', 'donation.verify'), ('admin', 'expense.verify_d2v'), ('admin', 'expense.disburse'), ('admin', 'event.close'),
+  ('admin', 'category.manage'), ('admin', 'report.download'), ('admin', 'obo.submit'), ('admin', 'donor.info_read'),
+  ('admin', 'volunteer.activity_read'), ('admin', 'finance.detail_read'),
+  ('auditor', 'donor.info_read'), ('auditor', 'report.download'), ('auditor', 'finance.detail_read'), ('auditor', 'volunteer.activity_read')
 ) as v(role_name, code)
 join public.roles r on r.name = v.role_name
 join public.permissions p on p.code = v.code;
+
+-- Nidhi v2.0 role catalogue (spec 3.2). A person holds one persona and any number of these roles.
+insert into public.roles (name, description, is_system_admin) values
+  ('Donation Entry',            'Create donation records', false),
+  ('Expense Entry',             'Submit reimbursements and record direct vendor payments', false),
+  ('Sponsorship Management',    'Manage sponsorship records', false),
+  ('Receipt Upload',            'Upload supporting receipts and documents', false),
+  ('OBO Submission',            'Submit transactions on behalf of another person', false),
+  ('All Transaction Viewer',    'View broader transaction information', false),
+  ('Volunteer Activity Viewer', 'View volunteer activity summaries', false),
+  ('Financial Detail Viewer',   'View additional financial details', false),
+  ('Donor Information Viewer',  'View authorised donor details', false),
+  ('Report Downloader',         'Download financial reports as PDF', false);
+insert into public.role_permissions (role_id, permission_code)
+select r.id, v.code from (values
+  ('Donation Entry', 'donation.record'), ('Donation Entry', 'donor.read'), ('Donation Entry', 'donor.write'), ('Donation Entry', 'totals.read'),
+  ('Expense Entry', 'expense.submit'), ('Expense Entry', 'vendor.write'), ('Expense Entry', 'totals.read'),
+  ('Sponsorship Management', 'sponsorship.record'), ('Sponsorship Management', 'totals.read'),
+  ('Receipt Upload', 'proof.upload'),
+  ('OBO Submission', 'obo.submit'),
+  ('All Transaction Viewer', 'money.read_all'),
+  ('Volunteer Activity Viewer', 'volunteer.activity_read'),
+  ('Financial Detail Viewer', 'finance.detail_read'),
+  ('Donor Information Viewer', 'donor.info_read'), ('Donor Information Viewer', 'donor.read'),
+  ('Report Downloader', 'report.read'), ('Report Downloader', 'report.download')
+) as v(role_name, code)
+join public.roles r on r.name = v.role_name;
 
 insert into public.settings (key, value, description, is_public) values
   ('org.name',        '"Parbon Sanskritik Samity"', 'Organisation name', true),

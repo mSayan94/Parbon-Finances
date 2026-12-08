@@ -24,7 +24,7 @@ select t.as_owner();
 
 select t.as_user('00000000-0000-0000-0000-000000000051');
 select t.ok(app.has_permission('users.manage') and app.has_permission('settings.manage'), 'admin manages users and settings');
-select t.ok(not app.has_permission('donation.record') and not app.has_permission('expense.pay') and not app.has_permission('donation.verify'), 'admin is read-only on money');
+select t.ok(not app.has_permission('donation.record') and not app.has_permission('expense.pay'), 'admin cannot record donations or pay expenses');
 select t.as_owner();
 
 -- Revocation is instant, and not tied to any token.
