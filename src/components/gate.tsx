@@ -6,6 +6,7 @@ import { useSession } from '@/lib/session';
 import { Shell } from './shell';
 import { Skeleton } from './ui';
 import { t } from '@/lib/i18n';
+import { AccessRequestPanel } from './access-request';
 
 export function Gate({ children }: { children: ReactNode }) {
   const s = useSession(); const r = useRouter();
@@ -37,9 +38,10 @@ function Splash({ orgMissing }: { orgMissing?: boolean }) {
     <div className="mx-auto max-w-md p-6 pt-24">
       <div className="mb-6 text-center text-3xl font-extrabold text-primary">নিধি</div>
       {orgMissing && s.status === 'in' && s.orgs.length === 0
-        ? <p className="rounded-2xl bg-warnbg p-4 text-sm text-warn">Your account is not a member of any organisation yet. Ask an admin to invite you.
+        ? <p className="rounded-2xl bg-warnbg p-4 text-sm text-warn">Your account is not a member of any organisation yet. Ask an admin to invite you, or request access below.
             <button onClick={s.signOut} className="mt-3 block font-semibold underline">Sign out</button></p>
         : <><Skeleton className="h-24" /><Skeleton className="mt-3 h-24" /></>}
+      {orgMissing && s.status === 'in' && s.orgs.length === 0 && <AccessRequestPanel />}
     </div>
   );
 }

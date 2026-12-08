@@ -14,6 +14,7 @@ import { useToast } from '@/components/form';
 import { StatusPill } from '@/components/ui';
 import { ActivityList, AlertList, AttentionList, HealthBox, KpiCard } from '@/components/home/sections';
 import { useStatusLabel } from '@/lib/queries';
+import { PersonaBand } from '@/components/home/persona-band';
 
 const Panel = ({ title, sub, right, children, flush, className }: { title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; flush?: boolean; className?: string }) => (
   <section className={`min-w-0 overflow-hidden rounded-[28px] border border-line bg-surface shadow-[var(--shadow)] ${className ?? ''}`}>
@@ -50,6 +51,7 @@ export default function Home() {
   return (
     <div ref={capture} className="stagger grid min-w-0 gap-6 bg-bg xl:grid-cols-12 [&>*]:min-w-0 xl:[&>*]:col-span-12">
       <div data-no-capture className="-mb-2 flex justify-end"><button type="button" onClick={share} disabled={sharing} className="m3-state flex h-10 items-center gap-1.5 rounded-ctl bg-oat px-4 text-xs font-semibold"><Icon name="upload_file" size={16} />{sharing ? '…' : 'Share'}</button></div>
+      <PersonaBand />
       {persona === 'viewer' && <div className="flex items-center gap-3 rounded-[20px] border border-line bg-pcont p-4 text-onpcont"><Icon name="verified_user" filled /><div className="text-sm"><div className="font-semibold">Verified transparency summary</div><div className="text-xs opacity-80">You can see how the community's money is held and used. Nothing here can be changed.</div></div></div>}
 
       {persona === 'contributor' && mine.length > 0 && (

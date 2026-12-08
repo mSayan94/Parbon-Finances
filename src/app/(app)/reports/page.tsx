@@ -6,16 +6,16 @@ import { data } from '@/lib/data';
 import { useSession } from '@/lib/session';
 import { monthLabel } from '@/lib/format';
 import { downloadCsv } from '@/lib/csv';
-import { useTab, useToday } from '@/lib/queries';
+import { useLookup, useTab, useToday } from '@/lib/queries';
 import { Card, CardTitle, Empty, ErrorBox, PageTitle, Pill, Skeleton, Stat } from '@/components/ui';
 import { Bars, Donut, TrendArea } from '@/components/charts-lazy';
 import { DateInput } from '@/components/form';
 import { useState } from 'react';
 
 // Balance sheet and trial balance are accounting views; the treasurer chose to hide them from the menu (the data stays).
-const TABS = ['cash', 'ie', 'events', 'payables', 'restricted', 'yoy', 'integrity'] as const;
+const TABS = ['cash', 'ie', 'events', 'payables', 'restricted', 'yoy', 'liability', 'flags', 'volunteers', 'integrity'] as const;
 type Tab = (typeof TABS)[number] | 'bs' | 'tb';
-const NAMES: Record<Tab, string> = { cash: 'Cash flow', ie: 'Income & expenditure', bs: 'Balance sheet', events: 'By event', payables: 'Payables', restricted: 'Restricted funds', yoy: 'Year on year', tb: 'Trial balance', integrity: 'Books check' };
+const NAMES: Record<Tab, string> = { cash: 'Cash flow', ie: 'Income & expenditure', bs: 'Balance sheet', events: 'By event', payables: 'Payables', restricted: 'Restricted funds', yoy: 'Year on year', liability: 'Reimbursements owed', flags: 'Exceptions', volunteers: 'Volunteer activity', tb: 'Trial balance', integrity: 'Books check' };
 
 function Table({ head, rows, foot, right = [] }: { head: string[]; rows: ReactNode[][]; foot?: ReactNode[]; right?: number[] }) {
   const al = (i: number) => (right.includes(i) ? 'text-right tabular-nums' : 'text-left');
@@ -31,13 +31,13 @@ const Actions = ({ onCsv }: { onCsv?: () => void }) => (
 );
 
 export default function Reports() {
-  const s = useSession(); const [tab, setTab] = useTab<Tab>('cash', TABS); const m = s.money; const y = s.year!; const org = s.org!.id; const today = useToday(); const [asOf, setAsOf] = useState(today);
+  const s = useSession(); const [tab, setTab] = useTab<Tab>('cash', TABS); const m = s.money; const y = s.year!; const org = s.org!.id; const today = useToday(); const members = useLookup('members'); const [asOf, setAsOf] = useState(today);
   const run = <T,>(key: string, fn: () => Promise<T>, enabled = true) => useQuery({ queryKey: ['rep', org, key, y.id], queryFn: fn, enabled: enabled && tab === (key as Tab) }); // eslint-disable-line react-hooks/rules-of-hooks
   const cash = run('cash', () => data.cashFlow(y.id)); const ie = run('ie', () => data.incomeExpenditure(y.id)); const bs = useQuery({ queryKey: ['rep', org, 'bs', asOf], queryFn: () => data.balanceSheet(asOf), enabled: tab === 'bs' });
   const ev = run('events', () => data.eventSummary(y.id)); const pay = run('payables', () => data.payablesReport(y.id)); const rf = run('restricted', data.restricted);
-  const yoy = run('yoy', data.yearOnYear); const tb = run('tb', data.trialBalance); const ig = run('integrity', data.booksIntegrity);
+  const liab = run('liability', data.reimbursementLiability); const flg = run('flags', () => data.flagsAll(y.id)); const vol = run('volunteers', () => data.volunteerActivity(y.id)); const yoy = run('yoy', data.yearOnYear); const tb = run('tb', data.trialBalance); const ig = run('integrity', data.booksIntegrity);
   if (!s.can('report.read')) return <PageTitle title="Reports" sub="You do not have permission to view reports." />;
-  const err = [cash, ie, bs, ev, pay, rf, yoy, tb, ig].find((q) => q.error)?.error;
+  const err = [cash, ie, bs, ev, pay, rf, yoy, tb, ig, liab, flg, vol].find((q) => q.error)?.error;
 
   return (
     <>
@@ -82,6 +82,13 @@ export default function Reports() {
       {tab === 'tb' && (!tb.data ? <Skeleton className="h-64" /> : <Card><CardTitle right={<Actions onCsv={() => downloadCsv('trial-balance.csv', ['Code', 'Name', 'Type', 'Debit', 'Credit'], tb.data!.map((r) => [r.code, r.name, r.type, r.debit_total, r.credit_total]))} />}>Trial balance</CardTitle>
         <Table head={['Code', 'Account', 'Debit', 'Credit']} right={[2, 3]} rows={tb.data.map((r) => [r.code, r.name, m.full(r.debit_total), m.full(r.credit_total)])}
           foot={['', 'Total', m.full(tb.data.reduce((a, r) => a + Number(r.debit_total), 0)), m.full(tb.data.reduce((a, r) => a + Number(r.credit_total), 0))]} /></Card>)}
+
+      {(tab === 'liability' || tab === 'flags') && (() => { const q = tab === 'liability' ? liab : flg; const rows = (q.data ?? []) as Record<string, unknown>[];
+        if (!q.data) return <Skeleton className="h-40" />; const cols = rows[0] ? Object.keys(rows[0]).filter((k) => !k.endsWith('_id') && k !== 'organisation_id') : [];
+        return <Card><CardTitle right={<Actions onCsv={() => downloadCsv(`${tab}.csv`, cols, rows.map((r) => cols.map((c) => String(r[c] ?? ''))))} />}>{NAMES[tab]}</CardTitle>
+          {rows.length === 0 ? <p className="text-sm text-muted">Nothing to show.</p> : <Table head={cols.map((c) => c.replace(/_/g, ' '))} rows={rows.map((r) => cols.map((c) => (typeof r[c] === 'number' ? m.full(r[c] as number) : String(r[c] ?? ''))))} />}</Card>; })()}
+      {tab === 'volunteers' && (!vol.data ? <Skeleton className="h-40" /> : <Card><CardTitle right={<Actions onCsv={() => downloadCsv('volunteer-activity.csv', ['Person', 'Donations', 'Donations amount', 'Validated', 'Pending', 'Expenses', 'Expenses amount'], vol.data!.map((r) => [members.name(r.user_id), r.donations, r.donations_amount, r.validated, r.pending, r.expenses, r.expenses_amount]))} />}>{NAMES.volunteers}</CardTitle>
+        <Table head={['Person', 'Donations', 'Amount', 'Validated', 'Pending', 'Expenses', 'Amount']} right={[1, 2, 3, 4, 5, 6]} rows={vol.data.map((r) => [members.name(r.user_id), r.donations, m.full(r.donations_amount), r.validated, r.pending, r.expenses, m.full(r.expenses_amount)])} /></Card>)}
 
       {tab === 'integrity' && (!ig.data ? <Skeleton className="h-40" /> : <Card><CardTitle>Do the books add up?</CardTitle><p className="mb-3 text-sm text-muted">Checks that the ledger agrees with the cash book. All should pass.</p>
         <ul className="divide-y divide-line">{ig.data.map((r, i) => <li key={i} className="flex items-center justify-between py-2 text-sm"><span>{r.check_code.replace(/_/g, ' ')}{r.subject ? ` · ${r.subject}` : ''}</span><Pill tone={r.ok ? 'good' : 'bad'}>{r.ok ? 'OK' : 'Check'}</Pill></li>)}</ul></Card>)}

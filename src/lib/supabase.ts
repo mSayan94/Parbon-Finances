@@ -11,7 +11,7 @@ export const getActiveOrg = () => activeOrg;
  *  So nothing may be written while it is on. Reads and the read-only functions below go through; everything else is refused here. */
 let readOnlyView = false;
 export const setReadOnlyView = (on: boolean) => { readOnlyView = on; };
-export const READ_ONLY_RPC = new Set(['balance_sheet', 'cash_flow', 'dashboard_totals', 'find_duplicate_expenses', 'income_expenditure', 'my_pending_work', 'my_persona', 'my_action_items', 'volunteer_activity', 'global_search', 'event_closing_summary', 'my_permissions', 'suggest_matches', 'verify_audit_chain', 'year_on_year', 'log_event']);
+export const READ_ONLY_RPC = new Set(['list_joinable_organisations', 'my_access_requests', 'org_members_directory', 'balance_sheet', 'cash_flow', 'dashboard_totals', 'find_duplicate_expenses', 'income_expenditure', 'my_pending_work', 'my_persona', 'my_action_items', 'volunteer_activity', 'global_search', 'event_closing_summary', 'my_permissions', 'suggest_matches', 'verify_audit_chain', 'year_on_year', 'log_event']);
 export const VIEW_AS_MESSAGE = 'You are viewing as another user (read only). Exit that view to make changes.';
 export function blockedInViewAs(method: string, url: string): boolean {
   if (!readOnlyView || method === 'GET' || method === 'HEAD') return false;

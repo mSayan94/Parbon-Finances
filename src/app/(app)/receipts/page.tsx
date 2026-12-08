@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -40,7 +41,8 @@ export default function Receipts() {
     <>
       <PageTitle title="Receipts" sub={s.year?.label} right={<div className="flex gap-2">
         {s.can('donation.record') && <Link href="/receipts/new/" className="rounded-2xl bg-primary px-4 py-2.5 text-sm font-semibold text-onprimary shadow-[var(--glow)]">Donation</Link>}
-        {s.can('sponsorship.record') && <Link href="/receipts/sponsor-payment/" className="rounded-2xl bg-alt px-4 py-2.5 text-sm font-semibold">Sponsor payment</Link>}</div>} />
+        {s.can('sponsorship.record') && <Link href="/receipts/sponsor-payment/" className="rounded-2xl bg-alt px-4 py-2.5 text-sm font-semibold">Sponsor payment</Link>}
+        {s.can('sponsorship.record') && <Link href="/receipts/vendor-sponsorship/" className="rounded-2xl bg-alt px-4 py-2.5 text-sm font-semibold">{t.vendorSponsor.link}</Link>}</div>} />
       <div className="mb-4 grid grid-cols-3 gap-3"><Stat label="Received this year" value={m.full(totalIn)} tone="good" />
         <Stat label="Promised by donors" value={m.full((pledges.data ?? []).reduce((a, p) => a + Number(p.committed_amount), 0))} />
         <Stat label="Sponsors outstanding" value={m.full((sps.data ?? []).reduce((a, p) => a + Number(p.outstanding), 0))} tone="warn" /></div>
