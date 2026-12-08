@@ -12,8 +12,9 @@ import { Bars, Donut, TrendArea } from '@/components/charts-lazy';
 import { DateInput } from '@/components/form';
 import { useState } from 'react';
 
-const TABS = ['cash', 'ie', 'bs', 'events', 'payables', 'restricted', 'yoy', 'tb', 'integrity'] as const;
-type Tab = (typeof TABS)[number];
+// Balance sheet and trial balance are accounting views; the treasurer chose to hide them from the menu (the data stays).
+const TABS = ['cash', 'ie', 'events', 'payables', 'restricted', 'yoy', 'integrity'] as const;
+type Tab = (typeof TABS)[number] | 'bs' | 'tb';
 const NAMES: Record<Tab, string> = { cash: 'Cash flow', ie: 'Income & expenditure', bs: 'Balance sheet', events: 'By event', payables: 'Payables', restricted: 'Restricted funds', yoy: 'Year on year', tb: 'Trial balance', integrity: 'Books check' };
 
 function Table({ head, rows, foot, right = [] }: { head: string[]; rows: ReactNode[][]; foot?: ReactNode[]; right?: number[] }) {

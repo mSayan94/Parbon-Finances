@@ -10,14 +10,14 @@ import { Button, DateInput, Field, Modal, MoneyInput, ReasonDialog, Select, Text
 export function Years() {
   const s = useSession(); const m = s.money; const label = useStatusLabel(); const accounts = useLookup('accounts'); const y = s.year!;
   const cf = useQuery({ queryKey: ['carry', s.org?.id, y.id], queryFn: () => data.carryForward(y.id) });
-  const [dlg, setDlg] = useState<null | 'open' | 'close' | 'reopen' | { opening: string }>(null);
+  const [dlg, setDlg] = useState<null | 'open' | 'close' | { opening: string }>(null);
   const sync = useAction(() => data.carryForwardSync(y.id), 'Opening balances updated from the previous year');
-  const close = useAction((note: string) => data.closeYear(y.id, note), 'Year closed'); const reopen = useAction((reason: string) => data.reopenYear(y.id, reason), 'Year reopened');
+  const close = useAction((note: string) => data.closeYear(y.id, note), 'Year closed');
   return (
     <>
       <Card className="mb-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-lg font-bold">{y.label}</div><div className="text-sm text-muted">{y.start_date} to {y.end_date}</div></div>
         <div className="flex items-center gap-2"><StatusPill status={y.status} label={label(y.status)} />{s.can('year.manage') && <Button tone="quiet" onClick={() => setDlg('open')}>Open a new year</Button>}
-          {y.status === 'open' && s.can('year.close') && <Button tone="quiet" onClick={() => setDlg('close')}>Close year</Button>}{y.status === 'closed' && s.can('year.reopen') && <Button tone="quiet" onClick={() => setDlg('reopen')}>Reopen</Button>}</div></div></Card>
+          {y.status === 'open' && s.can('year.close') && <Button tone="quiet" onClick={() => setDlg('close')}>Close year</Button>}</div></div></Card>
       <Card><CardTitle right={s.can('year.manage') && <button className="text-sm font-semibold text-primary" onClick={() => sync.mutate()}>Sync from previous year</button>}>Opening balances</CardTitle>
         <p className="mb-3 text-xs text-muted">A new year opens with the previous year&apos;s closing balance. If the previous year changes, use sync.</p>
         {!cf.data ? <Skeleton className="h-24" /> : <ul className="divide-y divide-line">{cf.data.map((r) => (
@@ -27,7 +27,7 @@ export function Years() {
       </Card>
       {dlg === 'open' && <OpenDialog onClose={() => setDlg(null)} />}
       {dlg === 'close' && <ReasonDialog title="Close this year" confirm="Close year" tone="primary" onClose={() => setDlg(null)} onSubmit={(n) => close.mutateAsync(n)} />}
-      {dlg === 'reopen' && <ReasonDialog title="Reopen this year" confirm="Reopen" onClose={() => setDlg(null)} onSubmit={(r) => reopen.mutateAsync(r)} />}
+      
       {typeof dlg === 'object' && dlg && <OpeningDialog accountId={dlg.opening} name={accounts.name(dlg.opening)} onClose={() => setDlg(null)} />}
     </>
   );

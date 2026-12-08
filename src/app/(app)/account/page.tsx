@@ -1,5 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { data } from '@/lib/data';
+import { t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { biometric } from '@/lib/biometric';
 import { enablePush, pushState, type PushState } from '@/lib/push';
@@ -18,6 +21,22 @@ const pushText: Record<PushState, string> = {
   on: 'On for this phone',
   denied: 'Blocked in your phone settings',
 };
+
+function NotificationPrefs() {
+  const s = useSession(); const qc = useQueryClient();
+  const prefs = useQuery({ queryKey: ['notif-prefs', s.org?.id], queryFn: data.notificationPrefs, enabled: !!s.org });
+  const critical = Array.isArray(s.settings['notifications.critical']) ? (s.settings['notifications.critical'] as string[]) : [];
+  const kinds = Object.keys(t.notifPrefs.kinds); const off = new Set((prefs.data ?? []).filter((p) => !p.enabled).map((p) => p.kind));
+  const toggle = async (kind: string, on: boolean) => { await data.setNotificationPref(kind, on); await qc.invalidateQueries({ queryKey: ['notif-prefs'] }); };
+  return (
+    <Card>
+      <CardTitle>{t.notifPrefs.title}</CardTitle><p className="mb-2 text-sm text-muted">{t.notifPrefs.sub}</p>
+      <ul className="divide-y divide-line">{kinds.map((k) => { const req = critical.includes(k); return (
+        <li key={k} className={row}><span className="font-medium">{t.notifPrefs.kinds[k]}{req && <span className="ml-2 text-xs text-muted">{t.notifPrefs.required}</span>}</span>
+          <input type="checkbox" className="h-5 w-5" aria-label={t.notifPrefs.kinds[k]} checked={req || !off.has(k)} disabled={req} onChange={(e) => void toggle(k, e.target.checked)} /></li>); })}</ul>
+    </Card>
+  );
+}
 
 export default function Account() {
   const s = useSession();
@@ -73,6 +92,7 @@ export default function Account() {
         </div>
         {msg && <p role="alert" className="mt-2 text-sm text-bad">{msg}</p>}
       </Card>
+      <NotificationPrefs />
       <ViewAsPicker />
       <button onClick={s.signOut} className="mt-4 rounded-xl bg-alt px-4 py-2 text-sm font-medium">Sign out</button>
     </>

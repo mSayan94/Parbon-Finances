@@ -6,13 +6,14 @@ import { useSession } from '@/lib/session';
 import { useLookup, useStatusLabel } from '@/lib/queries';
 import type { EventRow } from '@/lib/data/lookups';
 import { Card, Empty, Skeleton, Stat, StatusPill } from '@/components/ui';
+import { t } from '@/lib/i18n';
 import { Button, DateInput, Field, Modal, Select, TextArea, TextInput, useAction } from '@/components/form';
 
 const STATUSES = ['planned', 'active', 'completed', 'cancelled'];
 export function Events() {
   const s = useSession(); const m = s.money; const label = useStatusLabel(); const events = useLookup('events'); const types = useLookup('eventTypes');
   const sum = useQuery({ queryKey: ['eventsummary', s.org?.id, s.year?.id], queryFn: () => data.eventSummary(s.year!.id) });
-  const [edit, setEdit] = useState<EventRow | 'new' | null>(null);
+  const [edit, setEdit] = useState<EventRow | 'new' | null>(null); const [closing, setClosing] = useState<EventRow | null>(null);
   const rows = events.rows.filter((e) => e.year_id === s.year!.id); const by = new Map((sum.data ?? []).map((x) => [x.event_id, x]));
   return (
     <>
@@ -22,8 +23,10 @@ export function Events() {
         return (
           <Card key={e.id}><div className="flex items-start justify-between gap-3"><div><div className="font-semibold">{e.name}</div><div className="text-xs text-muted">{types.name(e.event_type_id)}{e.starts_on ? ` · ${e.starts_on}${e.ends_on ? ` to ${e.ends_on}` : ''}` : ''}</div></div><StatusPill status={e.status} label={label(e.status)} /></div>
             {x && <div className="mt-3 grid grid-cols-2 gap-2"><Stat label="Allocated" value={m.full(x.allocated)} /><Stat label="Sponsorship received" value={m.full(x.sponsorship_received)} tone="good" /><Stat label="Spent" value={m.full(x.spent)} /><Stat label="Billed, unpaid" value={m.full(x.committed)} tone="warn" /></div>}
-            {s.can('event.manage') && <button className="mt-3 text-sm font-semibold text-primary" onClick={() => setEdit(e)}>Edit</button>}</Card>);
+            {s.can('event.manage') && <button className="mt-3 text-sm font-semibold text-primary" onClick={() => setEdit(e)}>Edit</button>}
+            {s.can('event.close') && e.status === 'active' && <button className="mt-3 ml-4 text-sm font-semibold text-primary" onClick={() => setClosing(e)}>{t.closing.button}</button>}</Card>);
       })}</div>}
+      {closing && <CloseEventDialog event={closing} onClose={() => setClosing(null)} />}
       {edit && <EventDialog event={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </>
   );
@@ -40,6 +43,22 @@ function EventDialog({ event, onClose }: { event: EventRow | null; onClose: () =
         <Field label="Status"><Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} options={STATUSES.map((x) => ({ value: x, label: label(x) }))} /></Field>
         <Field label="Description"><TextArea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field></div>
       <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={onClose}>Cancel</Button><Button disabled={!f.name.trim() || act.isPending} onClick={() => act.mutate(undefined, { onSuccess: onClose })}>Save</Button></div>
+    </Modal>
+  );
+}
+
+function CloseEventDialog({ event, onClose }: { event: EventRow; onClose: () => void }) {
+  const s = useSession(); const [reason, setReason] = useState('');
+  const q = useQuery({ queryKey: ['closing', s.org?.id, event.id], queryFn: () => data.closingSummary(event.id) });
+  const act = useAction(() => data.finaliseEvent(event.id, reason.trim() || undefined), t.closing.done);
+  const rows = (q.data ?? []).filter((r) => r.n > 0); const blocked = rows.some((r) => t.closing.blocking.includes(r.item));
+  return (
+    <Modal title={`${t.closing.title}: ${event.name}`} onClose={onClose}>
+      {q.isLoading ? <Skeleton className="h-16" /> : <>
+        <p className="mb-2 text-sm text-muted">{rows.length === 0 ? t.closing.ready : t.closing.blocked}</p>
+        <ul className="divide-y divide-line">{rows.map((r) => <li key={r.item} className="flex justify-between py-2 text-sm"><span>{t.closing.items[r.item] ?? r.item}</span><span className="num">{r.n} • {s.money.full(r.amount)}</span></li>)}</ul>
+        <div className="mt-3"><Field label={t.closing.reason}><TextArea value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div></>}
+      <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={onClose}>Cancel</Button><Button disabled={q.isLoading || blocked || act.isPending} onClick={() => act.mutate(undefined, { onSuccess: onClose })}>{t.closing.confirm}</Button></div>
     </Modal>
   );
 }
