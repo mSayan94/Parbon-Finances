@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 import { type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Printer } from 'lucide-react';
@@ -29,6 +30,18 @@ const Actions = ({ onCsv }: { onCsv?: () => void }) => (
   <div className="no-print flex gap-2">{onCsv && <button onClick={onCsv} className="flex items-center gap-1 rounded-xl bg-alt px-3 py-1.5 text-sm font-medium"><Download size={14} />CSV</button>}
     <button onClick={() => window.print()} className="flex items-center gap-1 rounded-xl bg-alt px-3 py-1.5 text-sm font-medium"><Printer size={14} />Print</button></div>
 );
+
+/** The exceptions list grouped by type, ten rows each until opened up. Labels are wording; the rows come from the database. */
+function FlagGroups({ rows }: { rows: Record<string, unknown>[] }) {
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const groups = new Map<string, Record<string, unknown>[]>(); rows.forEach((r) => { const k = String(r.flag ?? ''); groups.set(k, [...(groups.get(k) ?? []), r]); });
+  return (
+    <div className="grid gap-5">{[...groups.entries()].map(([flag, list]) => (
+      <section key={flag}><h3 className="mb-1 flex items-center justify-between text-sm font-semibold">{t.flags.labels[flag] ?? flag.replace(/_/g, ' ')}<span className="num text-xs text-muted">{list.length}</span></h3>
+        <ul className="divide-y divide-line/60 text-sm">{(open[flag] ? list : list.slice(0, 10)).map((r, i) => <li key={i} className="flex justify-between gap-3 py-1.5"><span className="truncate">{String(r.doc_no ?? '') || String(r.detail ?? '')}</span>{r.doc_no ? <span className="truncate text-xs text-muted">{String(r.detail ?? '')}</span> : null}</li>)}</ul>
+        {list.length > 10 && <button type="button" className="mt-1 text-xs font-semibold text-primary" onClick={() => setOpen({ ...open, [flag]: !open[flag] })}>{open[flag] ? t.flags.showLess : t.flags.showAll}</button>}</section>))}</div>
+  );
+}
 
 export default function Reports() {
   const s = useSession(); const [tab, setTab] = useTab<Tab>('cash', TABS); const m = s.money; const y = s.year!; const org = s.org!.id; const today = useToday(); const members = useLookup('members'); const [asOf, setAsOf] = useState(today);
@@ -86,7 +99,7 @@ export default function Reports() {
       {(tab === 'liability' || tab === 'flags') && (() => { const q = tab === 'liability' ? liab : flg; const rows = (q.data ?? []) as Record<string, unknown>[];
         if (!q.data) return <Skeleton className="h-40" />; const cols = rows[0] ? Object.keys(rows[0]).filter((k) => !k.endsWith('_id') && k !== 'organisation_id') : [];
         return <Card><CardTitle right={<Actions onCsv={() => downloadCsv(`${tab}.csv`, cols, rows.map((r) => cols.map((c) => String(r[c] ?? ''))))} />}>{NAMES[tab]}</CardTitle>
-          {rows.length === 0 ? <p className="text-sm text-muted">Nothing to show.</p> : <Table head={cols.map((c) => c.replace(/_/g, ' '))} rows={rows.map((r) => cols.map((c) => (typeof r[c] === 'number' ? m.full(r[c] as number) : String(r[c] ?? ''))))} />}</Card>; })()}
+          {rows.length === 0 ? <p className="text-sm text-muted">Nothing to show.</p> : tab === 'flags' ? <FlagGroups rows={rows} /> : <Table head={cols.map((c) => c.replace(/_/g, ' '))} rows={rows.map((r) => cols.map((c) => (typeof r[c] === 'number' ? m.full(r[c] as number) : String(r[c] ?? ''))))} />}</Card>; })()}
       {tab === 'volunteers' && (!vol.data ? <Skeleton className="h-40" /> : <Card><CardTitle right={<Actions onCsv={() => downloadCsv('volunteer-activity.csv', ['Person', 'Donations', 'Donations amount', 'Validated', 'Pending', 'Expenses', 'Expenses amount'], vol.data!.map((r) => [members.name(r.user_id), r.donations, r.donations_amount, r.validated, r.pending, r.expenses, r.expenses_amount]))} />}>{NAMES.volunteers}</CardTitle>
         <Table head={['Person', 'Donations', 'Amount', 'Validated', 'Pending', 'Expenses', 'Amount']} right={[1, 2, 3, 4, 5, 6]} rows={vol.data.map((r) => [members.name(r.user_id), r.donations, m.full(r.donations_amount), r.validated, r.pending, r.expenses, m.full(r.expenses_amount)])} /></Card>)}
 

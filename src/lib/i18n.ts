@@ -7,6 +7,7 @@ export const en = {
   activity: { title: 'My Activity', sub: 'What you have recorded this year', donations: 'Donations recorded', validated: 'Validated', pending: 'Waiting for validation', expenses: 'Expenses submitted', volunteers: 'Volunteers', none: 'Nothing recorded yet' },
   resubmit: { button: 'Correct and resubmit', title: 'Correct and resubmit', done: 'Resubmitted' },
   actBudget: { button: 'Activity budgets', title: 'Activity budgets', activity: 'Activity', suggested: 'Suggested', approved: 'Approved', suggest: 'Suggest', publish: 'Publish', reason: 'Reason for the change', none: 'No activities yet', saved: 'Saved' },
+  flags: { showAll: 'Show all', showLess: 'Show fewer', labels: { no_bill: 'Expenses with no bill', needs_review: 'Imported with a guessed value, needs review', overpaid: 'Received more than promised', over_budget: 'Spent more than budget' } as Record<string, string> },
   activate: { button: 'Activate event', done: 'Event is now active' },
   closing: { button: 'Close event', title: 'Close this event', blocked: 'Resolve these before closing', ready: 'Nothing is open. The event can be closed.', reason: 'Note (optional)', confirm: 'Close event', done: 'Event closed',
     items: { pending_donations: 'Donations waiting for validation', pending_expenses: 'Expenses not yet approved', pending_reimbursements: 'Reimbursements not yet settled', cash_handovers_pending: 'Cash handovers not reconciled', payables: 'Bills still unpaid' } as Record<string, string>,
