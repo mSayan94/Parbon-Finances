@@ -64,3 +64,17 @@ test('claims: a direct vendor payment needs its own permission, expense entry al
   await mock(page, ['totals.read', 'expense.d2v_submit']); await page.goto('/claims/?tab=d2v');
   await expect(page.getByRole('button', { name: 'Record a direct payment' })).toBeVisible();
 });
+
+test('home: a direct vendor payment tile appears only with the D2V permission, and opens the form', async ({ page }) => {
+  await mock(page, ['totals.read', 'expense.submit']); await page.goto('/home/');
+  await expect(page.getByRole('link', { name: 'Vendor paid' })).toHaveCount(0);
+  await mock(page, ['totals.read', 'expense.d2v_submit']); await page.goto('/home/');
+  await page.getByRole('link', { name: 'Vendor paid' }).first().click();
+  await expect(page.getByRole('dialog')).toContainText('Record a direct payment');
+});
+
+test('home: without the totals permission no fund balance is shown', async ({ page }) => {
+  await mock(page, ['expense.submit']); await page.goto('/home/');
+  await expect(page.getByText('Actual money held')).toHaveCount(0);
+  await expect(page.getByText('Fund totals are shown to people with the financial overview role.')).toBeVisible();
+});

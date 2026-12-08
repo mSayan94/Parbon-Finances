@@ -29,10 +29,10 @@ where not exists (select 1 from public.roles r where r.organisation_id = :org::u
 
 insert into public.role_permissions (role_id, permission_code)
 select r.id, v.code from (values
-  ('Donation Manager', 'donation.record'), ('Donation Manager', 'donor.read'), ('Donation Manager', 'donor.write'), ('Donation Manager', 'proof.upload'), ('Donation Manager', 'totals.read'),
-  ('Sponsorship Manager', 'sponsorship.record'), ('Sponsorship Manager', 'proof.upload'), ('Sponsorship Manager', 'totals.read'),
-  ('Expense Manager', 'expense.submit'), ('Expense Manager', 'vendor.write'), ('Expense Manager', 'proof.upload'), ('Expense Manager', 'totals.read'),
-  ('Direct Vendor Payment Submitter', 'expense.d2v_submit'), ('Direct Vendor Payment Submitter', 'proof.upload'), ('Direct Vendor Payment Submitter', 'totals.read'),
+  ('Donation Manager', 'donation.record'), ('Donation Manager', 'donor.read'), ('Donation Manager', 'donor.write'), ('Donation Manager', 'proof.upload'),
+  ('Sponsorship Manager', 'sponsorship.record'), ('Sponsorship Manager', 'proof.upload'),
+  ('Expense Manager', 'expense.submit'), ('Expense Manager', 'vendor.write'), ('Expense Manager', 'proof.upload'),
+  ('Direct Vendor Payment Submitter', 'expense.d2v_submit'), ('Direct Vendor Payment Submitter', 'proof.upload'),
   ('OBO Submitter', 'obo.submit'),
   ('Financial Overview Viewer', 'totals.read'), ('Financial Overview Viewer', 'report.read'),
   ('Transaction Viewer', 'money.read_all'),
@@ -49,3 +49,8 @@ on conflict do nothing;
 select r.name, r.is_active, count(rp.permission_code) as permissions
 from public.roles r left join public.role_permissions rp on rp.role_id = r.id
 where r.organisation_id = :org::uuid group by r.name, r.is_active order by r.is_active desc, r.name;
+
+-- Entry roles no longer carry totals.read: fund totals are seen only by Financial Overview Viewer, Reader and Administrator.
+delete from public.role_permissions rp using public.roles r
+where rp.role_id = r.id and r.organisation_id = :org::uuid and rp.permission_code = 'totals.read'
+  and r.name in ('Donation Manager', 'Sponsorship Manager', 'Expense Manager', 'Direct Vendor Payment Submitter');

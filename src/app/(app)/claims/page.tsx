@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { data } from '@/lib/data';
 import { uploadProof } from '@/lib/data/proof';
@@ -13,6 +13,9 @@ import { emptyProof, ProofPicker, type ProofChoice } from '@/components/proof';
 const TABS = ['reimbursements', 'd2v'] as const;
 export default function Claims() {
   const s = useSession(); const [tab, setTab] = useTab<(typeof TABS)[number]>('reimbursements', TABS); const [form, setForm] = useState(false);
+  // Arriving from the Home tile (?new=1) opens the direct payment form straight away.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('new') === '1' && s.can('expense.d2v_submit')) setForm(true); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <>
       <PageTitle title={t.claims.title} sub={t.claims.sub} right={s.can(tab === 'd2v' ? 'expense.d2v_submit' : 'expense.submit') ? <Button onClick={() => setForm(true)}>{tab === 'd2v' ? t.claims.newD2v : t.claims.newReimb}</Button> : undefined} />
@@ -58,6 +61,8 @@ function D2v() {
   const resub = useAction((a: { id: string; description: string; amount: number; categoryId: string; vendorId: string | null }) => data.resubmitExpense(a), t.resubmit.done);
   const q = useQuery({ queryKey: ['d2v', s.org?.id, s.year?.id], queryFn: () => data.d2vPending(s.year!.id), enabled: !!s.year });
   const verify = useAction((id: string) => data.verifyD2v(id), t.claims.done);
+  const [ov, setOv] = useState<{ id: string; amount: string; reason: string } | null>(null);
+  const override = useAction((a: { id: string; amount: number; reason: string }) => data.overrideD2vAmount(a.id, a.amount, a.reason), t.claims.done);
   const back = useAction(({ id, reason }: { id: string; reason: string }) => data.returnExpense(id, reason), t.claims.done);
   if (q.isLoading) return <Skeleton className="h-24" />; if (q.error) return <ErrorBox error={q.error} />;
   const rows = q.data ?? []; if (rows.length === 0) return <Empty title={t.claims.none} />;
@@ -68,7 +73,9 @@ function D2v() {
         <li key={e.id}><Card className="flex flex-wrap items-center gap-3"><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{e.description}</div><div className="text-xs text-muted">{[e.doc_no, vendors.name(e.vendor_id), members.name(e.requested_by), e.bill_date].filter(Boolean).join(' • ')}</div></div>
           <span className="num text-base">{m.full(e.bill_amount)}</span><Pill tone={e.status === 'returned' ? 'bad' : 'warn'}>{e.status.replace('_', ' ')}</Pill>
           {e.status === 'returned' && e.requested_by === s.session?.user.id && <Button onClick={() => setFix({ id: e.id, description: e.description, amount: String(e.bill_amount), categoryId: e.category_id, vendorId: e.vendor_id })}>{t.resubmit.button}</Button>}
-          {canVerify && e.status === 'pending_verification' && e.requested_by !== s.session?.user.id && <><Button disabled={verify.isPending} onClick={() => verify.mutate(e.id)}>{t.claims.verify}</Button><Button tone="quiet" onClick={() => setRet(e.id)}>{t.claims.return}</Button></>}</Card></li>))}</ul>
+          {canVerify && e.status === 'pending_verification' && e.requested_by !== s.session?.user.id && <><Button disabled={verify.isPending} onClick={() => verify.mutate(e.id)}>{t.claims.verify}</Button><Button tone="quiet" onClick={() => setRet(e.id)}>{t.claims.return}</Button><Button tone="quiet" onClick={() => setOv({ id: e.id, amount: String(e.bill_amount), reason: '' })}>{t.claims.changeAmount}</Button></>}</Card></li>))}</ul>
+      {ov && <Modal title={t.claims.changeAmountTitle} onClose={() => setOv(null)}><div className="grid gap-3"><Field label={t.claims.amountBill}><MoneyInput value={ov.amount} onChange={(e) => setOv({ ...ov, amount: e.target.value })} /></Field><Field label="Reason"><TextInput value={ov.reason} onChange={(e) => setOv({ ...ov, reason: e.target.value })} /></Field></div>
+        <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={() => setOv(null)}>Cancel</Button><Button disabled={parseAmount(ov.amount) === null || !ov.reason.trim() || override.isPending} onClick={() => override.mutate({ id: ov.id, amount: parseAmount(ov.amount)!, reason: ov.reason.trim() }, { onSuccess: () => setOv(null) })}>Save</Button></div></Modal>}
       {ret && <ReasonDialog title={t.claims.returnTitle} confirm={t.claims.return} onClose={() => setRet(null)} onSubmit={(reason) => back.mutateAsync({ id: ret, reason })} />}
       {fix && <Modal title={t.resubmit.title} onClose={() => setFix(null)}><div className="grid gap-3"><Field label={t.claims.description}><TextInput value={fix.description} onChange={(e) => setFix({ ...fix, description: e.target.value })} /></Field><Field label={t.claims.amountBill}><MoneyInput value={fix.amount} onChange={(e) => setFix({ ...fix, amount: e.target.value })} /></Field></div>
         <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={() => setFix(null)}>Cancel</Button><Button disabled={parseAmount(fix.amount) === null || !fix.description.trim() || resub.isPending} onClick={() => resub.mutate({ id: fix.id, description: fix.description.trim(), amount: parseAmount(fix.amount)!, categoryId: fix.categoryId, vendorId: fix.vendorId }, { onSuccess: () => setFix(null) })}>{t.resubmit.button}</Button></div></Modal>}

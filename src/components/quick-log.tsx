@@ -33,7 +33,7 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
 
   const modes = useLookup('modes'); const accounts = useLookup('accounts'); const cats = useLookup('expenseCategories'); const vendors = useLookup('vendors');
   const events = useLookup('events'); const donors = useLookup('donors'); const sponsors = useLookup('sponsors'); const kinds = useLookup('proofKinds'); const rules = useProofRules();
-  const blank = { amount: '', title: '', vendor: '', newVendor: '', invoice: '', event: '', category: '', unplanned: false, reason: '', donor: '', sponsor: '', mode: '', txn: '', who: 'donor' as 'donor' | 'sponsor' };
+  const blank = { amount: '', title: '', vendor: '', newVendor: '', invoice: '', event: '', category: '', unplanned: false, reason: '', donor: '', sponsor: '', mode: '', txn: '', who: 'donor' as 'donor' | 'sponsor', restricted: false, restrictionNote: '', solicitor: '' };
   const [f, setF] = useState(blank); const [proof, setProof] = useState<ProofChoice>(emptyProof); const [err, setErr] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) => setF((x) => ({ ...x, [k]: v }));
   useEffect(() => { if (!open) { const t = setTimeout(() => { setF(blank); setProof(emptyProof); setErr({}); setBusy(false); }, 300); return () => clearTimeout(t); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
@@ -72,9 +72,9 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
         const id = await data.recordDonation({ yearId: s.year!.id, donorId: f.donor, amount: amount!, modeId, receivedOn: today, txnRef: f.txn, notes: f.title, proof: up });
         toast(`${m.full(amount)} received`, 'good', s.can('donation.void') ? { undo: async () => { try { await data.voidDonation(id, 'Undone straight after recording'); toast('Donation voided'); void qc.invalidateQueries(); } catch (x) { toast(x instanceof Error ? x.message : 'Could not undo', 'bad'); } } } : undefined);
       } else {
-        if (f.who === 'donor' && !f.donor) e.donor = 'Choose a donor'; if (f.who === 'sponsor' && !f.sponsor) e.sponsor = 'Choose a sponsor';
+        if (f.who === 'donor' && f.restricted && !f.restrictionNote.trim()) e.restrictionNote = 'Say what the money is restricted to'; if (f.who === 'donor' && !f.donor) e.donor = 'Choose a donor'; if (f.who === 'sponsor' && !f.sponsor) e.sponsor = 'Choose a sponsor';
         if (fail(e)) { setBusy(false); return; }
-        if (f.who === 'donor') await data.setPledge(s.year!.id, f.donor, amount!); else await data.createSponsorship({ yearId: s.year!.id, sponsorId: f.sponsor, committed: amount!, eventId: f.event || null });
+        if (f.who === 'donor' && (f.restricted || f.solicitor.trim())) await data.createCommitment({ yearId: s.year!.id, donorId: f.donor, committed: amount!, restricted: f.restricted, restrictionNote: f.restrictionNote.trim(), solicitorName: f.solicitor }); else if (f.who === 'donor') await data.setPledge(s.year!.id, f.donor, amount!); else await data.createSponsorship({ yearId: s.year!.id, sponsorId: f.sponsor, committed: amount!, eventId: f.event || null });
         toast(`${m.full(amount)} promised`);
       }
       void qc.invalidateQueries(); onClose();
@@ -138,6 +138,10 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
               ? <OSelect label="Donor" required placeholder="Choose a donor" value={f.donor} onChange={(v) => set('donor', v)} error={err.donor} options={donors.rows.filter((d) => d.is_active).map((d) => ({ value: d.id, label: d.full_name }))} />
               : <><OSelect label="Sponsor" required placeholder="Choose a sponsor" value={f.sponsor} onChange={(v) => set('sponsor', v)} error={err.sponsor} options={sponsors.rows.filter((d) => d.is_active).map((d) => ({ value: d.id, label: d.name }))} />
                 {yearEvents.length > 0 && <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Event</span><div className="flex flex-wrap gap-1.5"><Chip on={f.event === ''} onClick={() => set('event', '')}>None</Chip>{yearEvents.map((e) => <Chip key={e.id} on={f.event === e.id} onClick={() => set('event', e.id)}>{e.name}</Chip>)}</div></div>}</>}
+            {f.who === 'donor' && <>
+              <OField label="Collected by (optional)" value={f.solicitor} onChange={(v) => set('solicitor', v)} />
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-alt p-3"><span className="text-sm font-medium">Restricted to a purpose</span><Switch checked={f.restricted} onChange={(v) => set('restricted', v)} label="Restricted to a purpose" /></div>
+              {f.restricted && <OField label="Restricted to" required value={f.restrictionNote} onChange={(v) => set('restrictionNote', v)} error={err.restrictionNote} />}</>}
             <p className="rounded-2xl bg-alt p-3 text-xs text-muted">A promise is not money yet. It is counted under what is still to collect until a payment arrives.</p>
           </>}
 

@@ -163,7 +163,7 @@ test('share: the dashboard is saved as a PNG, with the Share button itself left 
 test('view as: an admin previews another user read-only, and can exit', async ({ page }) => {
   await mock(page, [...FULL, 'users.manage']); await page.goto('/account/');
   await page.getByRole('button', { name: 'View as Other Person' }).click();
-  await expect(page.getByRole('status')).toContainText('Viewing as Other Person (Role Two) · read only');
+  await expect(page.getByRole('status')).toContainText(/Viewing as Other Person \((Treasurer|Volunteer|Member \/ Auditor)\) · read only/);
   await page.goto('/home/'); await expect(page.getByRole('status')).toBeVisible(); // survives moving around and reloading
   await expect(page.getByRole('link', { name: /Approvals/ })).toHaveCount(0); // that user cannot approve
   await page.getByRole('button', { name: 'Exit' }).click(); await expect(page.getByRole('status')).toHaveCount(0);
@@ -172,7 +172,7 @@ test('view as: an admin previews another user read-only, and can exit', async ({
 
 test('view as: one dropdown switches roles, for the person named in settings only', async ({ page }) => {
   await mock(page, [...FULL, 'users.manage']); await page.goto('/home/');
-  await page.getByRole('button', { name: 'View as' }).click(); await page.getByRole('option', { name: /Role Two · Desktop view/ }).click(); await expect(page.getByRole('status')).toContainText('read only');
+  await page.getByRole('button', { name: 'View as' }).click(); await page.getByRole('option', { name: /(Treasurer|Volunteer|Member \/ Auditor) · Desktop view/ }).first().click(); await expect(page.getByRole('status')).toContainText('read only');
   await page.getByRole('button', { name: 'View as' }).click(); await page.getByRole('option', { name: /Me · Desktop view/ }).click(); await expect(page.getByRole('status')).toHaveCount(0);
 });
 

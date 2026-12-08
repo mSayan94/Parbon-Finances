@@ -106,3 +106,8 @@ Requirements baseline: "Nidhi - Final Business Requirements and UI UX Specificat
 - Primary Treasurer is a designation on one Administrator, not a role (max 3 active administrators, exactly 1 primary, transferable by the primary).
 - Dev data moved on 2026-12-08: "Admin / Treasurer" renamed Administrator in place (its three holders keep it); "Volunteer" and "Member / Auditor" roles switched off (not deleted) and their holders given the catalogue roles. Direct Vendor Payment Submitter is not granted by default; add it to people who record vendor payments.
 - The older lowercase test roles in `seed.sql` (volunteer, committee, treasurer, admin) exist only for the database tests.
+
+## Fund totals and direct vendor payments are role driven (v2.0 UI)
+- `totals.read` is held only by Financial Overview Viewer, Reader and Administrator. The entry roles (Donation Manager, Sponsorship Manager, Expense Manager, Direct Vendor Payment Submitter) no longer carry it, so a volunteer sees their own entries and no fund balance. Existing databases: run `supabase/dev/role-catalogue.sql` again.
+- A direct vendor payment is recorded by anyone with `expense.d2v_submit` (Home tile "Vendor paid", or Claims > Paid to vendor directly), verified by `expense.verify_d2v` / `expense.approve` (never the submitter), who may also change the amount with a reason. The Administrator role already holds every permission, so it sees this without any change.
+- "View as" previews by persona (Treasurer, Volunteer, Member / Auditor), not by role.

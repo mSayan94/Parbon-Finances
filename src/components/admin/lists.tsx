@@ -25,7 +25,7 @@ export function Lists() {
   const s = useSession(); const allowed = LISTS.filter((l) => s.can(l.perm)); const [sel, setSel] = useState<LookupTable>(allowed[0]?.table ?? 'payment_modes'); const [edit, setEdit] = useState<Record<string, unknown> | 'new' | null>(null);
   const def = LISTS.find((l) => l.table === sel)!; const org = s.org!.id;
   const rows = useQuery({ queryKey: ['adminlist', org, sel], queryFn: () => data.adminList(sel) });
-  const accounts = useLookup('accounts'); const toggle = useAction((r: Record<string, unknown>) => data.saveLookup(sel, { id: r.id, is_active: !r.is_active }), 'Updated');
+  const accounts = useLookup('accounts'); const toggle = useAction((r: Record<string, unknown>) => sel === 'expense_categories' ? data.saveExpenseCategory({ id: String(r.id), name: String(r.name), active: !r.is_active, sort: Number(r.sort_order ?? 0) }).then(() => undefined) : data.saveLookup(sel, { id: r.id, is_active: !r.is_active }), 'Updated');
   if (allowed.length === 0) return <p className="text-sm text-muted">You cannot edit lists.</p>;
   return (
     <>
@@ -42,7 +42,7 @@ export function Lists() {
 function ListDialog({ table, def, row, nextOrder, onClose }: { table: LookupTable; def: (typeof LISTS)[number]; row: Record<string, unknown> | null; nextOrder: number; onClose: () => void }) {
   const accounts = useLookup('accounts'); const [v, setV] = useState<Record<string, unknown>>({ ...(row ?? { is_active: true, sort_order: nextOrder }) });
   const set = (k: string, x: unknown) => setV((o) => ({ ...o, [k]: x }));
-  const act = useAction(() => data.saveLookup(table, { ...v, name: String(v.name ?? '').trim() }), 'Saved');
+  const act = useAction(() => table === 'expense_categories' ? data.saveExpenseCategory({ id: row ? String(row.id) : undefined, name: String(v.name ?? '').trim(), active: v.is_active !== false, sort: Number(v.sort_order ?? 0) }).then(() => undefined) : data.saveLookup(table, { ...v, name: String(v.name ?? '').trim() }), 'Saved');
   const needsType = table === 'accounts' && !v.type;
   return (
     <Modal title={row ? 'Edit' : 'Add'} onClose={onClose}>

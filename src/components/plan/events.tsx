@@ -39,7 +39,8 @@ export function Events() {
 function EventDialog({ event, onClose }: { event: EventRow | null; onClose: () => void }) {
   const s = useSession(); const types = useLookup('eventTypes'); const label = useStatusLabel();
   const [f, setF] = useState({ name: event?.name ?? '', type: event?.event_type_id ?? '', description: event?.description ?? '', starts: event?.starts_on ?? '', ends: event?.ends_on ?? '', status: event?.status ?? 'planned' });
-  const act = useAction(() => data.saveEvent({ id: event?.id, year_id: s.year!.id, name: f.name.trim(), event_type_id: f.type || null, description: f.description || null, starts_on: f.starts || null, ends_on: f.ends || null, status: f.status }), 'Event saved');
+  // New events go through the audited database function; edits keep the plain update because they also change the status.
+  const act = useAction(async () => { if (!event) { await data.saveEventV2({ yearId: s.year!.id, typeId: f.type || null, name: f.name.trim(), description: f.description, startsOn: f.starts, endsOn: f.ends }); return; } await data.saveEvent({ id: event.id, year_id: s.year!.id, name: f.name.trim(), event_type_id: f.type || null, description: f.description || null, starts_on: f.starts || null, ends_on: f.ends || null, status: f.status }); }, 'Event saved');
   return (
     <Modal title={event ? 'Edit event' : 'New event'} onClose={onClose}>
       <div className="grid gap-3"><Field label="Name"><TextInput value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>

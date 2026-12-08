@@ -7,16 +7,31 @@ import { proofUrl } from '@/lib/data/proof';
 import { useSession } from '@/lib/session';
 import { useLookup, useStatusLabel } from '@/lib/queries';
 import { Back, Card, CardTitle, ErrorBox, PageTitle, Pill, Skeleton, Stat, StatusPill } from '@/components/ui';
-import { Button, Modal as ReasonlessModal, ReasonDialog, useAction, useToast } from '@/components/form';
+import { Button, DateInput, Field, Modal as ReasonlessModal, ReasonDialog, Select, TextInput, useAction, useToast } from '@/components/form';
 import { AddProofDialog, PayDialog } from '@/components/expense-dialogs';
 import type { Attachment } from '@/lib/data/expenses';
+
+/** Fix the bill date or category of a paid expense. Nothing is deleted; the database records the reason. */
+function CorrectDialog({ id, date, category, onClose }: { id: string; date: string; category: string; onClose: () => void }) {
+  const cats = useLookup('expenseCategories'); const [f, setF] = useState({ date, category, reason: '' });
+  const act = useAction(() => data.correctExpensePostPayment({ id, billDate: f.date !== date ? f.date : null, categoryId: f.category !== category ? f.category : null, reason: f.reason.trim() }), 'Corrected');
+  const changed = f.date !== date || f.category !== category;
+  return (
+    <ReasonlessModal title="Correct a paid expense" onClose={onClose}>
+      <div className="grid gap-3"><Field label="Bill date"><DateInput value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+        <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} options={cats.rows.filter((c) => c.is_active || c.id === category).map((c) => ({ value: c.id, label: c.name }))} /></Field>
+        <Field label="Reason"><TextInput value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field></div>
+      <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={onClose}>Cancel</Button><Button disabled={!changed || !f.reason.trim() || act.isPending} onClick={() => act.mutate(undefined, { onSuccess: onClose })}>Save</Button></div>
+    </ReasonlessModal>
+  );
+}
 
 function Detail() {
   const id = useSearchParams().get('id') ?? '';
   const s = useSession(); const m = s.money; const label = useStatusLabel(); const toast = useToast();
   const vendors = useLookup('vendors'); const cats = useLookup('expenseCategories'); const modes = useLookup('modes'); const members = useLookup('members');
   const events = useLookup('events'); const funds = useLookup('funds'); const stages = useLookup('stages');
-  const [dlg, setDlg] = useState<null | 'approve' | 'reject' | 'cancel' | 'pay' | 'bill' | { void: string } | { proofFor: string }>(null);
+  const [dlg, setDlg] = useState<null | 'correct' | 'approve' | 'reject' | 'cancel' | 'pay' | 'bill' | { void: string } | { proofFor: string }>(null);
   const q = useQuery({ queryKey: ['expense', s.org?.id, id], queryFn: () => data.expense(id), enabled: !!id });
   const pays = useQuery({ queryKey: ['paymentproofs', s.org?.id, id, q.data?.payments.length], queryFn: () => data.paymentAttachments(q.data!.payments.map((p) => p.id)), enabled: !!q.data });
   const approve = useAction((comment?: string) => data.approve(id, comment), 'Approved');
@@ -44,6 +59,7 @@ function Detail() {
         {canDecide && <><Button onClick={() => setDlg('approve')}>Approve</Button><Button tone="danger" onClick={() => setDlg('reject')}>Reject</Button></>}
         {e.status === 'submitted' && mine && <p className="self-center text-sm text-muted">You submitted this, so someone else must approve it.</p>}
         {canPay && <Button onClick={() => setDlg('pay')}>Record payment</Button>}
+        {s.can('expense.pay') && e.status === 'paid' && <Button tone="quiet" onClick={() => setDlg('correct')}>Correct bill date or category</Button>}
         {['draft', 'submitted', 'approved'].includes(e.status) && (mine || s.can('expense.void')) && paid === 0 && <Button tone="quiet" onClick={() => setDlg('cancel')}>Cancel expense</Button>}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -81,6 +97,7 @@ function Detail() {
       {dlg === 'approve' && <ReasonDialogOptional title="Approve this expense" confirm="Approve" onClose={() => setDlg(null)} onSubmit={(c) => approve.mutateAsync(c)} />}
       {dlg === 'reject' && <ReasonDialog title="Reject this expense" confirm="Reject" onClose={() => setDlg(null)} onSubmit={(r) => reject.mutateAsync(r)} />}
       {dlg === 'cancel' && <ReasonDialog title="Cancel this expense" confirm="Cancel expense" onClose={() => setDlg(null)} onSubmit={(r) => cancel.mutateAsync(r)} />}
+      {dlg === 'correct' && <CorrectDialog id={e.id} date={e.bill_date} category={e.category_id} onClose={() => setDlg(null)} />}
       {dlg === 'pay' && <PayDialog expenseId={e.id} due={due} hasBill={bills.length > 0} onClose={() => setDlg(null)} />}
       {dlg === 'bill' && <AddProofDialog expenseId={e.id} onClose={() => setDlg(null)} />}
       {typeof dlg === 'object' && dlg && 'void' in dlg && <ReasonDialog title="Void this payment" confirm="Void payment" onClose={() => setDlg(null)} onSubmit={(r) => voidPay.mutateAsync({ pid: dlg.void, reason: r })} />}

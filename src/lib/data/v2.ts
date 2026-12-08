@@ -83,6 +83,13 @@ export const v2 = {
   async myAccessRequests() { return (ok(await supabase.rpc('my_access_requests')) ?? []) as { id: string; organisation_id: string; org_name: string; status: string; decision_reason: string | null; created_at: string }[]; },
   async requestAccess(orgId: string, fullName: string, note?: string) { return ok(await supabase.rpc('request_organisation_access', { p_org_id: orgId, p_full_name: fullName, p_note: note || null })) as string; },
   async saveExpenseCategory(a: { id?: string; name: string; active: boolean; sort: number }) { return ok(await supabase.rpc('save_expense_category', { p_id: a.id ?? null, p_name: a.name, p_is_active: a.active, p_sort_order: a.sort })) as string; },
+  async createCommitment(a: { yearId: string; donorId: string; committed: number; categoryId?: string | null; eventId?: string | null; purpose?: string; restricted?: boolean; restrictionNote?: string; solicitorName?: string }) {
+    return ok(await supabase.rpc('create_commitment', { p_year_id: a.yearId, p_donor_id: a.donorId, p_committed: a.committed, p_category_id: a.categoryId ?? null, p_event_id: a.eventId ?? null, p_purpose: a.purpose || null, p_is_restricted: !!a.restricted, p_restriction_note: a.restricted ? a.restrictionNote || null : null, p_solicitor_name: a.solicitorName?.trim() || null })) as string;
+  },
+  async overrideD2vAmount(id: string, amount: number, reason: string) { ok(await supabase.rpc('override_d2v_amount', { p_expense_id: id, p_new_amount: amount, p_reason: reason })); },
+  async correctExpensePostPayment(a: { id: string; billDate?: string | null; categoryId?: string | null; paymentId?: string | null; modeId?: string | null; reason: string }) {
+    ok(await supabase.rpc('correct_expense_post_payment', { p_expense_id: a.id, p_new_bill_date: a.billDate || null, p_new_category_id: a.categoryId || null, p_payment_id: a.paymentId || null, p_new_mode_id: a.modeId || null, p_reason: a.reason }));
+  },
   async activateEvent(id: string) { ok(await supabase.rpc('activate_event', { p_event_id: id })); },
   async saveEventV2(a: { id?: string; yearId?: string; typeId?: string | null; name: string; description?: string; startsOn?: string; endsOn?: string }) {
     return ok(await supabase.rpc('save_event_v2', { p_id: a.id ?? null, p_year_id: a.yearId ?? null, p_event_type_id: a.typeId ?? null, p_name: a.name, p_description: a.description || null, p_starts_on: a.startsOn || null, p_ends_on: a.endsOn || null })) as string;

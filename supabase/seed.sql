@@ -90,10 +90,10 @@ insert into public.role_permissions (role_id, permission_code)
 select r.id, p.code from public.roles r cross join public.permissions p where r.name = 'Administrator';
 insert into public.role_permissions (role_id, permission_code)
 select r.id, v.code from (values
-  ('Donation Manager', 'donation.record'), ('Donation Manager', 'donor.read'), ('Donation Manager', 'donor.write'), ('Donation Manager', 'proof.upload'), ('Donation Manager', 'totals.read'),
-  ('Sponsorship Manager', 'sponsorship.record'), ('Sponsorship Manager', 'proof.upload'), ('Sponsorship Manager', 'totals.read'),
-  ('Expense Manager', 'expense.submit'), ('Expense Manager', 'vendor.write'), ('Expense Manager', 'proof.upload'), ('Expense Manager', 'totals.read'),
-  ('Direct Vendor Payment Submitter', 'expense.d2v_submit'), ('Direct Vendor Payment Submitter', 'proof.upload'), ('Direct Vendor Payment Submitter', 'totals.read'),
+  ('Donation Manager', 'donation.record'), ('Donation Manager', 'donor.read'), ('Donation Manager', 'donor.write'), ('Donation Manager', 'proof.upload'),
+  ('Sponsorship Manager', 'sponsorship.record'), ('Sponsorship Manager', 'proof.upload'),
+  ('Expense Manager', 'expense.submit'), ('Expense Manager', 'vendor.write'), ('Expense Manager', 'proof.upload'),
+  ('Direct Vendor Payment Submitter', 'expense.d2v_submit'), ('Direct Vendor Payment Submitter', 'proof.upload'),
   ('OBO Submitter', 'obo.submit'),
   ('Financial Overview Viewer', 'totals.read'), ('Financial Overview Viewer', 'report.read'),
   ('Transaction Viewer', 'money.read_all'),
