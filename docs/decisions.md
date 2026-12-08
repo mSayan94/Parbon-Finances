@@ -111,3 +111,9 @@ Requirements baseline: "Nidhi - Final Business Requirements and UI UX Specificat
 - `totals.read` is held only by Financial Overview Viewer, Reader and Administrator. The entry roles (Donation Manager, Sponsorship Manager, Expense Manager, Direct Vendor Payment Submitter) no longer carry it, so a volunteer sees their own entries and no fund balance. Existing databases: run `supabase/dev/role-catalogue.sql` again.
 - A direct vendor payment is recorded by anyone with `expense.d2v_submit` (Home tile "Vendor paid", or Claims > Paid to vendor directly), verified by `expense.verify_d2v` / `expense.approve` (never the submitter), who may also change the amount with a reason. The Administrator role already holds every permission, so it sees this without any change.
 - "View as" previews by persona (Treasurer, Volunteer, Member / Auditor), not by role.
+
+## Expense entry: who is paid depends on the persona (v2.0 UI)
+- The floating Quick Log button is removed; the Home tiles (Receive, Expense, Pledge) open the same entry sheet.
+- A Volunteer's expense always names the vendor. The Treasurer's expense defaults to "Reimburse to" a volunteer (a reimbursement created for that person); the switch "Paid directly to the vendor" swaps it for a vendor and records a direct vendor payment, which another person then verifies.
+- There is no separate "Record a direct payment" button or Home tile. Claims keeps the verification list.
+- Direct payment is offered only when the person can approve spending (the Treasurer persona) and holds `expense.d2v_submit`. The database function still checks only `expense.d2v_submit`; tightening that to the Treasurer persona is a pending decision.

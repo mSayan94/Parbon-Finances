@@ -23,6 +23,8 @@ export function QuickLog(p: { open: boolean; initial?: LogType; onClose: () => v
 function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: LogType; onClose: () => void }) {
   const s = useSession(); const m = s.money; const persona = usePersona(); const toast = useToast(); const qc = useQueryClient(); const today = useToday();
   const contrib = persona === 'contributor';
+  // Direct vendor payment is the Treasurer's alone. A volunteer's expense always names the vendor; the Treasurer reimburses a volunteer unless the switch says the vendor was paid directly.
+  const isTreasurer = s.can('expense.approve'); const canD2v = isTreasurer && s.can('expense.d2v_submit'); const people = useLookup('members');
   const types = useMemo(() => [
     s.can('donation.record') && { id: 'receive' as LogType, label: contrib ? 'Cash receipt' : 'Receive' },
     s.can('expense.submit') && { id: 'expense' as LogType, label: contrib ? 'Log expense' : 'Expense' },
@@ -33,7 +35,7 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
 
   const modes = useLookup('modes'); const accounts = useLookup('accounts'); const cats = useLookup('expenseCategories'); const vendors = useLookup('vendors');
   const events = useLookup('events'); const donors = useLookup('donors'); const sponsors = useLookup('sponsors'); const kinds = useLookup('proofKinds'); const rules = useProofRules();
-  const blank = { amount: '', title: '', vendor: '', newVendor: '', invoice: '', event: '', category: '', unplanned: false, reason: '', donor: '', sponsor: '', mode: '', txn: '', who: 'donor' as 'donor' | 'sponsor', restricted: false, restrictionNote: '', solicitor: '' };
+  const blank = { amount: '', title: '', vendor: '', newVendor: '', invoice: '', event: '', category: '', unplanned: false, reason: '', donor: '', sponsor: '', mode: '', txn: '', who: 'donor' as 'donor' | 'sponsor', restricted: false, restrictionNote: '', solicitor: '', d2v: false, payee: '' };
   const [f, setF] = useState(blank); const [proof, setProof] = useState<ProofChoice>(emptyProof); const [err, setErr] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) => setF((x) => ({ ...x, [k]: v }));
   useEffect(() => { if (!open) { const t = setTimeout(() => { setF(blank); setProof(emptyProof); setErr({}); setBusy(false); }, 300); return () => clearTimeout(t); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
@@ -55,13 +57,20 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
     setBusy(true);
     try {
       if (type === 'expense') {
-        if (!f.title.trim()) e.title = 'Say what it is for'; if (!f.vendor && !f.newVendor.trim()) e.vendor = 'Choose or add a vendor'; if (!f.category) e.category = 'Choose a category';
+        const toVendor = !isTreasurer || f.d2v; if (!f.title.trim()) e.title = 'Say what it is for'; if (toVendor && !f.vendor && !f.newVendor.trim()) e.vendor = 'Choose or add a vendor'; if (!toVendor && !f.payee) e.payee = 'Choose who is being reimbursed'; if (f.d2v && !f.mode && !modeId) e.mode = 'Choose how it was paid'; if (!f.category) e.category = 'Choose a category';
         if (!f.invoice.trim()) e.invoice = 'Enter the bill number'; if (f.unplanned && !f.reason.trim()) e.reason = 'Say why it was not planned'; if (!proof.file) e.proof = 'Add the bill (photo or file)';
         if (fail(e)) { setBusy(false); return; }
-        let vendorId = f.vendor;
-        if (!vendorId) { const v = await data.saveVendor({ name: f.newVendor.trim() }); vendorId = v!.id; void qc.invalidateQueries({ queryKey: ['lookup'] }); }
+        let vendorId: string | null = f.vendor;
+        if (isTreasurer && !f.d2v) vendorId = null;
+        else if (!vendorId) { const v = await data.saveVendor({ name: f.newVendor.trim() }); vendorId = v!.id; void qc.invalidateQueries({ queryKey: ['lookup'] }); }
         const up = await uploadProof(proof.file!, kindId, s.session!.user.id, rules);
-        const id = await data.submitExpense({ yearId: s.year!.id, categoryId: f.category, vendorId, description: f.title.trim(), amount: amount!, invoiceNo: f.invoice.trim(), billDate: today });
+        if (isTreasurer) {
+          const common = { yearId: s.year!.id, categoryId: f.category, description: f.title.trim(), invoiceNo: f.invoice.trim(), billDate: today, eventId: f.event || null, unplannedReason: f.unplanned ? f.reason.trim() : undefined };
+          if (f.d2v) await data.recordD2v({ ...common, vendorId: vendorId!, billAmount: amount!, payAmount: amount!, modeId, paidOn: today, billProof: up, paymentProof: up });
+          else await data.submitReimbursement({ ...common, vendorId: null, createdFor: f.payee === s.session!.user.id ? null : f.payee, billAmount: amount!, claimAmount: amount!, paidOn: today, proof: up });
+          toast(`${m.full(amount)} ${f.d2v ? 'paid to the vendor, waiting for verification' : 'reimbursement submitted'}`, 'good'); void qc.invalidateQueries(); onClose(); return;
+        }
+        const id = await data.submitExpense({ yearId: s.year!.id, categoryId: f.category, vendorId: vendorId!, description: f.title.trim(), amount: amount!, invoiceNo: f.invoice.trim(), billDate: today });
         await data.attachProof({ kindId, path: up.storage_path, fileName: up.file_name, mime: up.mime, size: up.size_bytes, sha: up.sha256, expenseId: id });
         await data.classify({ expenseId: id, planned: !f.unplanned, reason: f.unplanned ? f.reason.trim() : undefined, eventId: f.event || undefined, emergency: false });
         toast(`${m.full(amount)} expense submitted`, 'good', { undo: async () => { try { await data.cancel(id, 'Undone straight after submitting'); toast('Expense cancelled'); void qc.invalidateQueries(); } catch (x) { toast(x instanceof Error ? x.message : 'Could not undo', 'bad'); } } });
@@ -106,9 +115,11 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
 
           {type === 'expense' && <>
             <OField label="What is it for?" required value={f.title} onChange={(v) => set('title', v)} error={err.title} />
-            {f.newVendor || !vendors.rows.some((v) => v.is_active) ? <OField label="New vendor name" required value={f.newVendor} onChange={(v) => { set('newVendor', v); set('vendor', ''); }} error={err.vendor} />
+            {canD2v && <div className="flex items-center justify-between gap-3 rounded-2xl bg-alt p-3"><span className="text-sm font-medium">Paid directly to the vendor</span><Switch checked={f.d2v} onChange={(v) => set('d2v', v)} label="Paid directly to the vendor" /></div>}
+            {isTreasurer && !f.d2v ? <OSelect label="Reimburse to" required placeholder="Choose a volunteer" value={f.payee} onChange={(v) => set('payee', v)} error={err.payee} options={people.rows.map((p) => ({ value: p.id, label: p.full_name }))} />
+              : f.newVendor || !vendors.rows.some((v) => v.is_active) ? <OField label="New vendor name" required value={f.newVendor} onChange={(v) => { set('newVendor', v); set('vendor', ''); }} error={err.vendor} />
               : <OSelect label="Vendor or shop" required placeholder="Choose" value={f.vendor} onChange={(v) => set('vendor', v)} error={err.vendor} options={vendors.rows.filter((v) => v.is_active).map((v) => ({ value: v.id, label: v.name }))} />}
-            {s.can('vendor.write') && <button type="button" className="-mt-2 justify-self-start text-xs font-semibold text-primary" onClick={() => { if (f.newVendor) set('newVendor', ''); else { set('newVendor', ' '); set('vendor', ''); } }}>{f.newVendor ? 'Choose an existing vendor' : 'Add a new vendor'}</button>}
+            {s.can('vendor.write') && !(isTreasurer && !f.d2v) && <button type="button" className="-mt-2 justify-self-start text-xs font-semibold text-primary" onClick={() => { if (f.newVendor) set('newVendor', ''); else { set('newVendor', ' '); set('vendor', ''); } }}>{f.newVendor ? 'Choose an existing vendor' : 'Add a new vendor'}</button>}
             <OField label="Bill or invoice number" required value={f.invoice} onChange={(v) => set('invoice', v)} error={err.invoice} />
             {yearEvents.length > 0 && <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Event</span><div className="flex flex-wrap gap-1.5"><Chip on={f.event === ''} onClick={() => set('event', '')}>None</Chip>{yearEvents.map((e) => <Chip key={e.id} on={f.event === e.id} onClick={() => set('event', e.id)}>{e.name}</Chip>)}</div></div>}
             <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Category <span className="text-bad">*</span></span>

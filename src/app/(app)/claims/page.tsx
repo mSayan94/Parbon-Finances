@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { data } from '@/lib/data';
 import { uploadProof } from '@/lib/data/proof';
@@ -13,15 +13,13 @@ import { emptyProof, ProofPicker, type ProofChoice } from '@/components/proof';
 const TABS = ['reimbursements', 'd2v'] as const;
 export default function Claims() {
   const s = useSession(); const [tab, setTab] = useTab<(typeof TABS)[number]>('reimbursements', TABS); const [form, setForm] = useState(false);
-  // Arriving from the Home tile (?new=1) opens the direct payment form straight away.
-  useEffect(() => { if (new URLSearchParams(window.location.search).get('new') === '1' && s.can('expense.d2v_submit')) setForm(true); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
   return (
     <>
-      <PageTitle title={t.claims.title} sub={t.claims.sub} right={s.can(tab === 'd2v' ? 'expense.d2v_submit' : 'expense.submit') ? <Button onClick={() => setForm(true)}>{tab === 'd2v' ? t.claims.newD2v : t.claims.newReimb}</Button> : undefined} />
+      <PageTitle title={t.claims.title} sub={t.claims.sub} right={tab === 'reimbursements' && s.can('expense.submit') ? <Button onClick={() => setForm(true)}>{t.claims.newReimb}</Button> : undefined} />
       <Tabs value={tab} onChange={setTab} items={[{ id: 'reimbursements', label: t.claims.reimbursements }, { id: 'd2v', label: t.claims.d2v }]} />
       {tab === 'reimbursements' ? <Reimbursements /> : <D2v />}
-      {form && <ClaimForm kind={tab === 'd2v' ? 'd2v' : 'reimbursement'} onClose={() => setForm(false)} />}
+      {form && <ClaimForm kind="reimbursement" onClose={() => setForm(false)} />}
     </>
   );
 }

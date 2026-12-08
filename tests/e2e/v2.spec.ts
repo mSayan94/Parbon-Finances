@@ -58,19 +58,12 @@ test('people: inactive members are hidden until asked for', async ({ page }) => 
   await expect(page.getByRole('button', { name: /^Show/ })).toBeVisible();
 });
 
-test('claims: a direct vendor payment needs its own permission, expense entry alone is not enough', async ({ page }) => {
-  await mock(page, ['totals.read', 'expense.submit']); await page.goto('/claims/?tab=d2v');
-  await expect(page.getByRole('button', { name: 'Record a direct payment' })).toHaveCount(0);
-  await mock(page, ['totals.read', 'expense.d2v_submit']); await page.goto('/claims/?tab=d2v');
-  await expect(page.getByRole('button', { name: 'Record a direct payment' })).toBeVisible();
-});
-
-test('home: a direct vendor payment tile appears only with the D2V permission, and opens the form', async ({ page }) => {
-  await mock(page, ['totals.read', 'expense.submit']); await page.goto('/home/');
-  await expect(page.getByRole('link', { name: 'Vendor paid' })).toHaveCount(0);
-  await mock(page, ['totals.read', 'expense.d2v_submit']); await page.goto('/home/');
-  await page.getByRole('link', { name: 'Vendor paid' }).first().click();
-  await expect(page.getByRole('dialog')).toContainText('Record a direct payment');
+test('expense log: a volunteer only ever names a vendor; the Treasurer reimburses a volunteer unless the vendor was paid directly', async ({ page }) => {
+  await mock(page, ['totals.read', 'expense.submit', 'expense.d2v_submit', 'proof.upload']); await page.goto('/home/'); await page.getByRole('button', { name: 'Log bill', exact: true }).click();
+  const v = page.getByRole('dialog'); await expect(v.getByRole('button', { name: 'Vendor or shop' })).toBeVisible(); await expect(v.getByRole('switch', { name: 'Paid directly to the vendor' })).toHaveCount(0);
+  await mock(page, ['totals.read', 'expense.submit', 'expense.approve', 'expense.d2v_submit', 'proof.upload']); await page.goto('/home/'); await page.getByRole('button', { name: 'Expense', exact: true }).click();
+  const t = page.getByRole('dialog'); await expect(t.getByRole('button', { name: 'Reimburse to' })).toBeVisible(); await expect(t.getByRole('button', { name: 'Vendor or shop' })).toHaveCount(0);
+  await t.getByRole('switch', { name: 'Paid directly to the vendor' }).click(); await expect(t.getByRole('button', { name: 'Vendor or shop' })).toBeVisible(); await expect(t.getByRole('button', { name: 'Reimburse to' })).toHaveCount(0);
 });
 
 test('home: without the totals permission no fund balance is shown', async ({ page }) => {

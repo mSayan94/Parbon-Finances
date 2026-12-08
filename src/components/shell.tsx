@@ -100,6 +100,7 @@ function Header({ api }: { api: ShellApi }) {
         <OrgLogo size={128} />
         <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
           <div className="flex shrink-0 items-center justify-end gap-1.5">
+            <Link href="/search/" className={btn} aria-label="Search" title="Search"><Icon name="search" size={20} /></Link>
             <button type="button" className={btn} onClick={api.openGuide} aria-label="Beginner guide" title="Beginner guide"><Icon name="help" size={20} /></button>
             {persona === 'manager' && (
               <Link href="/approvals/" className={btn} aria-label={pending ? `Approvals, ${pending} waiting` : 'Approvals'} title="Approvals"><Icon name="notifications" size={20} />
@@ -128,7 +129,7 @@ function Hero({ api }: { api: ShellApi }) {
   const types = [...f.byType.entries()];
   const tile = 'm3-state flex h-16 flex-col items-center justify-center gap-1 rounded-ctl border border-line bg-surface lg:h-20 text-ink shadow-[var(--shadow)]';
   const contrib = persona === 'contributor';
-  const canRecord = s.can('donation.record'); const canSpend = s.can('expense.submit'); const canPledge = s.canAny('sponsorship.record', 'donor.write'); const canD2v = s.can('expense.d2v_submit');
+  const canRecord = s.can('donation.record'); const canSpend = s.can('expense.submit'); const canPledge = s.canAny('sponsorship.record', 'donor.write');
   return (
     <section className="shrink-0 rounded-b-[28px] border-b border-line bg-oat px-4 pt-1 pb-6 text-ink sm:px-7 lg:px-12 2xl:px-16">
       <div className="stagger grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(420px,720px)] lg:items-end lg:gap-x-12">
@@ -146,11 +147,10 @@ function Hero({ api }: { api: ShellApi }) {
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-3 text-xs"><span className="flex items-center gap-2 font-medium"><Icon name="visibility" filled size={18} className="text-primary" />Transparency view · verified committee ledger</span>
             <span className="shrink-0 rounded-ctl-sm bg-pcont px-2.5 py-0.5 text-[10px] font-semibold text-onpcont">Read only</span></div>
         ) : (
-          <div className={clsx('grid gap-2.5 pt-1', canD2v ? 'grid-cols-6' : 'grid-cols-5')}>
+          <div className="grid grid-cols-5 gap-2.5 pt-1">
             {canRecord && <button type="button" onClick={() => api.openLog('receive')} className={clsx(tile, 'col-span-1')}><Icon name="south_west" /><span className="text-[11px] font-medium">{contrib ? 'Cash in' : 'Receive'}</span></button>}
             {canSpend && <button type="button" onClick={() => api.openLog('expense')} className={clsx(tile, 'col-span-1')}><Icon name="north_east" /><span className="text-[11px] font-medium">{contrib ? 'Log bill' : 'Expense'}</span></button>}
             {!contrib && canPledge && <button type="button" onClick={() => api.openLog('pledge')} className={clsx(tile, 'col-span-1')}><Icon name="add" /><span className="text-[11px] font-medium">Pledge</span></button>}
-            {canD2v && <Link href="/claims/?tab=d2v&new=1" className={clsx(tile, 'col-span-1')}><Icon name="payments" /><span className="text-[11px] font-medium">{t.claims.homeTile}</span></Link>}
             <Link href="/ledger/" className="m3-state col-span-2 ml-auto flex h-16 w-full flex-col items-center justify-center gap-1 rounded-ctl bg-espresso lg:h-20 text-onespresso shadow-[var(--shadow)] first:col-span-5"><Icon name="apps" /><span className="text-[11px] font-medium">{contrib ? 'View ledger' : 'Analytics & Ledger'}</span></Link>
           </div>)}
       </div>
@@ -208,20 +208,11 @@ function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-function Fab({ phone, onClick }: { phone: boolean; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className={clsx('m3-state z-30 flex h-14 items-center gap-2.5 rounded-2xl border border-primary/15 bg-pcont px-5 text-sm font-medium text-onpcont shadow-[var(--glow)] bottom-24 right-4 sm:right-6 lg:bottom-6', phone ? 'absolute' : 'fixed lg:right-[max(1.5rem,calc(50vw-960px+1.5rem))]')}>
-      <Icon name="add" filled /><span>Quick Log</span>
-    </button>
-  );
-}
-
 export function Shell({ children }: { children: ReactNode }) {
   const s = useSession(); const path = usePathname(); const phone = usePhoneFrame();
   const [sheet, setSheet] = useState<null | 'log' | 'guide' | 'menu'>(null); const [logType, setLogType] = useState<LogType | undefined>();
   const api = useMemo<ShellApi>(() => ({ openLog: (ty) => { setLogType(ty); setSheet('log'); }, openGuide: () => setSheet('guide'), openMenu: () => setSheet('menu') }), []);
   const isTab = TABS.some((x) => onTab(path, x.href));
-  const canLog = s.canAny('expense.submit', 'expense.d2v_submit', 'donation.record', 'sponsorship.record');
   return (
     <Ctx.Provider value={api}>
       <FinanceProvider active={isTab}>
@@ -238,7 +229,6 @@ export function Shell({ children }: { children: ReactNode }) {
               <main key={path} className="route-in relative min-w-0 flex-1 px-4 py-5 pb-44 sm:px-7 lg:px-12 lg:pb-24 2xl:px-16">{children}</main>
             </div>
             <div className={clsx(phone ? 'contents' : 'lg:hidden')}><BottomNav phone={phone} /></div>
-            {canLog && <Fab phone={phone} onClick={() => api.openLog()} />}
             <QuickLog open={sheet === 'log'} initial={logType} onClose={() => setSheet(null)} />
             <Guide open={sheet === 'guide'} onClose={() => setSheet(null)} />
             <MenuSheet open={sheet === 'menu'} onClose={() => setSheet(null)} />

@@ -20,7 +20,7 @@ test('desktop: a pill navigation under the hero card, no bottom bar', async ({ p
   test.skip(info.project.name.startsWith('phone'), 'desktop only'); await mock(page, FULL); await page.goto('/home/');
   const nav = page.locator('nav[aria-label="Main"]:visible'); await expect(nav.getByRole('link')).toHaveCount(4);
   await nav.getByRole('link', { name: /Events & Funds/ }).click(); await expect(page.getByText('Two different things.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Quick Log/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Search' })).toBeVisible();
 });
 
 test('hero: the actual balance in the display face, the split, and four tiles for an approver', async ({ page }) => {
@@ -32,19 +32,19 @@ test('hero: the actual balance in the display face, the split, and four tiles fo
 test('a volunteer gets a plain-English cash advance home and no approvals', async ({ page }) => {
   await mock(page, VOLUNTEER); await page.goto('/home/'); await expect(page.getByLabel('Actual money $500.00')).toBeVisible();
   await expect(page.getByRole('link', { name: /Approvals/ })).toHaveCount(0); await expect(page.getByText('Pledge', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: /Quick Log/ }).click(); const dlg = page.getByRole('dialog');
+  await page.getByRole('button', { name: /^(Cash in|Receive)$/ }).click(); const dlg = page.getByRole('dialog');
   await expect(dlg.getByRole('radio', { name: 'Log expense' })).toBeVisible(); await expect(dlg.getByRole('radio', { name: 'Cash receipt' })).toBeVisible(); await expect(dlg.getByRole('radio', { name: 'Pledge' })).toHaveCount(0);
 });
 
 test('a read-only member sees the transparency view and cannot log anything', async ({ page }) => {
   await mock(page, READONLY); await page.goto('/home/'); await expect(page.getByText('Verified transparency summary')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Quick Log/ })).toHaveCount(0); await expect(page.getByText('Read only').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Cash in|Receive|Expense|Log bill)$/ })).toHaveCount(0); await expect(page.getByText('Read only').first()).toBeVisible();
 });
 
 test('quick log: an expense uploads the bill, submits, attaches and classifies it, and offers Undo', async ({ page }) => {
   const calls: Call[] = []; const uploads: string[] = [];
-  await mock(page, FULL, calls, uploads); await page.goto('/home/'); await page.getByRole('button', { name: /Quick Log/ }).click(); const dlg = page.getByRole('dialog');
-  await dlg.getByRole('radio', { name: 'Expense' }).click();
+  await mock(page, VOLUNTEER, calls, uploads); await page.goto('/home/'); await page.getByRole('button', { name: 'Cash in', exact: true }).click(); const dlg = page.getByRole('dialog');
+  await dlg.getByRole('radio', { name: 'Log expense' }).click();
   await dlg.getByRole('button', { name: /^Add \$500/ }).click(); await dlg.getByRole('button', { name: /^Add \$500/ }).click(); await expect(dlg.getByLabel('Bill amount')).toHaveValue('1000'); // the + step comes from settings
   await dlg.getByLabel(/What is it for/).fill('Lights'); await dlg.getByRole('button', { name: 'Vendor or shop' }).click(); await dlg.getByRole('option', { name: 'Vendor One' }).click(); await dlg.getByLabel(/Bill or invoice number/).fill('INV-9');
   await dlg.getByRole('button', { name: 'Category One' }).click();
@@ -59,13 +59,13 @@ test('quick log: an expense uploads the bill, submits, attaches and classifies i
 });
 
 test('quick log: a promise needs no proof and is saved through set_pledge', async ({ page }) => {
-  const calls: Call[] = []; await mock(page, FULL, calls); await page.goto('/home/'); await page.getByRole('button', { name: /Quick Log/ }).click(); const dlg = page.getByRole('dialog');
+  const calls: Call[] = []; await mock(page, FULL, calls); await page.goto('/home/'); await page.getByRole('button', { name: 'Receive', exact: true }).click(); const dlg = page.getByRole('dialog');
   await dlg.getByRole('radio', { name: 'Pledge' }).click(); await dlg.getByLabel('Amount promised').fill('700'); await dlg.getByRole('button', { name: 'Donor' }).click(); await dlg.getByRole('option', { name: 'Donor One' }).click();
   await dlg.getByRole('button', { name: 'Record promise' }).click(); await expect.poll(() => calls.find((c) => c.fn === 'set_pledge')?.body.p_committed).toBe(700);
 });
 
 test('quick log sheet closes with Escape and the beginner guide shows the organisation\'s own figures', async ({ page }) => {
-  await mock(page, FULL); await page.goto('/home/'); await page.getByRole('button', { name: /Quick Log/ }).click(); await expect(page.getByRole('dialog')).toBeVisible();
+  await mock(page, FULL); await page.goto('/home/'); await page.getByRole('button', { name: 'Receive', exact: true }).click(); await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Beginner guide' }).click(); await expect(page.getByRole('dialog').getByText('$500.00 is what is really in your bank and cash accounts')).toBeVisible();
 });
@@ -196,7 +196,7 @@ test('no screen is wider than the screen, on every size, even after Show all', a
   for (const p of ['/home/', '/ledger/', '/events/', '/approvals/']) { await page.goto(p); await expect(page.locator('main')).toBeVisible(); await page.waitForTimeout(250); expect(await noOverflow(page), p).toBe(true); }
   await page.goto('/ledger/'); const more = page.getByRole('button', { name: /Show all \d+ categories/ });
   if (await more.count()) { await more.click(); await page.waitForTimeout(300); expect(await noOverflow(page), 'after show all').toBe(true); }
-  await page.getByRole('button', { name: /Quick Log/ }).click(); await expect(page.getByRole('dialog')).toBeVisible(); expect(await noOverflow(page), 'quick log').toBe(true);
+  await page.getByRole('button', { name: 'Receive', exact: true }).click(); await expect(page.getByRole('dialog')).toBeVisible(); expect(await noOverflow(page), 'quick log').toBe(true);
 });
 
 test('the category chart fits its card, shows about five columns on a phone and never widens the page', async ({ page }, info) => {
