@@ -13,6 +13,7 @@ const STATUSES = ['planned', 'active', 'completed', 'cancelled'];
 export function Events() {
   const s = useSession(); const m = s.money; const label = useStatusLabel(); const events = useLookup('events'); const types = useLookup('eventTypes');
   const sum = useQuery({ queryKey: ['eventsummary', s.org?.id, s.year?.id], queryFn: () => data.eventSummary(s.year!.id) });
+  const activate = useAction((id: string) => data.activateEvent(id), t.activate.done);
   const [edit, setEdit] = useState<EventRow | 'new' | null>(null); const [closing, setClosing] = useState<EventRow | null>(null);
   const rows = events.rows.filter((e) => e.year_id === s.year!.id); const by = new Map((sum.data ?? []).map((x) => [x.event_id, x]));
   return (
@@ -24,6 +25,7 @@ export function Events() {
           <Card key={e.id}><div className="flex items-start justify-between gap-3"><div><div className="font-semibold">{e.name}</div><div className="text-xs text-muted">{types.name(e.event_type_id)}{e.starts_on ? ` · ${e.starts_on}${e.ends_on ? ` to ${e.ends_on}` : ''}` : ''}</div></div><StatusPill status={e.status} label={label(e.status)} /></div>
             {x && <div className="mt-3 grid grid-cols-2 gap-2"><Stat label="Allocated" value={m.full(x.allocated)} /><Stat label="Sponsorship received" value={m.full(x.sponsorship_received)} tone="good" /><Stat label="Spent" value={m.full(x.spent)} /><Stat label="Billed, unpaid" value={m.full(x.committed)} tone="warn" /></div>}
             {s.can('event.manage') && <button className="mt-3 text-sm font-semibold text-primary" onClick={() => setEdit(e)}>Edit</button>}
+            {s.can('event.manage') && e.status === 'planned' && <button className="mt-3 ml-4 text-sm font-semibold text-primary" disabled={activate.isPending} onClick={() => activate.mutate(e.id)}>{t.activate.button}</button>}
             {s.can('event.close') && e.status === 'active' && <button className="mt-3 ml-4 text-sm font-semibold text-primary" onClick={() => setClosing(e)}>{t.closing.button}</button>}</Card>);
       })}</div>}
       {closing && <CloseEventDialog event={closing} onClose={() => setClosing(null)} />}

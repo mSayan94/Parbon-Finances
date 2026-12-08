@@ -5,6 +5,7 @@ export const en = {
   actions: { title: 'Action Centre', sub: 'Everything waiting for you, most important first', empty: 'All caught up', emptyHint: 'Nothing needs your attention.', overBudget: 'Over budget', unplanned: 'Unplanned', open: 'Open',
     kinds: { expense: 'Expense to approve', d2v: 'Direct-to-vendor to verify', reimbursement: 'Reimbursement to approve', returned: 'Returned to you', donation: 'Donation to validate', handover: 'Cash handover to reconcile', disbursement: 'Payment to make' } as Record<string, string> },
   activity: { title: 'My Activity', sub: 'What you have recorded this year', donations: 'Donations recorded', validated: 'Validated', pending: 'Waiting for validation', expenses: 'Expenses submitted', volunteers: 'Volunteers', none: 'Nothing recorded yet' },
+  activate: { button: 'Activate event', done: 'Event is now active' },
   closing: { button: 'Close event', title: 'Close this event', blocked: 'Resolve these before closing', ready: 'Nothing is open. The event can be closed.', reason: 'Note (optional)', confirm: 'Close event', done: 'Event closed',
     items: { pending_donations: 'Donations waiting for validation', pending_expenses: 'Expenses not yet approved', pending_reimbursements: 'Reimbursements not yet settled', cash_handovers_pending: 'Cash handovers not reconciled', payables: 'Bills still unpaid' } as Record<string, string>,
     blocking: ['pending_donations', 'pending_expenses', 'pending_reimbursements', 'cash_handovers_pending'] as string[] },

@@ -69,3 +69,24 @@ Not covered (later releases): 2 online donation, 10 published-report correction,
 ## Next steps, in order
 1. Build the screens for Releases 1-3 on the scaffold, one area at a time (receipts and expenses first).
 3. Release 4 (payments, webhooks, public snapshots).
+
+## v2.0 UI status (branch `v2/nidhi-2.0`, 2026-12-08)
+All screens call `src/lib/data` only; wording is in `src/lib/i18n.ts`. Browser tests use a mocked Supabase; nothing has run against dev data or on a phone.
+
+| Area | Screen | State |
+|---|---|---|
+| Action Centre | `/actions/` (`my_action_items`) | Built |
+| Search | `/search/` (`global_search`) | Built |
+| My Activity | `/activity/` (`volunteer_activity`) | Built |
+| Validation | `/validation/`: validate, bulk validate, reject; cash handover submit and reconcile | Built |
+| Claims | `/claims/`: reimbursements (submit, approve, return, reject, mark paid), direct-to-vendor (record, verify, return) | Built. Returned items cannot yet be resubmitted from the UI (`resubmit_expense`, `resubmit_reimbursement` are not wired) |
+| Direct vendor sponsorship | `/receipts/vendor-sponsorship/` | Built. Linking to an expense (Treasurer) and voiding are not in the UI |
+| People and committee | `/people/`: members, persona change, activate/deactivate, Primary Treasurer transfer, committee history, access requests | Built |
+| Access request | Shown to a signed-in person with no organisation | Built |
+| Event lifecycle | Activate and Close event (with closing summary) in Plan > Events | Built. Event creation still uses the earlier dialog, not `save_event_v2` |
+| Notifications | Preferences card on Account (required types locked) | Built. Bell list unchanged |
+| Reports | Ten: cash flow, income and expenditure, by event, payables, restricted funds, year on year, reimbursements owed, exceptions, volunteer activity, books check. CSV and print | Built. Reimbursements owed and Exceptions render the view's columns generically |
+| Hidden by decision | Journals, trial balance, balance sheet, advances, bank matching, Reopen year | Hidden (code kept) |
+| Home | Persona band (treasurer, volunteer, read-only) above the existing role-based home | Built. The three personas share one dashboard below the band |
+
+Not built: activity budgets (`suggest_activity_budget`, `publish_activity_budget`), expense category management through `save_expense_category`, commitments with restricted purpose (`create_commitment`) and solicitor fields on the donation form, `correct_expense_post_payment`, `override_d2v_amount`, the year Archive link, a dev-data script for personas, and a merged menu exactly as in spec 31.6 (the old menu entries remain alongside the new ones).
