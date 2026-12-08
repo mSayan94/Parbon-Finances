@@ -6,14 +6,15 @@ import { data } from '@/lib/data';
 import { useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
 import { Card, CardTitle, Pill, Skeleton } from '@/components/ui';
+import type { Member as DirMember } from '@/lib/data/v2';
 import { Button, Field, Modal, ReasonDialog, Select, TextInput, useAction, useToast } from '@/components/form';
 import { useQueryClient } from '@tanstack/react-query';
 
 export function Members() {
   const s = useSession(); const org = s.org!.id;
   const roles = useQuery({ queryKey: ['roles', org], queryFn: data.roles }); const ur = useQuery({ queryKey: ['userroles', org], queryFn: data.userRoles });
-  const pr = useQuery({ queryKey: ['profiles', org], queryFn: data.profiles }); const inv = useQuery({ queryKey: ['invites', org], queryFn: data.invites });
-  const [dlg, setDlg] = useState<null | 'invite' | { grant: string } | { revoke: { user: string; role: string } } | { status: { user: string; to: 'active' | 'disabled' } } | { remove: string } | { cancel: string }>(null);
+  const pr = useQuery({ queryKey: ['profiles', org], queryFn: data.profiles }); const dir = useQuery({ queryKey: ['members-dir', org], queryFn: data.memberDirectory }); const inv = useQuery({ queryKey: ['invites', org], queryFn: data.invites });
+  const [dlg, setDlg] = useState<null | 'invite' | { grant: string } | { revoke: { user: string; role: string } } | { status: { user: string; to: 'active' | 'disabled' } } | { remove: string } | { cancel: string } | { persona: { user: string; value: string } } | { member: { user: string; to: 'active' | 'inactive' } } | { primary: string }>(null);
   const [login, setLogin] = useState<{ email: string; password: string; name?: string } | null>(null);
   const [showDisabled, setShowDisabled] = useState(false); const [showRemoved, setShowRemoved] = useState(false);
   const toast = useToast();
@@ -21,19 +22,26 @@ export function Members() {
   const revoke = useAction(({ user, role, reason }: { user: string; role: string; reason: string }) => data.revokeRole(user, role, reason), 'Role removed');
   const status = useAction(({ user, to, reason }: { user: string; to: 'active' | 'disabled'; reason: string }) => data.setUserStatus(user, to, reason), 'Updated');
   const remove = useAction(({ user, reason }: { user: string; reason: string }) => data.removeUser(user, reason), 'Member removed');
+  const persona = useAction(({ user, value, reason }: { user: string; value: string; reason: string }) => data.setMemberPersona(user, value, null, reason), 'Saved');
+  const member = useAction(({ user, to, reason }: { user: string; to: 'active' | 'inactive'; reason: string }) => data.setMemberStatus(user, to, reason), 'Saved');
+  const primary = useAction(({ user, reason }: { user: string; reason: string }) => data.transferPrimaryTreasurer(user, reason), 'Primary Treasurer changed');
   const cancel = useAction(({ id, reason }: { id: string; reason: string }) => data.cancelInvite(id, reason), 'Invitation cancelled');
   if (!roles.data || !ur.data || !pr.data) return <Skeleton className="h-48" />;
   const rn = new Map(roles.data.map((r) => [r.id, r.name])); const manage = s.can('users.manage');
+  const dm = new Map((dir.data ?? []).map((d: DirMember) => [d.user_id, d])); const iAmPrimary = !!dm.get(s.session?.user.id ?? '')?.is_primary_treasurer;
   return (
     <>
       <div className="mb-3 flex items-center justify-end gap-2"><ShowMenu disabled={showDisabled} removed={showRemoved} onDisabled={setShowDisabled} onRemoved={setShowRemoved} />{manage && <Button onClick={() => setDlg('invite')}>Invite someone</Button>}</div>
-      <div className="grid gap-3 md:grid-cols-2">{pr.data.filter((p) => { const k = kindOf(p.status, ur.data!.some((u) => u.user_id === p.id)); return k === 'active' || (k === 'disabled' && showDisabled) || (k === 'removed' && showRemoved); }).map((p) => {
-        const mine = ur.data!.filter((u) => u.user_id === p.id); const kind = kindOf(p.status, mine.length > 0);
+      <div className="grid gap-3 md:grid-cols-2">{pr.data.filter((p) => { const k = kindOf(p.status, ur.data!.some((u) => u.user_id === p.id), dm.get(p.id)?.status === 'inactive'); return k === 'active' || (k === 'disabled' && showDisabled) || (k === 'removed' && showRemoved); }).map((p) => {
+        const mine = ur.data!.filter((u) => u.user_id === p.id); const kind = kindOf(p.status, mine.length > 0, dm.get(p.id)?.status === 'inactive'); const d = dm.get(p.id);
         return (
-          <Card key={p.id}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="truncate font-semibold">{p.full_name || p.email}</div><div className="truncate text-xs text-muted">{p.email}</div></div>{kind !== 'active' && <Pill tone="bad">{kind === 'removed' ? t.people.removed : t.people.disabled}</Pill>}</div>
+          <Card key={p.id}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="truncate font-semibold">{p.full_name || p.email}</div><div className="truncate text-xs text-muted">{p.email}</div></div><div className="flex flex-wrap justify-end gap-1">{d?.is_primary_treasurer && <Pill tone="good">{t.committee.primary}</Pill>}{d && <Pill>{t.committee.personaLabels[d.persona] ?? d.persona}</Pill>}{kind !== 'active' && <Pill tone="bad">{kind === 'removed' ? t.people.removed : t.people.disabled}</Pill>}</div></div>
             <div className="mt-2 flex flex-wrap gap-1.5">{mine.map((u) => <span key={u.role_id} className="flex items-center gap-1 rounded-ctl-sm bg-alt px-2.5 py-1 text-xs font-medium">{rn.get(u.role_id)}{manage && <button aria-label={`Remove ${rn.get(u.role_id)}`} className="text-muted" onClick={() => setDlg({ revoke: { user: p.id, role: u.role_id } })}>×</button>}</span>)}{mine.length === 0 && <span className="text-xs text-muted">No role</span>}</div>
-            {manage && <div className="mt-3 flex gap-3 text-sm"><button className="font-semibold text-primary" onClick={() => setDlg({ grant: p.id })}>Add role</button>
-              <button className="text-muted underline" onClick={() => setDlg({ status: { user: p.id, to: p.status === 'active' ? 'disabled' : 'active' } })}>{p.status === 'active' ? 'Disable' : 'Enable'}</button>
+            {manage && <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><button className="font-semibold text-primary" onClick={() => setDlg({ grant: p.id })}>Add role</button>
+              {d && p.id !== s.session?.user.id && <select aria-label={t.committee.persona} className="rounded-ctl-sm border border-line bg-surface px-2 py-1 text-xs" value={d.persona} onChange={(e) => e.target.value !== d.persona && setDlg({ persona: { user: p.id, value: e.target.value } })}>{Object.entries(t.committee.personaLabels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
+              {iAmPrimary && d && p.id !== s.session?.user.id && d.persona === 'admin_treasurer' && d.status === 'active' && !d.is_primary_treasurer && <button className="text-muted underline" onClick={() => setDlg({ primary: p.id })}>{t.committee.makePrimary}</button>}
+              {p.status === 'disabled' ? <button className="text-muted underline" onClick={() => setDlg({ status: { user: p.id, to: 'active' } })}>Enable</button>
+                : d && p.id !== s.session?.user.id && <button className="text-muted underline" onClick={() => setDlg({ member: { user: p.id, to: d.status === 'active' ? 'inactive' : 'active' } })}>{d.status === 'active' ? t.committee.deactivate : t.committee.activate}</button>}
               {p.id !== s.session?.user.id && <button className="text-bad underline" onClick={() => setDlg({ remove: p.id })}>Remove</button>}</div>}</Card>);
       })}</div>
       {(inv.data?.length ?? 0) > 0 && <Card className="mt-4"><CardTitle>Waiting to join</CardTitle><ul className="divide-y divide-line">{inv.data!.map((i) => (
@@ -44,12 +52,15 @@ export function Members() {
       {typeof dlg === 'object' && dlg && 'revoke' in dlg && <ReasonDialog title="Remove this role" confirm="Remove" onClose={() => setDlg(null)} onSubmit={(reason) => revoke.mutateAsync({ ...dlg.revoke, reason })} />}
       {typeof dlg === 'object' && dlg && 'status' in dlg && <ReasonDialog title={dlg.status.to === 'disabled' ? 'Disable this person' : 'Enable this person'} confirm="Confirm" tone="primary" onClose={() => setDlg(null)} onSubmit={(reason) => status.mutateAsync({ ...dlg.status, reason })} />}
       {typeof dlg === 'object' && dlg && 'remove' in dlg && <ReasonDialog title="Remove from the organisation" confirm="Remove" onClose={() => setDlg(null)} onSubmit={(reason) => remove.mutateAsync({ user: dlg.remove, reason })} />}
+      {typeof dlg === 'object' && dlg && 'persona' in dlg && <ReasonDialog tone="primary" title={t.committee.reasonTitle} confirm="Confirm" onClose={() => setDlg(null)} onSubmit={(reason) => persona.mutateAsync({ ...dlg.persona, reason })} />}
+      {typeof dlg === 'object' && dlg && 'member' in dlg && <ReasonDialog tone="primary" title={t.committee.reasonTitle} confirm="Confirm" onClose={() => setDlg(null)} onSubmit={(reason) => member.mutateAsync({ ...dlg.member, reason })} />}
+      {typeof dlg === 'object' && dlg && 'primary' in dlg && <ReasonDialog tone="primary" title={t.committee.transferTitle} confirm="Confirm" onClose={() => setDlg(null)} onSubmit={(reason) => primary.mutateAsync({ user: dlg.primary, reason })} />}
       {typeof dlg === 'object' && dlg && 'cancel' in dlg && <ReasonDialog title="Cancel this invitation" confirm="Cancel invitation" onClose={() => setDlg(null)} onSubmit={(reason) => cancel.mutateAsync({ id: dlg.cancel, reason })} />}
     </>
   );
 }
 /** A disabled person who still holds roles is "disabled" (a pause); one with no roles left was removed. Neither shows unless asked for. */
-const kindOf = (status: string, hasRoles: boolean): 'active' | 'disabled' | 'removed' => (status === 'active' ? 'active' : hasRoles ? 'disabled' : 'removed');
+const kindOf = (status: string, hasRoles: boolean, inactiveMember = false): 'active' | 'disabled' | 'removed' => (status === 'active' && !inactiveMember ? 'active' : hasRoles ? 'disabled' : 'removed');
 
 function ShowMenu({ disabled, removed, onDisabled, onRemoved }: { disabled: boolean; removed: boolean; onDisabled: (v: boolean) => void; onRemoved: (v: boolean) => void }) {
   const [open, setOpen] = useState(false); const n = Number(disabled) + Number(removed);

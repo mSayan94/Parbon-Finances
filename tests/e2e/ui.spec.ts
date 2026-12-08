@@ -84,7 +84,7 @@ test('people: disabled and removed people are hidden until asked for, from a dro
   const rows = [{ id: USER_ID, full_name: 'Tester', email: 't@example.test', status: 'active' }, { id: 'u2', full_name: 'Paused Person', email: 'p@example.test', status: 'disabled' },
     { id: 'u3', full_name: 'Gone Person', email: 'g@example.test', status: 'disabled' }];   // u2 still holds a role (disabled); u3 holds none (removed)
   await page.route('**/rest/v1/profiles*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }));
-  await page.goto('/admin/');
+  await page.goto('/people/');
   await expect(page.getByText('Tester', { exact: true })).toBeVisible();
   await expect(page.getByText('Paused Person')).toHaveCount(0); await expect(page.getByText('Gone Person')).toHaveCount(0);
   await page.getByRole('button', { name: /^Show/ }).click();

@@ -7,6 +7,7 @@ import { t } from '@/lib/i18n';
 import { Card, Empty, ErrorBox, PageTitle, Pill, Skeleton, Tabs } from '@/components/ui';
 import { Button, ReasonDialog, Select, useAction } from '@/components/form';
 import { useTab } from '@/lib/queries';
+import { Members as ManageMembers } from '@/components/people/members';
 
 const TABS = ['members', 'committee', 'requests'] as const;
 const P = t.committee;
@@ -17,7 +18,7 @@ export default function People() {
     <>
       <PageTitle title={P.title} sub={P.sub} />
       <Tabs value={tab} onChange={setTab} items={[{ id: 'members', label: P.members }, { id: 'committee', label: P.committee }, ...(s.can('users.manage') ? [{ id: 'requests' as const, label: P.requests }] : [])]} />
-      {tab === 'members' ? <Members /> : tab === 'committee' ? <History /> : <Requests />}
+      {tab === 'members' ? (s.can('users.manage') ? <ManageMembers /> : <Members />) : tab === 'committee' ? <History /> : <Requests />}
     </>
   );
 }

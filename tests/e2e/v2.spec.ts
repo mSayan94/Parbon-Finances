@@ -55,7 +55,7 @@ test('notification preferences: a person switches off a non-critical reminder', 
 
 test('people: inactive members are hidden until asked for', async ({ page }) => {
   await mock(page, ALL); await page.goto('/people/'); await expect(page.getByText('Other Person').first()).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Show inactive members' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Show/ })).toBeVisible();
 });
 
 test('claims: a direct vendor payment needs its own permission, expense entry alone is not enough', async ({ page }) => {
