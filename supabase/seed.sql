@@ -73,7 +73,7 @@ join public.permissions p on p.code = v.code;
 -- Nidhi v2.0 role catalogue (final). A person holds one persona and any number of these roles; roles are bundles of permissions.
 -- A viewing role never carries an editing, approval or deletion permission. Approval and verification stay with Administrator / Treasurer.
 insert into public.roles (name, description, is_system_admin) values
-  ('Administrator / Treasurer',        'Full access to configuration, users, financial records, approvals, budgets, reports and events', true),
+  ('Administrator',                    'Full access to configuration, users, financial records, approvals, budgets, reports and events', true),
   ('Donation Manager',                 'Create and manage donation commitments and collection entries', false),
   ('Sponsorship Manager',              'Create and manage sponsorship commitments, fulfilments and direct vendor sponsorship records', false),
   ('Expense Manager',                  'Submit and manage expense and reimbursement requests', false),
@@ -84,10 +84,10 @@ insert into public.roles (name, description, is_system_admin) values
   ('Donor Information Viewer',         'View donor names, contact information and contribution details', false),
   ('Supporting Documents Viewer',      'View uploaded bills, receipts and payment proofs', false),
   ('Volunteer Activity Viewer',        'View volunteer-wise activities and submissions', false);
--- The Auditor bundle is the existing 'auditor' role above, completed here (the database tests use it by that name).
-update public.roles set description = 'Read-only bundle: detailed records, reports, supporting documents and audit history' where name = 'auditor';
+-- The Reader bundle is the existing read-only role above, renamed and completed here (the database tests use it by this name).
+update public.roles set name = 'Reader', description = 'Read-only bundle: detailed records, reports, supporting documents and audit history' where name = 'auditor';
 insert into public.role_permissions (role_id, permission_code)
-select r.id, p.code from public.roles r cross join public.permissions p where r.name = 'Administrator / Treasurer';
+select r.id, p.code from public.roles r cross join public.permissions p where r.name = 'Administrator';
 insert into public.role_permissions (role_id, permission_code)
 select r.id, v.code from (values
   ('Donation Manager', 'donation.record'), ('Donation Manager', 'donor.read'), ('Donation Manager', 'donor.write'), ('Donation Manager', 'proof.upload'), ('Donation Manager', 'totals.read'),
@@ -107,7 +107,7 @@ join public.roles r on r.name = v.role_name;
 insert into public.role_permissions (role_id, permission_code)
 select r.id, v.code from (values
   ('volunteer', 'expense.d2v_submit'), ('committee', 'expense.d2v_submit'), ('treasurer', 'expense.d2v_submit'), ('admin', 'expense.d2v_submit'),
-  ('treasurer', 'document.read'), ('admin', 'document.read'), ('auditor', 'document.read')
+  ('treasurer', 'document.read'), ('admin', 'document.read'), ('Reader', 'document.read')
 ) as v(role_name, code)
 join public.roles r on r.name = v.role_name;
 

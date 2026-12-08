@@ -16,12 +16,12 @@ select v.uid::uuid, r.id from (values
   ('00000000-0000-0000-0000-0000000000a2', 'Direct Vendor Payment Submitter'),
   ('00000000-0000-0000-0000-0000000000a3', 'Supporting Documents Viewer'),
   ('00000000-0000-0000-0000-0000000000a4', 'Financial Overview Viewer'),
-  ('00000000-0000-0000-0000-0000000000a5', 'Auditor'),
+  ('00000000-0000-0000-0000-0000000000a5', 'Reader'),
   ('00000000-0000-0000-0000-0000000000a6', 'Donation Manager'),
   ('00000000-0000-0000-0000-0000000000a6', 'Expense Manager')) v(uid, rn)
 join public.roles r on lower(r.name) = lower(v.rn);
 
-select t.is((select count(*)::int from public.roles where lower(name) in ('administrator / treasurer','donation manager','sponsorship manager','expense manager','direct vendor payment submitter','obo submitter','financial overview viewer','transaction viewer','donor information viewer','supporting documents viewer','volunteer activity viewer','auditor')), 12, 'the catalogue has twelve roles');
+select t.is((select count(*)::int from public.roles where lower(name) in ('administrator','donation manager','sponsorship manager','expense manager','direct vendor payment submitter','obo submitter','financial overview viewer','transaction viewer','donor information viewer','supporting documents viewer','volunteer activity viewer','reader')), 12, 'the catalogue has twelve roles');
 
 -- Expense Manager submits expenses but cannot record a direct vendor payment.
 select t.as_user('00000000-0000-0000-0000-0000000000a1');
@@ -52,10 +52,10 @@ select t.is((select count(*)::int from public.expenses where id = :'e9'), 0, 'bu
 select t.as_user('00000000-0000-0000-0000-0000000000a4');
 select t.is((select count(*)::int from public.attachments where expense_id = :'e9'), 0, 'Financial Overview Viewer cannot see the bill');
 
--- Auditor bundle is read only and complete.
+-- Reader bundle is read only and complete.
 select t.as_user('00000000-0000-0000-0000-0000000000a5');
-select t.ok(app.has_permission('document.read') and app.has_permission('donor.info_read') and app.has_permission('audit.read') and app.has_permission('money.read_all'), 'Auditor sees records, donors, documents and audit history');
-select t.ok(not app.has_permission('expense.approve') and not app.has_permission('donation.record') and not app.has_permission('donation.void'), 'Auditor cannot edit, approve or void');
+select t.ok(app.has_permission('document.read') and app.has_permission('donor.info_read') and app.has_permission('audit.read') and app.has_permission('money.read_all'), 'Reader sees records, donors, documents and audit history');
+select t.ok(not app.has_permission('expense.approve') and not app.has_permission('donation.record') and not app.has_permission('donation.void'), 'Reader cannot edit, approve or void');
 
 -- Roles add up.
 select t.as_user('00000000-0000-0000-0000-0000000000a6');

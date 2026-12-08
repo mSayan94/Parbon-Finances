@@ -23,7 +23,7 @@ select v.name, v.descr, false, :org::uuid from (values
   ('Donor Information Viewer',        'View donor names, contact information and contribution details'),
   ('Supporting Documents Viewer',     'View uploaded bills, receipts and payment proofs'),
   ('Volunteer Activity Viewer',       'View volunteer-wise activities and submissions'),
-  ('Auditor',                         'Read-only bundle: detailed records, reports, supporting documents and audit history')
+  ('Reader',                          'Read-only bundle: detailed records, reports, supporting documents and audit history')
 ) as v(name, descr)
 where not exists (select 1 from public.roles r where r.organisation_id = :org::uuid and lower(r.name) = lower(v.name));
 
@@ -39,9 +39,9 @@ select r.id, v.code from (values
   ('Donor Information Viewer', 'donor.read'), ('Donor Information Viewer', 'donor.info_read'),
   ('Supporting Documents Viewer', 'document.read'),
   ('Volunteer Activity Viewer', 'volunteer.activity_read'),
-  ('Auditor', 'totals.read'), ('Auditor', 'report.read'), ('Auditor', 'report.download'), ('Auditor', 'money.read_all'), ('Auditor', 'donor.read'),
-  ('Auditor', 'donor.info_read'), ('Auditor', 'finance.detail_read'), ('Auditor', 'volunteer.activity_read'), ('Auditor', 'document.read'),
-  ('Auditor', 'audit.read'), ('Auditor', 'integrity.read')
+  ('Reader', 'totals.read'), ('Reader', 'report.read'), ('Reader', 'report.download'), ('Reader', 'money.read_all'), ('Reader', 'donor.read'),
+  ('Reader', 'donor.info_read'), ('Reader', 'finance.detail_read'), ('Reader', 'volunteer.activity_read'), ('Reader', 'document.read'),
+  ('Reader', 'audit.read'), ('Reader', 'integrity.read')
 ) as v(role_name, code)
 join public.roles r on r.organisation_id = :org::uuid and r.name = v.role_name
 on conflict do nothing;

@@ -97,3 +97,12 @@ Requirements baseline: "Nidhi - Final Business Requirements and UI UX Specificat
 - Thank You note: short editable English template (setting); Bengali on request.
 - Self-registration screens are built; "allow sign-ups" is switched on in the Supabase dashboard by the treasurer.
 - Dev database only; nothing is pushed or applied to production.
+
+## Personas, roles and permissions (final, 2026-12-08)
+- **Persona** (three): Treasurer (`admin_treasurer`), Volunteer, Member / Auditor. It sets the overall experience and is stored on the membership, not as a role. Member / Auditor can only ever use read-only permissions.
+- **Role** = a bundle of permissions; a person may hold several. Catalogue (12): Administrator, Donation Manager, Sponsorship Manager, Expense Manager, Direct Vendor Payment Submitter, OBO Submitter, Financial Overview Viewer, Transaction Viewer, Donor Information Viewer, Supporting Documents Viewer, Volunteer Activity Viewer, Reader (read-only bundle; formerly "Auditor"). No role is named after a persona.
+- **Permission** = one action. Migration 041 added `expense.d2v_submit` (record a vendor payment made directly) and `document.read` (view bills, receipts and proofs).
+- A viewing role never carries an edit, approval or deletion permission. Approval and verification stay inside Administrator.
+- Primary Treasurer is a designation on one Administrator, not a role (max 3 active administrators, exactly 1 primary, transferable by the primary).
+- Dev data moved on 2026-12-08: "Admin / Treasurer" renamed Administrator in place (its three holders keep it); "Volunteer" and "Member / Auditor" roles switched off (not deleted) and their holders given the catalogue roles. Direct Vendor Payment Submitter is not granted by default; add it to people who record vendor payments.
+- The older lowercase test roles in `seed.sql` (volunteer, committee, treasurer, admin) exist only for the database tests.
