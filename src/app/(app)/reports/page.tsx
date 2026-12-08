@@ -21,7 +21,7 @@ const NAMES: Record<Tab, string> = { cash: 'Cash flow', ie: 'Income & expenditur
 function Table({ head, rows, foot, right = [] }: { head: string[]; rows: ReactNode[][]; foot?: ReactNode[]; right?: number[] }) {
   const al = (i: number) => (right.includes(i) ? 'text-right tabular-nums' : 'text-left');
   return (
-    <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-line text-xs text-muted">{head.map((h, i) => <th key={h} className={`py-2 pr-3 font-medium ${al(i)}`}>{h}</th>)}</tr></thead>
+    <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-line text-xs text-muted">{head.map((h, i) => <th key={`${h}-${i}`} className={`py-2 pr-3 font-medium ${al(i)}`}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-line/60">{r.map((c, j) => <td key={j} className={`py-2 pr-3 ${al(j)}`}>{c}</td>)}</tr>)}</tbody>
       {foot && <tfoot><tr className="font-bold">{foot.map((c, j) => <td key={j} className={`py-2 pr-3 ${al(j)}`}>{c}</td>)}</tr></tfoot>}</table></div>
   );
