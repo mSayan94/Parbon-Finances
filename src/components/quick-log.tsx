@@ -23,12 +23,12 @@ export function QuickLog(p: { open: boolean; initial?: LogType; onClose: () => v
 function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: LogType; onClose: () => void }) {
   const s = useSession(); const m = s.money; const persona = usePersona(); const toast = useToast(); const qc = useQueryClient(); const today = useToday();
   const contrib = persona === 'contributor';
-  // Direct vendor payment is the Treasurer's alone. A volunteer's expense always names the vendor; the Treasurer reimburses a volunteer unless the switch says the vendor was paid directly.
-  const isTreasurer = s.can('expense.approve'); const canD2v = isTreasurer && s.can('expense.d2v_submit'); const people = useLookup('members');
+  // Direct vendor payment is open to anyone holding the permission. A volunteer's expense always names the vendor; the Treasurer reimburses a volunteer unless the switch says the vendor was paid directly. A volunteer never pays another volunteer.
+  const isTreasurer = s.can('expense.approve'); const canD2v = s.can('expense.d2v_submit'); const people = useLookup('members');
   const types = useMemo(() => [
     s.can('donation.record') && { id: 'receive' as LogType, label: contrib ? 'Cash receipt' : 'Receive' },
     s.can('expense.submit') && { id: 'expense' as LogType, label: contrib ? 'Log expense' : 'Expense' },
-    !contrib && s.canAny('sponsorship.record', 'donor.write') && { id: 'pledge' as LogType, label: 'Pledge' },
+    s.canAny('sponsorship.record', 'donor.write') && { id: 'pledge' as LogType, label: 'Pledge' },
   ].filter(Boolean) as { id: LogType; label: string }[], [s, contrib]);
   const [type, setType] = useState<LogType>('expense');
   useEffect(() => { if (open) setType(initial && types.some((x) => x.id === initial) ? initial : (types[0]?.id ?? 'expense')); }, [open, initial, types]);
@@ -64,7 +64,7 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
         if (isTreasurer && !f.d2v) vendorId = null;
         else if (!vendorId) { const v = await data.saveVendor({ name: f.newVendor.trim() }); vendorId = v!.id; void qc.invalidateQueries({ queryKey: ['lookup'] }); }
         const up = await uploadProof(proof.file!, kindId, s.session!.user.id, rules);
-        if (isTreasurer) {
+        if (isTreasurer || f.d2v) {
           const common = { yearId: s.year!.id, categoryId: f.category, description: f.title.trim(), invoiceNo: f.invoice.trim(), billDate: today, eventId: f.event || null, unplannedReason: f.unplanned ? f.reason.trim() : undefined };
           if (f.d2v) await data.recordD2v({ ...common, vendorId: vendorId!, billAmount: amount!, payAmount: amount!, modeId, paidOn: today, billProof: up, paymentProof: up });
           else await data.submitReimbursement({ ...common, vendorId: null, createdFor: f.payee === s.session!.user.id ? null : f.payee, billAmount: amount!, claimAmount: amount!, paidOn: today, proof: up });

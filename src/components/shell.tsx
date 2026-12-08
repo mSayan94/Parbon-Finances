@@ -90,7 +90,7 @@ function greeting(h: number) { return h < 12 ? 'Good morning' : h < 17 ? 'Good a
 const SUBTITLE = { manager: 'Finance command centre', contributor: 'Committee volunteer', viewer: 'Read-only transparency view' } as const;
 
 function Header({ api }: { api: ShellApi }) {
-  const s = useSession(); const persona = usePersona();
+  const s = useSession(); const persona = usePersona(); const phone = usePhoneFrame();
   const me = useQuery({ queryKey: ['profile', s.session?.user.id], queryFn: () => data.profile(s.session!.user.id), enabled: !!s.session, staleTime: 5 * 60_000 });
   const first = (s.viewAs?.name ?? me.data?.full_name ?? '').trim().split(/\s+/)[0] ?? '';
   const pending = s.pending.length;
@@ -110,7 +110,7 @@ function Header({ api }: { api: ShellApi }) {
               <Link href="/approvals/" className={btn} aria-label={pending ? `Approvals, ${pending} waiting` : 'Approvals'} title="Approvals"><Icon name="notifications" size={20} />
                 {pending > 0 && <span className="absolute -top-0.5 -right-0.5 grid min-w-[18px] place-items-center rounded-ctl-sm bg-accent px-1 text-[10px] font-bold text-white tabular-nums">{pending}</span>}</Link>)}
             <span className="hidden sm:contents"><ThemeToggle className="!h-10 !w-10 !bg-white/10 !text-onespresso" /></span>
-            <button type="button" className={btn} onClick={api.openMenu} aria-label="More screens and settings" title="More"><Icon name="apps" size={20} /></button>
+            <button type="button" className={clsx(btn, 'hidden', !phone && 'lg:grid')} onClick={api.openMenu} aria-label="More screens and settings" title="More"><Icon name="apps" size={20} /></button>
           </div>
           <div className="min-w-0 pb-1">
             <h1 className="truncate text-base font-medium tracking-tight sm:text-lg">{greeting(new Date().getHours())}{first ? `, ${first}` : ''}</h1>
@@ -154,7 +154,7 @@ function Hero({ api }: { api: ShellApi }) {
           <div className="grid grid-cols-5 gap-2.5 pt-1">
             {canRecord && <button type="button" onClick={() => api.openLog('receive')} className={clsx(tile, 'col-span-1')}><Icon name="south_west" /><span className="text-[11px] font-medium">{contrib ? 'Cash in' : 'Receive'}</span></button>}
             {canSpend && <button type="button" onClick={() => api.openLog('expense')} className={clsx(tile, 'col-span-1')}><Icon name="north_east" /><span className="text-[11px] font-medium">{contrib ? 'Log bill' : 'Expense'}</span></button>}
-            {!contrib && canPledge && <button type="button" onClick={() => api.openLog('pledge')} className={clsx(tile, 'col-span-1')}><Icon name="add" /><span className="text-[11px] font-medium">Pledge</span></button>}
+            {canPledge && <button type="button" onClick={() => api.openLog('pledge')} className={clsx(tile, 'col-span-1')}><Icon name="add" /><span className="text-[11px] font-medium">Pledge</span></button>}
             <Link href="/ledger/" className="m3-state col-span-2 ml-auto flex h-16 w-full flex-col items-center justify-center gap-1 rounded-ctl bg-espresso lg:h-20 text-onespresso shadow-[var(--shadow)] first:col-span-5"><Icon name="apps" /><span className="text-[11px] font-medium">{contrib ? 'View ledger' : 'Analytics & Ledger'}</span></Link>
           </div>)}
       </div>
@@ -178,7 +178,7 @@ function DesktopNav() {
   );
 }
 
-function BottomNav({ phone }: { phone: boolean }) {
+function BottomNav({ phone, api }: { phone: boolean; api: ShellApi }) {
   const path = usePathname(); const { items, badge } = useTabs();
   return (
     <nav aria-label="Main" className={clsx('z-30 flex h-20 shrink-0 items-center justify-around border-t border-line bg-alt px-2 pb-[env(safe-area-inset-bottom)]', phone ? 'absolute inset-x-0 bottom-0' : 'fixed inset-x-0 bottom-0 lg:hidden')}>
@@ -191,6 +191,10 @@ function BottomNav({ phone }: { phone: boolean }) {
           </span>
           <span className={clsx('text-[12px] leading-4 tracking-tight transition-colors', on ? 'font-semibold text-ink' : 'font-medium text-muted')}>{x.label}</span>
         </Link>); })}
+      <button type="button" onClick={api.openMenu} className="group flex flex-1 flex-col items-center justify-center gap-1 py-1.5 outline-none" aria-label="More screens and settings">
+        <span className="relative grid h-8 w-16 place-items-center"><span className="relative text-muted"><Icon name="apps" /></span></span>
+        <span className="text-[12px] leading-4 tracking-tight font-medium text-muted">{t.nav.more}</span>
+      </button>
     </nav>
   );
 }
@@ -232,7 +236,7 @@ export function Shell({ children }: { children: ReactNode }) {
               {!phone && <DesktopNav />}
               <main key={path} className="route-in relative min-w-0 flex-1 px-4 py-5 pb-44 sm:px-7 lg:px-12 lg:pb-24 2xl:px-16">{children}</main>
             </div>
-            <div className={clsx(phone ? 'contents' : 'lg:hidden')}><BottomNav phone={phone} /></div>
+            <div className={clsx(phone ? 'contents' : 'lg:hidden')}><BottomNav phone={phone} api={api} /></div>
             <QuickLog open={sheet === 'log'} initial={logType} onClose={() => setSheet(null)} />
             <Guide open={sheet === 'guide'} onClose={() => setSheet(null)} />
             <MenuSheet open={sheet === 'menu'} onClose={() => setSheet(null)} />

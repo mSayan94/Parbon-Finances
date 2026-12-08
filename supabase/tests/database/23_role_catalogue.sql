@@ -29,10 +29,10 @@ select t.ok(app.has_permission('expense.submit') and not app.has_permission('exp
 select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',100,100,%L,date '2026-03-06')$$, :'y', :'c_banq', :'v1', :'m_upi'), 'permission denied', 'Expense Manager cannot record a direct vendor payment');
 select t.ok(not app.has_permission('expense.approve') and not app.has_permission('expense.verify_d2v') and not app.has_permission('expense.pay'), 'Expense Manager cannot approve, verify or pay');
 
--- Direct Vendor Payment Submitter holds the switch, but direct payment also needs the Treasurer persona.
+-- Direct Vendor Payment Submitter records a direct payment (it then waits for verification; this only checks it is allowed to start).
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
 select t.ok(app.has_permission('expense.d2v_submit') and not app.has_permission('expense.submit'), 'Direct Vendor Payment Submitter holds only its own switch');
-select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',100,100,%L,date '2026-03-06')$$, :'y', :'c_banq', :'v1', :'m_upi'), 'only the Treasurer', 'the role alone is not enough: a volunteer-persona holder is still refused');
+select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',100,100,%L,date '2026-03-06')$$, :'y', :'c_banq', :'v1', :'m_upi'), 'proof', 'permission passes; payment proof is then required');
 
 -- Viewing roles never edit.
 select t.as_user('00000000-0000-0000-0000-0000000000a4');

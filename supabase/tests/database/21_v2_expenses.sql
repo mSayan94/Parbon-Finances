@@ -69,9 +69,15 @@ select t.is((select status from public.expenses where id = :'d1'), 'paid', 'a tr
 select t.is((select no_evidence_exception from public.expenses where id = :'d1'), true, 'and flagged as created without supporting evidence');
 select t.is((select balance from public.v_account_balances where account_id = :'a_bank'), 93500.00, 'the bank falls straight away');
 
--- Only the Treasurer persona records a direct payment; a volunteer holding the permission is still refused.
+-- A volunteer's D2V waits; it needs payment proof; it is not in the books until verified.
 select t.as_user(:'vol1');
-select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',4000,4000,%L,date '2026-03-06',null,null,'UTR-X',null,null,false,null,null,null,%L)$$, :'y', :'c_banq', :'v1', :'m_upi', t.proof(:'k_shot', 'payx')::text), 'only the Treasurer', 'a volunteer cannot record a direct vendor payment');
+select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',4000,4000,%L,date '2026-03-06')$$, :'y', :'c_banq', :'v1', :'m_upi'), 'proof', 'a volunteer must attach payment proof');
+-- Volunteer to volunteer payment is closed: not even with the on-behalf-of permission.
+select t.as_owner();
+insert into public.role_permissions (role_id, permission_code) select id, 'obo.submit' from public.roles where name = 'volunteer' on conflict do nothing;
+select t.as_user(:'vol1');
+select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',4000,4000,%L,date '2026-03-06',null,null,'UTR-X',null,null,false,null,%L,null,%L)$$, :'y', :'c_banq', :'v1', :'m_upi', :'vol2', t.proof(:'k_shot', 'payx')::text), 'another volunteer', 'a volunteer cannot record a direct payment for another volunteer');
+select t.throws(format($$select public.submit_reimbursement(%L,%L,%L,'Flowers',100,100,null,null,null,null,null,false,null,%L,%L)$$, :'y', :'c_idol', :'v1', :'vol2', t.proof(:'k_bill', 'vv')::text), 'another volunteer', 'nor a reimbursement for another volunteer');
 select t.as_owner();
 insert into public.role_permissions (role_id, permission_code) select id, 'proof.upload' from public.roles where name = 'admin' on conflict do nothing;
 -- Another administrator's D2V waits for someone else to verify; it needs payment proof; it is not in the books until verified.

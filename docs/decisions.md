@@ -116,4 +116,6 @@ Requirements baseline: "Nidhi - Final Business Requirements and UI UX Specificat
 - The floating Quick Log button is removed; the Home tiles (Receive, Expense, Pledge) open the same entry sheet.
 - A Volunteer's expense always names the vendor. The Treasurer's expense defaults to "Reimburse to" a volunteer (a reimbursement created for that person); the switch "Paid directly to the vendor" swaps it for a vendor and records a direct vendor payment, which another person then verifies.
 - There is no separate "Record a direct payment" button or Home tile. Claims keeps the verification list.
-- Direct payment is offered only when the person can approve spending (the Treasurer persona) and holds `expense.d2v_submit`. The database function still checks only `expense.d2v_submit`; tightening that to the Treasurer persona is a pending decision.
+- Direct vendor payment is open to both the Treasurer and Volunteer personas (anyone holding `expense.d2v_submit`). Volunteer-to-volunteer payment is closed in the database (migration 043): a volunteer cannot create a reimbursement or direct payment for another volunteer. Migration 042 (Treasurer-only) is superseded by 043.
+- Pledge, like every entry type, is shown by permission (`donor.write` or `sponsorship.record`), not by persona.
+- The Search entry lives in the header only; More sits at the bottom bar on phones.

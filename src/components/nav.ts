@@ -1,4 +1,4 @@
-import { Banknote, BellRing, ShieldCheck, Users, Search as SearchIcon, Activity, CheckCircle2, FolderOpen, Home, Landmark, LayoutGrid, Receipt, Settings, TrendingUp, UserRound, type LucideIcon } from 'lucide-react';
+import { Banknote, BellRing, ShieldCheck, Users, Activity, CheckCircle2, FolderOpen, Home, Landmark, LayoutGrid, Receipt, Settings, TrendingUp, UserRound, type LucideIcon } from 'lucide-react';
 import { t } from '@/lib/i18n';
 
 export interface NavItem { href: string; label: string; icon: LucideIcon; any?: string[]; badge?: 'approvals' }
@@ -6,7 +6,6 @@ export interface NavItem { href: string; label: string; icon: LucideIcon; any?: 
 export const NAV: NavItem[] = [
   { href: '/home/', label: t.nav.home, icon: Home },
   { href: '/actions/', label: t.nav.actions, icon: BellRing },
-  { href: '/search/', label: t.nav.search, icon: SearchIcon },
   { href: '/activity/', label: t.nav.activity, icon: Activity, any: ['donation.record', 'expense.submit', 'report.read'] },
   { href: '/validation/', label: t.nav.validation, icon: ShieldCheck, any: ['donation.verify', 'donation.record'] },
   { href: '/receipts/', label: t.nav.receipts, icon: Receipt, any: ['donor.read', 'donation.record', 'sponsorship.record', 'money.read_all'] },

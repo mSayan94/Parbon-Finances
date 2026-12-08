@@ -10,7 +10,7 @@ const openMenu = (page: Page) => page.getByRole('button', { name: 'More screens 
 
 test('phones: an 80 px bottom bar with four tabs and a count on Approvals', async ({ page }, info) => {
   phoneOnly(info); await mock(page, FULL); await page.goto('/home/'); const bar = page.locator('nav[aria-label="Main"]:visible');
-  await expect(bar.getByRole('link')).toHaveCount(4); expect((await bar.boundingBox())!.height).toBeGreaterThanOrEqual(79);
+  await expect(bar.getByRole('link')).toHaveCount(4); await expect(bar.getByRole('button', { name: 'More screens and settings' })).toBeVisible(); // More sits at the bottom, not in the header expect((await bar.boundingBox())!.height).toBeGreaterThanOrEqual(79);
   await expect(bar.getByRole('link', { name: /Approvals/ })).toContainText('2'); await expect(bar.getByRole('link', { name: /Home/ })).toHaveAttribute('aria-current', 'page');
   await bar.getByRole('link', { name: /Money In & Out/ }).click(); await expect(page.getByRole('heading', { name: 'Money in and out' })).toBeVisible();
   await expect(bar.getByRole('link', { name: /Money In & Out/ })).toHaveAttribute('aria-current', 'page');
@@ -120,9 +120,9 @@ test('events and funds: budgets are explained apart from the real accounts', asy
   await expect(page.getByText('Bank and cash accounts', { exact: true })).toBeVisible(); await expect(page.getByText('Account One')).toBeVisible(); await expect(page.getByText('Total real money')).toBeVisible();
 });
 
-test('approvals: only approvers get the page, with the queue, the policy and the people', async ({ page }) => {
+test('approvals: only approvers get the page, with the queue and the policy, and no people list', async ({ page }) => {
   await mock(page, FULL); await page.goto('/approvals/'); await expect(page.getByText('Someone else expense')).toBeVisible(); await expect(page.getByText('Own expense')).toHaveCount(0); // never your own
-  await expect(page.getByText('How approval works here')).toBeVisible(); await expect(page.getByText('People and roles')).toBeVisible();
+  await expect(page.getByText('How approval works here')).toBeVisible(); await expect(page.getByText('People and roles')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reject' })).toBeVisible(); await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible();
 });
 

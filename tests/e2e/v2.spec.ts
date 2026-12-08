@@ -58,12 +58,12 @@ test('people: inactive members are hidden until asked for', async ({ page }) => 
   await expect(page.getByRole('button', { name: /^Show/ })).toBeVisible();
 });
 
-test('expense log: a volunteer only ever names a vendor; the Treasurer reimburses a volunteer unless the vendor was paid directly', async ({ page }) => {
+test('expense log: a volunteer only names a vendor; the Treasurer reimburses a volunteer unless the vendor was paid directly', async ({ page }) => {
   await mock(page, ['totals.read', 'expense.submit', 'expense.d2v_submit', 'proof.upload']); await page.goto('/home/'); await page.getByRole('button', { name: 'Log bill', exact: true }).click();
-  const v = page.getByRole('dialog'); await expect(v.getByRole('button', { name: 'Vendor or shop' })).toBeVisible(); await expect(v.getByRole('switch', { name: 'Paid directly to the vendor/external payee' })).toHaveCount(0);
+  const v = page.getByRole('dialog'); await expect(v.getByRole('button', { name: 'Vendor or shop' })).toBeVisible(); await expect(v.getByRole('switch', { name: /Paid directly to the vendor/ })).toBeVisible(); await expect(v.getByRole('button', { name: 'Reimburse to' })).toHaveCount(0); // a volunteer never pays another volunteer
   await mock(page, ['totals.read', 'expense.submit', 'expense.approve', 'expense.d2v_submit', 'proof.upload']); await page.goto('/home/'); await page.getByRole('button', { name: 'Expense', exact: true }).click();
   const t = page.getByRole('dialog'); await expect(t.getByRole('button', { name: 'Reimburse to' })).toBeVisible(); await expect(t.getByRole('button', { name: 'Vendor or shop' })).toHaveCount(0);
-  await t.getByRole('switch', { name: 'Paid directly to the vendor/external payee' }).click(); await expect(t.getByRole('button', { name: 'Vendor or shop' })).toBeVisible(); await expect(t.getByRole('button', { name: 'Reimburse to' })).toHaveCount(0);
+  await t.getByRole('switch', { name: /Paid directly to the vendor/ }).click(); await expect(t.getByRole('button', { name: 'Vendor or shop' })).toBeVisible(); await expect(t.getByRole('button', { name: 'Reimburse to' })).toHaveCount(0);
 });
 
 test('home: without the totals permission no fund balance is shown', async ({ page }) => {
@@ -77,4 +77,11 @@ test('expenses: bills, reimbursements and direct vendor payments are tabs of one
   await expect(page.getByRole('tab', { name: 'Reimbursements' })).toBeVisible(); await expect(page.getByRole('tab', { name: 'Paid to vendor directly' })).toBeVisible();
   await page.getByRole('tab', { name: 'Reimbursements' }).click(); await expect(page.getByText(/Other Person/).first()).toBeVisible();
   await expect(page.locator('nav a', { hasText: /^Claims$/ })).toHaveCount(0);
+});
+
+test('pledge is role driven: a volunteer sees it only when a role gives donor.write or sponsorship.record', async ({ page }) => {
+  await mock(page, ['totals.read', 'expense.submit', 'donation.record']); await page.goto('/home/');
+  await expect(page.getByRole('button', { name: 'Pledge', exact: true })).toHaveCount(0);
+  await mock(page, ['totals.read', 'expense.submit', 'donation.record', 'donor.write']); await page.goto('/home/');
+  await expect(page.getByRole('button', { name: 'Pledge', exact: true })).toBeVisible();
 });
