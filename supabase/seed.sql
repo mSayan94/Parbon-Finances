@@ -124,7 +124,8 @@ insert into public.settings (key, value, description, is_public) values
   ('quicklog.step', '500', 'Amount added or taken off by the - and + buttons in Quick Log', false),
   ('quicklog.chips', '[500,2000,5000,15000]', 'Quick amounts offered in Quick Log', false),
   ('reminder.enabled',        'true', 'Remind people who have approvals or verifications waiting', false),
-  ('reminder.interval_hours', '2',    'Hours between reminders to the same person', false),
+  ('reminder.interval_hours', '24',   'Hours between reminders to the same person', false),
+  ('notifications.critical', '["approval_reminder","returned"]', 'Notification types a person cannot switch off', false),
   ('proof.max_bytes',  '1048576', 'Largest proof file, bytes', false),
   ('proof.allowed_mime', '["image/webp","image/jpeg","image/png","application/pdf"]', 'Accepted proof file types', false),
   ('labels.status', '{"pending_verification":"Pending verification","verified":"Verified","rejected":"Rejected","void":"Void","submitted":"Submitted","approved":"Approved","paid":"Paid","cancelled":"Cancelled","draft":"Draft"}', 'Display labels for statuses', true);

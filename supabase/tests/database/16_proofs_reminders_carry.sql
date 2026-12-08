@@ -75,6 +75,7 @@ select t.lives(format($$select public.pay_expense(%L, 1500, %L, %L, %L, date '20
 select t.as_owner();
 
 -- ---------------------------------------------------------------- reminders
+update public.settings set value = '2' where key = 'reminder.interval_hours';
 select set_config('request.jwt.claims', '', true);
 select t.as_user(:'vol1');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'Waiting for approval', 4000, null, date '2026-03-03') as e3 \gset
