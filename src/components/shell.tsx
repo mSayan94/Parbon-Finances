@@ -218,7 +218,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState<null | 'log' | 'guide' | 'menu'>(null); const [logType, setLogType] = useState<LogType | undefined>();
   const api = useMemo<ShellApi>(() => ({ openLog: (ty) => { setLogType(ty); setSheet('log'); }, openGuide: () => setSheet('guide'), openMenu: () => setSheet('menu') }), []);
   const isTab = TABS.some((x) => onTab(path, x.href));
-  const canLog = s.canAny('expense.submit', 'donation.record', 'sponsorship.record');
+  const canLog = s.canAny('expense.submit', 'expense.d2v_submit', 'donation.record', 'sponsorship.record');
   return (
     <Ctx.Provider value={api}>
       <FinanceProvider active={isTab}>

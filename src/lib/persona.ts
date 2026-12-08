@@ -6,6 +6,6 @@ export type Persona = 'manager' | 'contributor' | 'viewer';
 export function usePersona(): Persona {
   const s = useSession();
   if (s.can('expense.approve')) return 'manager';
-  if (s.canAny('expense.submit', 'donation.record', 'sponsorship.record')) return 'contributor';
+  if (s.canAny('expense.submit', 'expense.d2v_submit', 'donation.record', 'sponsorship.record')) return 'contributor';
   return 'viewer';
 }

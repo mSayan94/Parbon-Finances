@@ -23,6 +23,7 @@ export default function People() {
 }
 
 function Members() {
+  const [showAll, setShowAll] = useState(false);
   const s = useSession(); const admin = s.can('users.manage'); const me = s.session?.user.id;
   const q = useQuery({ queryKey: ['members-dir', s.org?.id], queryFn: data.memberDirectory });
   const [dlg, setDlg] = useState<{ kind: 'persona' | 'status' | 'primary'; id: string; value?: string } | null>(null);
@@ -33,10 +34,11 @@ function Members() {
   const iAmPrimary = (q.data ?? []).some((m) => m.user_id === me && m.is_primary_treasurer);
   return (
     <>
-      <ul className="grid gap-2">{(q.data ?? []).map((m) => (
+      <label className="mb-3 flex items-center justify-end gap-2 text-xs text-muted"><input type="checkbox" className="h-4 w-4" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{P.showInactive}</label>
+      <ul className="grid gap-2">{(q.data ?? []).filter((m) => showAll || m.status === 'active').map((m) => (
         <li key={m.user_id}><Card className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{m.full_name}</div><div className="text-xs text-muted">{m.designation ?? ''}</div></div>
-          {m.is_primary_treasurer && <Pill tone="good">{P.primary}</Pill>}<Pill>{P.personaLabels[m.persona] ?? m.persona}</Pill>{m.status !== 'active' && <Pill tone="bad">{m.status}</Pill>}
+          {m.is_primary_treasurer && <Pill tone="good">{P.primary}</Pill>}<Pill>{P.personaLabels[m.persona] ?? m.persona}</Pill>{m.status !== 'active' && <Pill tone="bad">{P.inactive}</Pill>}
           {admin && m.user_id !== me && <div className="flex flex-wrap gap-2">
             <Select aria-label={P.persona} value={m.persona} onChange={(e) => e.target.value !== m.persona && setDlg({ kind: 'persona', id: m.user_id, value: e.target.value })} options={Object.entries(P.personaLabels).map(([value, label]) => ({ value, label }))} />
             <Button tone="quiet" onClick={() => setDlg({ kind: 'status', id: m.user_id, value: m.status === 'active' ? 'inactive' : 'active' })}>{m.status === 'active' ? P.deactivate : P.activate}</Button>

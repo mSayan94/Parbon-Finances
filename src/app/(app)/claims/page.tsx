@@ -15,7 +15,7 @@ export default function Claims() {
   const s = useSession(); const [tab, setTab] = useTab<(typeof TABS)[number]>('reimbursements', TABS); const [form, setForm] = useState(false);
   return (
     <>
-      <PageTitle title={t.claims.title} sub={t.claims.sub} right={s.can('expense.submit') ? <Button onClick={() => setForm(true)}>{tab === 'd2v' ? t.claims.newD2v : t.claims.newReimb}</Button> : undefined} />
+      <PageTitle title={t.claims.title} sub={t.claims.sub} right={s.can(tab === 'd2v' ? 'expense.d2v_submit' : 'expense.submit') ? <Button onClick={() => setForm(true)}>{tab === 'd2v' ? t.claims.newD2v : t.claims.newReimb}</Button> : undefined} />
       <Tabs value={tab} onChange={setTab} items={[{ id: 'reimbursements', label: t.claims.reimbursements }, { id: 'd2v', label: t.claims.d2v }]} />
       {tab === 'reimbursements' ? <Reimbursements /> : <D2v />}
       {form && <ClaimForm kind={tab === 'd2v' ? 'd2v' : 'reimbursement'} onClose={() => setForm(false)} />}

@@ -15,7 +15,7 @@ export default function Validation() {
     <>
       <PageTitle title={t.validation.title} sub={t.validation.sub} />
       <Tabs value={tab} onChange={setTab} items={[{ id: 'donations', label: t.validation.donations }, { id: 'handover', label: t.validation.handover }]} />
-      {tab === 'donations' ? (s.can('donation.verify') ? <Donations /> : <Empty title={t.validation.none} />) : <Handover />}
+      {tab === 'donations' ? (s.can('donation.verify') ? <Donations /> : <Empty title={t.validation.onlyTreasurer} />) : <Handover />}
     </>
   );
 }

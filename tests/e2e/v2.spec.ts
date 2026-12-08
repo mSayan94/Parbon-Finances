@@ -24,7 +24,7 @@ test('validation: the treasurer validates a donation through the database functi
 });
 
 test('validation: a volunteer without the verify permission sees no donations to validate', async ({ page }) => {
-  await mock(page, ['totals.read', 'donation.record']); await page.goto('/validation/'); await expect(page.getByText('Nothing to validate')).toBeVisible();
+  await mock(page, ['totals.read', 'donation.record']); await page.goto('/validation/'); await expect(page.getByText('Only the Treasurer validates donations.')).toBeVisible();
 });
 
 test('claims: an approver sees a reimbursement waiting and can approve it', async ({ page }) => {
@@ -51,4 +51,16 @@ test('notification preferences: a person switches off a non-critical reminder', 
   const calls: Call[] = []; await mock(page, ALL, calls); await page.goto('/account/');
   await page.getByRole('checkbox', { name: 'Approval reminders' }).click();
   await expect.poll(() => calls.some((c) => c.fn === 'set_notification_preference')).toBe(true);
+});
+
+test('people: inactive members are hidden until asked for', async ({ page }) => {
+  await mock(page, ALL); await page.goto('/people/'); await expect(page.getByText('Other Person').first()).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Show inactive members' })).toBeVisible();
+});
+
+test('claims: a direct vendor payment needs its own permission, expense entry alone is not enough', async ({ page }) => {
+  await mock(page, ['totals.read', 'expense.submit']); await page.goto('/claims/?tab=d2v');
+  await expect(page.getByRole('button', { name: 'Record a direct payment' })).toHaveCount(0);
+  await mock(page, ['totals.read', 'expense.d2v_submit']); await page.goto('/claims/?tab=d2v');
+  await expect(page.getByRole('button', { name: 'Record a direct payment' })).toBeVisible();
 });

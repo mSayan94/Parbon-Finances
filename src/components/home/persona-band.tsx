@@ -12,7 +12,7 @@ export function PersonaBand() {
   const p = useQuery({ queryKey: ['persona', s.org?.id], queryFn: data.myPersona, enabled: !!s.org });
   const a = useQuery({ queryKey: ['actions', s.org?.id, s.year?.id], queryFn: () => data.actionItems(s.year?.id ?? null), enabled: !!s.org, staleTime: 30_000 });
   // While previewing another user, the database still answers for the signed-in person, so work the persona out from the previewed permissions.
-  const previewed = s.viewAs ? (s.can('expense.approve') ? 'admin_treasurer' : s.canAny('expense.submit', 'donation.record', 'sponsorship.record') ? 'volunteer' : 'member_auditor') : null;
+  const previewed = s.viewAs ? (s.can('expense.approve') ? 'admin_treasurer' : s.canAny('expense.submit', 'expense.d2v_submit', 'donation.record', 'sponsorship.record') ? 'volunteer' : 'member_auditor') : null;
   const persona = previewed ?? p.data?.persona; const n = s.viewAs ? 0 : (a.data?.length ?? 0);
   if (!persona) return null;
   const readOnly = persona === 'member_auditor';

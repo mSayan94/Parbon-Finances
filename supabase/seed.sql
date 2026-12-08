@@ -70,30 +70,44 @@ select r.id, p.code from (values
 join public.roles r on r.name = v.role_name
 join public.permissions p on p.code = v.code;
 
--- Nidhi v2.0 role catalogue (spec 3.2). A person holds one persona and any number of these roles.
+-- Nidhi v2.0 role catalogue (final). A person holds one persona and any number of these roles; roles are bundles of permissions.
+-- A viewing role never carries an editing, approval or deletion permission. Approval and verification stay with Administrator / Treasurer.
 insert into public.roles (name, description, is_system_admin) values
-  ('Donation Entry',            'Create donation records', false),
-  ('Expense Entry',             'Submit reimbursements and record direct vendor payments', false),
-  ('Sponsorship Management',    'Manage sponsorship records', false),
-  ('Receipt Upload',            'Upload supporting receipts and documents', false),
-  ('OBO Submission',            'Submit transactions on behalf of another person', false),
-  ('All Transaction Viewer',    'View broader transaction information', false),
-  ('Volunteer Activity Viewer', 'View volunteer activity summaries', false),
-  ('Financial Detail Viewer',   'View additional financial details', false),
-  ('Donor Information Viewer',  'View authorised donor details', false),
-  ('Report Downloader',         'Download financial reports as PDF', false);
+  ('Administrator / Treasurer',        'Full access to configuration, users, financial records, approvals, budgets, reports and events', true),
+  ('Donation Manager',                 'Create and manage donation commitments and collection entries', false),
+  ('Sponsorship Manager',              'Create and manage sponsorship commitments, fulfilments and direct vendor sponsorship records', false),
+  ('Expense Manager',                  'Submit and manage expense and reimbursement requests', false),
+  ('Direct Vendor Payment Submitter',  'Record vendor payments made directly, with supporting evidence', false),
+  ('OBO Submitter',                    'Create transactions on behalf of another person (Created By / Created For)', false),
+  ('Financial Overview Viewer',        'View the overall financial position, event-wise collections and expenditure', false),
+  ('Transaction Viewer',               'View donation, sponsorship and expense transaction details', false),
+  ('Donor Information Viewer',         'View donor names, contact information and contribution details', false),
+  ('Supporting Documents Viewer',      'View uploaded bills, receipts and payment proofs', false),
+  ('Volunteer Activity Viewer',        'View volunteer-wise activities and submissions', false);
+-- The Auditor bundle is the existing 'auditor' role above, completed here (the database tests use it by that name).
+update public.roles set description = 'Read-only bundle: detailed records, reports, supporting documents and audit history' where name = 'auditor';
+insert into public.role_permissions (role_id, permission_code)
+select r.id, p.code from public.roles r cross join public.permissions p where r.name = 'Administrator / Treasurer';
 insert into public.role_permissions (role_id, permission_code)
 select r.id, v.code from (values
-  ('Donation Entry', 'donation.record'), ('Donation Entry', 'donor.read'), ('Donation Entry', 'donor.write'), ('Donation Entry', 'totals.read'),
-  ('Expense Entry', 'expense.submit'), ('Expense Entry', 'vendor.write'), ('Expense Entry', 'totals.read'),
-  ('Sponsorship Management', 'sponsorship.record'), ('Sponsorship Management', 'totals.read'),
-  ('Receipt Upload', 'proof.upload'),
-  ('OBO Submission', 'obo.submit'),
-  ('All Transaction Viewer', 'money.read_all'),
-  ('Volunteer Activity Viewer', 'volunteer.activity_read'),
-  ('Financial Detail Viewer', 'finance.detail_read'),
-  ('Donor Information Viewer', 'donor.info_read'), ('Donor Information Viewer', 'donor.read'),
-  ('Report Downloader', 'report.read'), ('Report Downloader', 'report.download')
+  ('Donation Manager', 'donation.record'), ('Donation Manager', 'donor.read'), ('Donation Manager', 'donor.write'), ('Donation Manager', 'proof.upload'), ('Donation Manager', 'totals.read'),
+  ('Sponsorship Manager', 'sponsorship.record'), ('Sponsorship Manager', 'proof.upload'), ('Sponsorship Manager', 'totals.read'),
+  ('Expense Manager', 'expense.submit'), ('Expense Manager', 'vendor.write'), ('Expense Manager', 'proof.upload'), ('Expense Manager', 'totals.read'),
+  ('Direct Vendor Payment Submitter', 'expense.d2v_submit'), ('Direct Vendor Payment Submitter', 'proof.upload'), ('Direct Vendor Payment Submitter', 'totals.read'),
+  ('OBO Submitter', 'obo.submit'),
+  ('Financial Overview Viewer', 'totals.read'), ('Financial Overview Viewer', 'report.read'),
+  ('Transaction Viewer', 'money.read_all'),
+  ('Donor Information Viewer', 'donor.read'), ('Donor Information Viewer', 'donor.info_read'),
+  ('Supporting Documents Viewer', 'document.read'),
+  ('Volunteer Activity Viewer', 'volunteer.activity_read')
+) as v(role_name, code)
+join public.roles r on r.name = v.role_name;
+
+-- The five older bundles used by the database tests also get the two new permissions, so their behaviour is unchanged.
+insert into public.role_permissions (role_id, permission_code)
+select r.id, v.code from (values
+  ('volunteer', 'expense.d2v_submit'), ('committee', 'expense.d2v_submit'), ('treasurer', 'expense.d2v_submit'), ('admin', 'expense.d2v_submit'),
+  ('treasurer', 'document.read'), ('admin', 'document.read'), ('auditor', 'document.read')
 ) as v(role_name, code)
 join public.roles r on r.name = v.role_name;
 
