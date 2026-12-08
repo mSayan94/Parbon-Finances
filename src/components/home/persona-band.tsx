@@ -18,7 +18,7 @@ export function PersonaBand() {
   if (!persona) return null;
   const readOnly = persona === 'member_auditor';
   return (
-    <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[20px] border border-line bg-pcont p-4 text-onpcont" aria-label={t.band.title}>
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-line bg-pcont p-4 text-onpcont" aria-label={t.band.title}>
       <div className="flex items-center gap-3"><Icon name={readOnly ? 'visibility' : 'verified_user'} filled />
         <div><div className="text-sm font-semibold">{(t.band as Record<string, string>)[persona] ?? t.band.title}{!s.viewAs && p.data?.designation ? ` • ${p.data.designation}` : ''}</div>
           <div className="text-xs">{readOnly ? t.band.readOnly : persona === 'volunteer' ? t.band.myEntries : `${n} ${t.band.waiting}`}</div></div></div>

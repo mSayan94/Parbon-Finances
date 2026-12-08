@@ -91,4 +91,6 @@ All screens call `src/lib/data` only; wording is in `src/lib/i18n.ts`. Browser t
 
 Activity budgets: dialog on each event (volunteers suggest, `budget.manage` publishes with a reason).
 
-Not built: expense category management through `save_expense_category`, commitments with restricted purpose (`create_commitment`) and solicitor fields on the donation form, `correct_expense_post_payment`, `override_d2v_amount`, the year Archive link, a dev-data script for personas, and a merged menu exactly as in spec 31.6 (the old menu entries remain alongside the new ones).
+Since the first v2.0 pass: new events use `save_event_v2`; expense categories use `save_expense_category`; donor pledges can carry a restricted purpose and a solicitor (`create_commitment`); direct payment amounts can be changed by the verifier (`override_d2v_amount`); paid expenses can be corrected (`correct_expense_post_payment`); Claims is now two tabs of Expenses (bills, reimbursements, direct vendor payments); the year selector shows the current and previous year with the rest behind "Older years"; a volunteer's Home shows their own activity numbers; the database lets only the Treasurer persona record a direct vendor payment (migration 042).
+
+Not built: a dev-data script for personas, Home dashboards that differ more than by band and content, `link vendor sponsorship to an expense`, and a Notifications bell list as a screen of its own. Approvals, Validation and People remain separate menu entries next to the spec 31.6 groups.

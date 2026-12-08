@@ -6,11 +6,14 @@ import { data } from '@/lib/data';
 import { useSession } from '@/lib/session';
 import { useLookup, useStatusLabel } from '@/lib/queries';
 import { EntityManager } from '@/components/directory';
-import { Card, Empty, ErrorBox, PageTitle, Pill, SearchBox, Skeleton, Stat, StatusPill } from '@/components/ui';
+import { Card, Empty, ErrorBox, PageTitle, Pill, SearchBox, Skeleton, Stat, StatusPill, Tabs } from '@/components/ui';
+import { useTab } from '@/lib/queries';
+import { t } from '@/lib/i18n';
+import { ClaimsPanel } from '@/components/claims-panel';
 
 const FILTERS = ['all', 'draft', 'submitted', 'approved', 'paid', 'rejected', 'cancelled'] as const;
 
-export default function Expenses() {
+function ExpenseList() {
   const s = useSession();
   const m = s.money;
   const label = useStatusLabel();
@@ -74,6 +77,20 @@ export default function Expenses() {
         </Card>
       )}
     {vendorsOpen && <EntityManager kind="vendor" onClose={() => setVendorsOpen(false)} />}
+    </>
+  );
+}
+
+const VIEWS = ['bills', 'reimbursements', 'd2v'] as const;
+/** Expenses: the bills, the reimbursements owed to people, and direct vendor payments, as separate tabs (spec 31.6). */
+export default function Expenses() {
+  const s = useSession(); const [tab, setTab] = useTab<(typeof VIEWS)[number]>('bills', VIEWS);
+  const claims = s.canAny('expense.submit', 'expense.approve', 'expense.pay', 'expense.verify_d2v', 'expense.d2v_submit');
+  if (!claims) return <ExpenseList />;
+  return (
+    <>
+      <Tabs value={tab} onChange={setTab} items={[{ id: 'bills', label: t.nav.expenses }, { id: 'reimbursements', label: t.claims.reimbursements }, { id: 'd2v', label: t.claims.d2v }]} />
+      {tab === 'bills' ? <ExpenseList /> : <ClaimsPanel tab={tab} />}
     </>
   );
 }

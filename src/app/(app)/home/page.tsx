@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { t } from '@/lib/i18n';
+import { MyActivityCard } from '@/components/home/my-activity';
 import clsx from 'clsx';
 import { useQueryClient } from '@tanstack/react-query';
 import { data } from '@/lib/data';
@@ -27,7 +28,7 @@ const Panel = ({ title, sub, right, children, flush, className }: { title: strin
 export default function Home() {
   const f = useFinance(); const s = f.s; const m = s.money; const persona = usePersona(); const shell = useShell(); const toast = useToast(); const qc = useQueryClient(); const label = useStatusLabel();
   const [busy, setBusy] = useState<string | null>(null); const capture = useRef<HTMLDivElement>(null); const [sharing, setSharing] = useState(false); const today = useToday();
-  if (!s.can('totals.read')) return <div className="rounded-[28px] border border-line bg-surface p-6"><h2 className="text-lg font-medium">{s.orgName}</h2><p className="text-sm text-muted">Welcome. Your entries and their status are under My Activity.</p><div className="mt-3 flex flex-wrap gap-2"><Link href="/activity/" className="m3-state rounded-ctl bg-primary px-4 py-2 text-sm font-medium text-onprimary">{t.nav.activity}</Link>{s.canAny('expense.submit', 'expense.d2v_submit') && <Link href="/claims/" className="m3-state rounded-ctl border border-line px-4 py-2 text-sm font-medium">{t.nav.claims}</Link>}</div></div>;
+  if (!s.can('totals.read')) return <div className="rounded-[28px] border border-line bg-surface p-6"><h2 className="text-lg font-medium">{s.orgName}</h2><p className="text-sm text-muted">Your entries for this year.</p><MyActivityCard /><div className="mt-4 flex flex-wrap gap-2"><Link href="/activity/" className="m3-state rounded-ctl bg-primary px-4 py-2 text-sm font-medium text-onprimary">{t.nav.activity}</Link>{s.canAny('expense.submit', 'expense.d2v_submit') && <Link href="/expenses/?tab=reimbursements" className="m3-state rounded-ctl border border-line px-4 py-2 text-sm font-medium">{t.nav.claims}</Link>}</div></div>;
   if (!f.totals.data) return <div className="grid gap-4"><div className="sk h-40" /><div className="sk h-32" /><div className="sk h-48" /></div>;
 
   const uid = s.session!.user.id; const fund = f.f;

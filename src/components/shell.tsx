@@ -41,6 +41,7 @@ function useTabs() {
 
 /** Developer preview, shown only to the person named in settings while ui.role_preview is 1. One dropdown holds every view:
  *  which role to look at (read only) and, on a wide screen, the phone-sized frame. */
+const ARCHIVE = '__archive';
 const ORDER = ['admin_treasurer', 'volunteer', 'member_auditor'];
 function PreviewBar() {
   const s = useSession(); const phone = usePhoneFrame();
@@ -93,6 +94,9 @@ function Header({ api }: { api: ShellApi }) {
   const me = useQuery({ queryKey: ['profile', s.session?.user.id], queryFn: () => data.profile(s.session!.user.id), enabled: !!s.session, staleTime: 5 * 60_000 });
   const first = (s.viewAs?.name ?? me.data?.full_name ?? '').trim().split(/\s+/)[0] ?? '';
   const pending = s.pending.length;
+  // The selector offers the current and previous year; older editions sit behind "Older years" (spec: archive route). Records are never hidden from reports.
+  const [older, setOlder] = useState(false); const sorted = [...s.years].sort((x, y) => y.start_date.localeCompare(x.start_date));
+  const recent = new Set(sorted.slice(0, 2).map((y) => y.id)); const shown = older ? sorted : sorted.filter((y) => recent.has(y.id) || y.id === s.year?.id); const hidden = sorted.length - shown.length;
   const btn = 'm3-state relative grid h-10 w-10 place-items-center rounded-ctl bg-white/10 text-onespresso';
   return (
     <header className="shrink-0 bg-espresso px-4 pt-[max(1rem,env(safe-area-inset-top))] text-onespresso sm:px-7 lg:px-12 2xl:px-16">
@@ -112,8 +116,8 @@ function Header({ api }: { api: ShellApi }) {
             <h1 className="truncate text-base font-medium tracking-tight sm:text-lg">{greeting(new Date().getHours())}{first ? `, ${first}` : ''}</h1>
             <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
               <span className="truncate text-[11px] text-onespressomuted">{s.orgName}</span>
-              <Combo look="pill" popover ariaLabel="Year" value={s.year?.id ?? ''} onChange={s.setYear} searchAt={99}
-                options={s.years.map((y) => ({ value: y.id, label: `${y.label}${y.status === 'closed' ? ' (closed)' : ''}` }))} />
+              <Combo look="pill" popover ariaLabel="Year" value={s.year?.id ?? ''} onChange={(v) => (v === ARCHIVE ? setOlder(true) : s.setYear(v))} searchAt={99}
+                options={[...shown.map((y) => ({ value: y.id, label: `${y.label}${y.status === 'closed' ? ' (closed)' : ''}` })), ...(hidden > 0 && !older ? [{ value: ARCHIVE, label: `Older years (${hidden})…` }] : [])]} />
             </div>
             <p className="truncate text-[11px] text-onespressomuted">{SUBTITLE[persona]}</p>
           </div>

@@ -89,7 +89,7 @@ export default function NewExpense() {
         <Card className="grid content-start gap-4">
           <div className="flex items-end gap-2">
             <div className="min-w-0 flex-1"><Field label="Vendor" error={err.vendor?.message}><Select {...f.register('vendor')} placeholder="Choose" options={vendors.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} /></Field></div>
-            {s.can('vendor.write') && <button type="button" aria-label="Add a new vendor" onClick={() => setNewVendor(true)} className="mb-px h-11 rounded-2xl bg-alt px-3"><Plus size={18} /></button>}
+            {s.can('vendor.write') && <button type="button" aria-label="Add a new payee/vendor" onClick={() => setNewVendor(true)} className="mb-px h-11 rounded-2xl bg-alt px-3"><Plus size={18} /></button>}
           </div>
           <Field label="Category" error={err.category?.message}><Select {...f.register('category')} placeholder="Choose" options={cats.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} /></Field>
           <Field label="What is it for?" error={err.description?.message}><TextInput {...f.register('description')} /></Field>

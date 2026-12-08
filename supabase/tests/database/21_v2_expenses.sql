@@ -69,9 +69,14 @@ select t.is((select status from public.expenses where id = :'d1'), 'paid', 'a tr
 select t.is((select no_evidence_exception from public.expenses where id = :'d1'), true, 'and flagged as created without supporting evidence');
 select t.is((select balance from public.v_account_balances where account_id = :'a_bank'), 93500.00, 'the bank falls straight away');
 
--- A volunteer's D2V waits; it needs payment proof; it is not in the books until verified.
+-- Only the Treasurer persona records a direct payment; a volunteer holding the permission is still refused.
 select t.as_user(:'vol1');
-select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',4000,4000,%L,date '2026-03-06')$$, :'y', :'c_banq', :'v1', :'m_upi'), 'proof', 'a volunteer must attach payment proof');
+select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',4000,4000,%L,date '2026-03-06',null,null,'UTR-X',null,null,false,null,null,null,%L)$$, :'y', :'c_banq', :'v1', :'m_upi', t.proof(:'k_shot', 'payx')::text), 'only the Treasurer', 'a volunteer cannot record a direct vendor payment');
+select t.as_owner();
+insert into public.role_permissions (role_id, permission_code) select id, 'proof.upload' from public.roles where name = 'admin' on conflict do nothing;
+-- Another administrator's D2V waits for someone else to verify; it needs payment proof; it is not in the books until verified.
+select t.as_user(:'adm');
+select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',4000,4000,%L,date '2026-03-06')$$, :'y', :'c_banq', :'v1', :'m_upi'), 'proof', 'payment proof is required');
 select public.record_d2v_expense(:'y', :'c_banq', :'v1', 'Sound system', 4000, 4000, :'m_upi', date '2026-03-06', null, null, 'UTR-D2', null, null, false, null, null, null, t.proof(:'k_shot', 'pay2')) as d2 \gset
 select t.as_owner();
 select t.is((select status from public.expenses where id = :'d2'), 'pending_verification', 'waits for the treasurer');
@@ -90,13 +95,13 @@ select t.throws(format($$update public.expenses set bill_amount = 1 where id = %
 select t.as_user(:'tre');
 select t.throws(format($$select public.override_d2v_amount(%L, 10, 'again')$$, :'d2'), 'only', 'and the override is no longer available');
 
--- Return for correction on a volunteer D2V.
-select t.as_user(:'vol1');
+-- Return for correction on a D2V.
+select t.as_user(:'adm');
 select public.record_d2v_expense(:'y', :'c_banq', :'v1', 'Lights', 1000, 1000, :'m_upi', date '2026-03-07', null, null, 'UTR-D3', null, null, false, null, null, null, t.proof(:'k_shot', 'pay3')) as d3 \gset
 select t.as_user(:'tre');
 select public.return_expense(:'d3', 'wrong date');
 select t.as_owner();
-select t.is((select status from public.expenses where id = :'d3'), 'returned', 'returned to the volunteer');
+select t.is((select status from public.expenses where id = :'d3'), 'returned', 'returned to the person who entered it');
 
 -- Post-payment correction: date, category, payment mode only, with a reason.
 select t.as_user(:'tre');
