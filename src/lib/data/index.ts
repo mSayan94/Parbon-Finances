@@ -8,5 +8,7 @@ import { plan } from './plan';
 import { reports } from './reports';
 import { admin } from './admin';
 import { dashboard } from './dashboard';
-export const data = { ...core, ...lookups, ...receipts, ...expenses, ...money, ...plan, ...reports, ...admin, ...dashboard };
+import { v2 } from './v2';
+export const data = { ...core, ...lookups, ...receipts, ...expenses, ...money, ...plan, ...reports, ...admin, ...dashboard, ...v2 };
 export type { Proof } from './proof';
+export type { ActionItem, VolunteerActivity, SearchHit, ClosingItem } from './v2';

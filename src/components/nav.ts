@@ -1,10 +1,13 @@
-import { Banknote, CheckCircle2, FolderOpen, Home, Landmark, LayoutGrid, Receipt, Settings, TrendingUp, UserRound, type LucideIcon } from 'lucide-react';
+import { Banknote, BellRing, Search as SearchIcon, Activity, CheckCircle2, FolderOpen, Home, Landmark, LayoutGrid, Receipt, Settings, TrendingUp, UserRound, type LucideIcon } from 'lucide-react';
 import { t } from '@/lib/i18n';
 
 export interface NavItem { href: string; label: string; icon: LucideIcon; any?: string[]; badge?: 'approvals' }
 /** `any`: the item shows if the person holds at least one of these permissions. The server still enforces them. */
 export const NAV: NavItem[] = [
   { href: '/home/', label: t.nav.home, icon: Home },
+  { href: '/actions/', label: t.nav.actions, icon: BellRing },
+  { href: '/search/', label: t.nav.search, icon: SearchIcon },
+  { href: '/activity/', label: t.nav.activity, icon: Activity, any: ['donation.record', 'expense.submit', 'report.read'] },
   { href: '/receipts/', label: t.nav.receipts, icon: Receipt, any: ['donor.read', 'donation.record', 'sponsorship.record', 'money.read_all'] },
   { href: '/expenses/', label: t.nav.expenses, icon: Banknote, any: ['expense.submit', 'money.read_all'] },
   { href: '/approvals/', label: t.nav.approvals, icon: CheckCircle2, any: ['expense.approve'], badge: 'approvals' },
