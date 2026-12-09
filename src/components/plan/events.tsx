@@ -36,7 +36,7 @@ export function Events() {
     </>
   );
 }
-function EventDialog({ event, onClose }: { event: EventRow | null; onClose: () => void }) {
+export function EventDialog({ event, onClose }: { event: EventRow | null; onClose: () => void }) {
   const s = useSession(); const types = useLookup('eventTypes'); const label = useStatusLabel();
   const [f, setF] = useState({ name: event?.name ?? '', type: event?.event_type_id ?? '', description: event?.description ?? '', starts: event?.starts_on ?? '', ends: event?.ends_on ?? '', status: event?.status ?? 'planned' });
   // New events go through the audited database function; edits keep the plain update because they also change the status.
@@ -56,13 +56,21 @@ function EventDialog({ event, onClose }: { event: EventRow | null; onClose: () =
 function CloseEventDialog({ event, onClose }: { event: EventRow; onClose: () => void }) {
   const s = useSession(); const [reason, setReason] = useState('');
   const q = useQuery({ queryKey: ['closing', s.org?.id, event.id], queryFn: () => data.closingSummary(event.id) });
+  const rep = useQuery({ queryKey: ['closing-report', s.org?.id, event.id], queryFn: () => data.closingReport(event.id) });
   const act = useAction(() => data.finaliseEvent(event.id, reason.trim() || undefined), t.closing.done);
   const rows = (q.data ?? []).filter((r) => r.n > 0); const blocked = rows.some((r) => t.closing.blocking.includes(r.item));
   return (
-    <Modal title={`${t.closing.title}: ${event.name}`} onClose={onClose}>
+    <Modal title={`${t.closing.title}: ${event.name}`} onClose={onClose} wide>
       {q.isLoading ? <Skeleton className="h-16" /> : <>
         <p className="mb-2 text-sm text-muted">{rows.length === 0 ? t.closing.ready : t.closing.blocked}</p>
         <ul className="divide-y divide-line">{rows.map((r) => <li key={r.item} className="flex justify-between py-2 text-sm"><span>{t.closing.items[r.item] ?? r.item}</span><span className="num">{r.n} • {s.money.full(r.amount)}</span></li>)}</ul>
+        {rep.data && (() => { const r = rep.data, m = s.money.full, c = t.closing.report; const line = (l: string, v: number, strong = false) => <li key={l} className={`flex justify-between gap-3 py-1.5 text-sm ${strong ? 'font-semibold' : ''}`}><span>{l}</span><span className="num">{m(v)}</span></li>;
+          return (<div className="mt-4"><ul className="divide-y divide-line/60">
+            {line(c.opening, r.opening_bank + r.opening_cash)}{line(c.previousCarry, r.previous_carry_forward)}{line(c.donations, r.donations_received)}{line(c.sponsorship, r.sponsorship_received)}{line(c.direct, r.direct_sponsorship + r.direct_donor_payments)}
+            {line(c.gross, r.gross_fund_position, true)}{line(c.expenditure, r.expenditure)}{line(c.obligations, r.outstanding_obligations)}{line(c.closingBalances, r.closing_bank + r.closing_cash)}
+            {line(c.unutilised, r.unutilised_funds, true)}{line(c.restricted, r.restricted_funds)}{line(c.eligible, r.eligible_carry_forward, true)}</ul>
+            {r.activities.length > 0 && <><h3 className="mb-1 mt-4 text-sm font-semibold">{c.activities}</h3><ul className="divide-y divide-line/60 text-sm">{r.activities.map((a) => <li key={a.activity} className="grid grid-cols-[1fr_auto_auto_auto] gap-3 py-1.5"><span>{a.activity}</span><span className="num text-muted">{c.budget} {m(a.budget)}</span><span className="num text-muted">{c.actual} {m(a.actual)}</span><span className="num">{c.unused} {m(a.unused)}</span></li>)}</ul></>}
+            <p className="mt-3 text-xs text-muted">{c.note}</p></div>); })()}
         <div className="mt-3"><Field label={t.closing.reason}><TextArea value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div></>}
       <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={onClose}>Cancel</Button><Button disabled={q.isLoading || blocked || act.isPending} onClick={() => act.mutate(undefined, { onSuccess: onClose })}>{t.closing.confirm}</Button></div>
     </Modal>

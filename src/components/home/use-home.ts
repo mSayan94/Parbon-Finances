@@ -16,7 +16,7 @@ export function useHome(active = true) {
   const full = s.can('money.read_all'); const rep = s.can('report.read'); const mine = s.canAny('expense.submit', 'donation.record', 'expense.approve');
   const key = (n: string) => [n, org, y];
   const q = <T,>(n: string, fn: () => Promise<T>, on: boolean) => useQuery({ queryKey: key(n), queryFn: fn, enabled: on && active, staleTime: 30_000 });
-  const totals = q('totals', () => data.dashboardTotals(y), s.can('totals.read'));
+  const totals = q('totals', () => data.dashboardTotals(y), true); // the high-level summary is for every signed-in person; detail is permission-controlled in the database
   const flow = q('cashflow', () => data.cashFlow(y), rep);
   const payables = q('payables-report', () => data.payablesReport(y), full);
   const missing = q('missing', () => data.missingReceipts(y), full);

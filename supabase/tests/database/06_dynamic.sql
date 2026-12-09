@@ -7,7 +7,9 @@
 \set adm  '00000000-0000-0000-0000-000000000051'
 
 select t.as_user(:'adm');
-insert into public.accounts (name, type) values ('Wallet', 'bank');
+select t.throws($$insert into public.accounts (name, type) values ('Second bank', 'bank')$$, 'accounts_one_bank_one_cash', 'only one active Bank account is allowed');
+-- Accounts are data: the Cash account is renamed and a new payment mode points at it (a second Bank or Cash is not allowed).
+update public.accounts set name = 'Wallet' where name = 'Cash box';
 insert into public.donor_categories (name, color) values ('Corporate Sponsor', '#336699');
 insert into public.expense_categories (name) values ('Sound System');
 insert into public.proof_kinds (name) values ('Delivery Note');

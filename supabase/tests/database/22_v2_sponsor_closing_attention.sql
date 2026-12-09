@@ -41,7 +41,7 @@ select t.is((select count(*)::int from public.notifications where user_id = :'vo
 
 -- ---------------------------------------------------------------- Action Centre
 select t.as_user(:'vol1');
-select public.record_donation(:'y', :'d_asha', 700, :'m_cash', date '2026-03-06', null, null, null, null, null) is not null;
+select public.record_donation(:'y', :'d_asha', 700, :'m_upi', date '2026-03-06', 'UTR-AC', null, null, null, null) is not null;
 select t.as_user(:'tre');
 select t.ok((select count(*) from public.my_action_items(:'y') where kind = 'donation') >= 1, 'the treasurer sees donations waiting for validation');
 select t.as_user(:'vol1');

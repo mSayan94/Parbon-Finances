@@ -3,6 +3,7 @@ import { supabase, ok } from '../supabase';
 export interface ActionItem { kind: string; subject_id: string; doc_no: string | null; title: string | null; amount: number | null; since: string | null; priority: number; flag: 'over_budget' | 'unplanned' | null }
 export interface VolunteerActivity { user_id: string; donations: number; donations_amount: number; validated: number; pending: number; expenses: number; expenses_amount: number }
 export interface SearchHit { kind: string; id: string; label: string; detail: string | null; amount: number | null }
+export interface ClosingReport { event_name: string; as_of: string; opening_bank: number; opening_cash: number; previous_carry_forward: number; donations_received: number; sponsorship_received: number; direct_sponsorship: number; direct_donor_payments: number; gross_fund_position: number; expenditure: number; unpaid_expenses: number; reimbursements_owed: number; outstanding_obligations: number; closing_bank: number; closing_cash: number; unutilised_funds: number; restricted_funds: number; eligible_carry_forward: number; unallocated_expenditure: number; activities: { activity: string; budget: number; actual: number; unused: number }[] }
 export interface ClosingItem { item: string; n: number; amount: number }
 export interface Persona { persona: string; is_primary_treasurer: boolean; designation: string | null }
 export interface NotificationPref { kind: string; enabled: boolean }
@@ -28,6 +29,7 @@ export const v2 = {
   },
   async search(query: string, yearId: string | null): Promise<SearchHit[]> { return (ok(await supabase.rpc('global_search', { p_query: query, p_year_id: yearId })) ?? []) as SearchHit[]; },
   async closingSummary(eventId: string): Promise<ClosingItem[]> { return (ok(await supabase.rpc('event_closing_summary', { p_event_id: eventId })) ?? []) as ClosingItem[]; },
+  async closingReport(eventId: string): Promise<ClosingReport> { return ok(await supabase.rpc('event_closing_report', { p_event_id: eventId })) as ClosingReport; },
   async finaliseEvent(eventId: string, reason?: string) { ok(await supabase.rpc('finalise_event', { p_event_id: eventId, p_reason: reason ?? null })); },
   async notificationPrefs(): Promise<NotificationPref[]> { return ok(await supabase.from('notification_preferences').select('kind,enabled')) as NotificationPref[]; },
   async setNotificationPref(kind: string, enabled: boolean) { ok(await supabase.rpc('set_notification_preference', { p_kind: kind, p_enabled: enabled })); },

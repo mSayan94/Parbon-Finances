@@ -31,13 +31,11 @@ function Detail() {
   const s = useSession(); const m = s.money; const label = useStatusLabel(); const toast = useToast();
   const vendors = useLookup('vendors'); const cats = useLookup('expenseCategories'); const modes = useLookup('modes'); const members = useLookup('members');
   const events = useLookup('events'); const funds = useLookup('funds'); const stages = useLookup('stages');
-  const [dlg, setDlg] = useState<null | 'correct' | 'approve' | 'reject' | 'cancel' | 'pay' | 'bill' | { void: string } | { proofFor: string }>(null);
+  const [dlg, setDlg] = useState<null | 'correct' | 'approve' | 'reject' | 'pay' | 'bill' | { proofFor: string }>(null);
   const q = useQuery({ queryKey: ['expense', s.org?.id, id], queryFn: () => data.expense(id), enabled: !!id });
   const pays = useQuery({ queryKey: ['paymentproofs', s.org?.id, id, q.data?.payments.length], queryFn: () => data.paymentAttachments(q.data!.payments.map((p) => p.id)), enabled: !!q.data });
   const approve = useAction((comment?: string) => data.approve(id, comment), 'Approved');
   const reject = useAction((reason: string) => data.reject(id, reason), 'Rejected');
-  const cancel = useAction((reason: string) => data.cancel(id, reason), 'Cancelled');
-  const voidPay = useAction(({ pid, reason }: { pid: string; reason: string }) => data.voidPayment(pid, reason), 'Payment voided');
   if (!id) return <ErrorBox error={new Error('No expense chosen')} />;
   if (q.error) return <ErrorBox error={q.error} />;
   if (!q.data) return <Skeleton className="h-64" />;
@@ -60,7 +58,6 @@ function Detail() {
         {e.status === 'submitted' && mine && <p className="self-center text-sm text-muted">You submitted this, so someone else must approve it.</p>}
         {canPay && <Button onClick={() => setDlg('pay')}>Record payment</Button>}
         {s.can('expense.pay') && e.status === 'paid' && <Button tone="quiet" onClick={() => setDlg('correct')}>Correct bill date or category</Button>}
-        {['draft', 'submitted', 'approved'].includes(e.status) && (mine || s.can('expense.void')) && paid === 0 && <Button tone="quiet" onClick={() => setDlg('cancel')}>Cancel expense</Button>}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card><CardTitle>Details</CardTitle>
@@ -89,18 +86,15 @@ function Detail() {
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted">{p.donor_id && <Pill>Paid by donor</Pill>}{p.sponsor_id && <Pill>Paid by sponsor</Pill>}{p.no_bill_reason && <Pill tone="warn">No bill: {p.no_bill_reason}</Pill>}
                   {p.status !== 'posted' && <Pill tone="bad">{label(p.status)}{p.void_reason ? `: ${p.void_reason}` : ''}</Pill>}
                   {proofs.map((a) => <button key={a.id} className="underline" onClick={() => open(a)}>proof</button>)}
-                  {p.status === 'posted' && s.can('proof.upload') && <button className="underline" onClick={() => setDlg({ proofFor: p.id })}>add proof</button>}
-                  {p.status === 'posted' && s.can('expense.void') && <button className="text-bad underline" onClick={() => setDlg({ void: p.id })}>void</button>}</div></li>);
+                  {p.status === 'posted' && s.can('proof.upload') && <button className="underline" onClick={() => setDlg({ proofFor: p.id })}>add proof</button>}</div></li>);
           })}</ul>}
         </Card>
       </div>
       {dlg === 'approve' && <ReasonDialogOptional title="Approve this expense" confirm="Approve" onClose={() => setDlg(null)} onSubmit={(c) => approve.mutateAsync(c)} />}
       {dlg === 'reject' && <ReasonDialog title="Reject this expense" confirm="Reject" onClose={() => setDlg(null)} onSubmit={(r) => reject.mutateAsync(r)} />}
-      {dlg === 'cancel' && <ReasonDialog title="Cancel this expense" confirm="Cancel expense" onClose={() => setDlg(null)} onSubmit={(r) => cancel.mutateAsync(r)} />}
       {dlg === 'correct' && <CorrectDialog id={e.id} date={e.bill_date} category={e.category_id} onClose={() => setDlg(null)} />}
       {dlg === 'pay' && <PayDialog expenseId={e.id} due={due} hasBill={bills.length > 0} onClose={() => setDlg(null)} />}
       {dlg === 'bill' && <AddProofDialog expenseId={e.id} onClose={() => setDlg(null)} />}
-      {typeof dlg === 'object' && dlg && 'void' in dlg && <ReasonDialog title="Void this payment" confirm="Void payment" onClose={() => setDlg(null)} onSubmit={(r) => voidPay.mutateAsync({ pid: dlg.void, reason: r })} />}
       {typeof dlg === 'object' && dlg && 'proofFor' in dlg && <AddProofDialog paymentId={dlg.proofFor} title="Add payment proof" onClose={() => setDlg(null)} />}
     </>
   );

@@ -14,9 +14,14 @@ import { DateInput } from '@/components/form';
 import { useState } from 'react';
 
 // Balance sheet and trial balance are accounting views; the treasurer chose to hide them from the menu (the data stays).
-const TABS = ['cash', 'ie', 'events', 'payables', 'restricted', 'yoy', 'liability', 'flags', 'volunteers', 'integrity'] as const;
-type Tab = (typeof TABS)[number] | 'bs' | 'tb';
-const NAMES: Record<Tab, string> = { cash: 'Cash flow', ie: 'Income & expenditure', bs: 'Balance sheet', events: 'By event', payables: 'Payables', restricted: 'Restricted funds', yoy: 'Year on year', liability: 'Reimbursements owed', flags: 'Exceptions', volunteers: 'Volunteer activity', tb: 'Trial balance', integrity: 'Books check' };
+// The ten agreed reports come first; the rest stay available under More.
+const AGREED = ['ie', 'donations', 'sponsorships', 'expenses', 'budget', 'bank', 'donors', 'volunteers', 'outstanding', 'reimb'] as const;
+const MORE = ['cash', 'events', 'payables', 'restricted', 'yoy', 'flags', 'integrity'] as const;
+const TABS = [...AGREED, ...MORE] as const;
+type Tab = (typeof TABS)[number] | 'bs' | 'tb' | 'liability';
+/** Report tabs that read one database function; the value is its report code. */
+const CODES: Partial<Record<Tab, string>> = { donations: 'donations', sponsorships: 'sponsorships', expenses: 'expenses', budget: 'activity_budget', bank: 'bank_cash', donors: 'donors', outstanding: 'outstanding', reimb: 'reimbursements' };
+const NAMES: Record<Tab, string> = { donations: 'Donation collection', sponsorships: 'Sponsorships', expenses: 'Expenses', budget: 'Budget vs actual', bank: 'Bank & Cash', donors: 'Donor-wise', outstanding: 'Outstanding commitments', reimb: 'Reimbursements & payments due', cash: 'Cash flow', ie: 'Income & expenditure statement', bs: 'Balance sheet', events: 'By event', payables: 'Payables', restricted: 'Restricted funds', yoy: 'Year on year', liability: 'Reimbursements owed', flags: 'Exceptions', volunteers: 'Volunteer activity', tb: 'Trial balance', integrity: 'Books check' };
 
 function Table({ head, rows, foot, right = [] }: { head: string[]; rows: ReactNode[][]; foot?: ReactNode[]; right?: number[] }) {
   const al = (i: number) => (right.includes(i) ? 'text-right tabular-nums' : 'text-left');
@@ -26,10 +31,30 @@ function Table({ head, rows, foot, right = [] }: { head: string[]; rows: ReactNo
       {foot && <tfoot><tr className="font-bold">{foot.map((c, j) => <td key={j} className={`py-2 pr-3 ${al(j)}`}>{c}</td>)}</tr></tfoot>}</table></div>
   );
 }
-const Actions = ({ onCsv }: { onCsv?: () => void }) => (
-  <div className="no-print flex gap-2">{onCsv && <button onClick={onCsv} className="flex items-center gap-1 rounded-xl bg-alt px-3 py-1.5 text-sm font-medium"><Download size={14} />CSV</button>}
-    <button onClick={() => window.print()} className="flex items-center gap-1 rounded-xl bg-alt px-3 py-1.5 text-sm font-medium"><Printer size={14} />Print</button></div>
-);
+// MVP: reports leave as PDF through the print dialog. CSV is deferred (the callers still pass onCsv; it is ignored).
+// Saving as PDF is for the Treasurer and Auditors who hold report.download.
+const Actions = (_props: { onCsv?: () => void }) => { const s = useSession(); return !s.can('report.download') ? null : (
+  <div className="no-print flex gap-2">
+    <button onClick={() => window.print()} className="flex items-center gap-1 rounded-xl bg-alt px-3 py-1.5 text-sm font-medium"><Printer size={14} />Save as PDF</button></div>
+); };
+
+/** One of the agreed reports: columns come from the rows; numbers are money, with a total row. */
+function CodedReport({ code, title }: { code: string; title: string }) {
+  const s = useSession(); const m = s.money; const y = s.year!;
+  const q = useQuery({ queryKey: ['rep-coded', s.org?.id, code, y.id], queryFn: () => data.reportData(code, y.id) });
+  if (q.error) return <ErrorBox error={q.error} />;
+  if (!q.data) return <Skeleton className="h-40" />;
+  const rows = q.data; const cols = rows.length ? Object.keys(rows[0]!) : [];
+  const num = cols.filter((c) => rows.some((r) => typeof r[c] === 'number'));
+  const total = (c: string) => rows.reduce((a, r) => a + Number(r[c] ?? 0), 0);
+  return (
+    <Card><CardTitle right={<Actions />}>{title}</CardTitle>
+      {rows.length === 0 ? <p className="text-sm text-muted">Nothing to show.</p> :
+        <Table head={cols.map((c) => c.replace(/_/g, ' '))} right={cols.flatMap((c, i) => (num.includes(c) ? [i] : []))}
+          rows={rows.map((r) => cols.map((c) => (num.includes(c) ? m.full(Number(r[c] ?? 0)) : c === 'kind' ? String(r[c] ?? '').replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase()) : String(r[c] ?? '—'))))}
+          foot={rows.length > 1 && num.length ? cols.map((c, i) => (i === 0 ? 'Total' : num.includes(c) ? m.full(total(c)) : '')) : undefined} />}</Card>
+  );
+}
 
 /** The exceptions list grouped by type, ten rows each until opened up. Labels are wording; the rows come from the database. */
 function FlagGroups({ rows }: { rows: Record<string, unknown>[] }) {
@@ -44,7 +69,7 @@ function FlagGroups({ rows }: { rows: Record<string, unknown>[] }) {
 }
 
 export default function Reports() {
-  const s = useSession(); const [tab, setTab] = useTab<Tab>('cash', TABS); const m = s.money; const y = s.year!; const org = s.org!.id; const today = useToday(); const members = useLookup('members'); const [asOf, setAsOf] = useState(today);
+  const s = useSession(); const [tab, setTab] = useTab<Tab>('ie', TABS); const m = s.money; const y = s.year!; const org = s.org!.id; const today = useToday(); const members = useLookup('members'); const [asOf, setAsOf] = useState(today);
   const run = <T,>(key: string, fn: () => Promise<T>, enabled = true) => useQuery({ queryKey: ['rep', org, key, y.id], queryFn: fn, enabled: enabled && tab === (key as Tab) }); // eslint-disable-line react-hooks/rules-of-hooks
   const cash = run('cash', () => data.cashFlow(y.id)); const ie = run('ie', () => data.incomeExpenditure(y.id)); const bs = useQuery({ queryKey: ['rep', org, 'bs', asOf], queryFn: () => data.balanceSheet(asOf), enabled: tab === 'bs' });
   const ev = run('events', () => data.eventSummary(y.id)); const pay = run('payables', () => data.payablesReport(y.id)); const rf = run('restricted', data.restricted);
@@ -55,8 +80,11 @@ export default function Reports() {
   return (
     <>
       <PageTitle title="Reports" sub={tab === 'bs' ? undefined : y.label} right={tab === 'bs' ? <DateInput aria-label="As of" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="!w-auto" /> : undefined} />
-      <div role="tablist" className="no-scrollbar no-print mb-4 flex gap-2 overflow-x-auto">{TABS.map((t) => (
+      <div role="tablist" className="no-scrollbar no-print mb-1 flex gap-2 overflow-x-auto">{AGREED.map((t) => (
         <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`shrink-0 rounded-ctl-sm px-3.5 py-1.5 text-sm font-medium ${tab === t ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{NAMES[t]}</button>))}</div>
+      <div role="tablist" aria-label="More reports" className="no-scrollbar no-print mb-4 flex items-center gap-2 overflow-x-auto"><span className="shrink-0 text-xs text-muted">More</span>{MORE.map((t) => (
+        <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`shrink-0 rounded-ctl-sm px-3 py-1 text-xs font-medium ${tab === t ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{NAMES[t]}</button>))}</div>
+      {CODES[tab] && <CodedReport code={CODES[tab]!} title={NAMES[tab]} />}
       {err ? <ErrorBox error={err} /> : null}
 
       {tab === 'cash' && (!cash.data ? <Skeleton className="h-64" /> : cash.data.length === 0 ? <Empty title="No cash movements yet" /> : <>
@@ -97,7 +125,7 @@ export default function Reports() {
           foot={['', 'Total', m.full(tb.data.reduce((a, r) => a + Number(r.debit_total), 0)), m.full(tb.data.reduce((a, r) => a + Number(r.credit_total), 0))]} /></Card>)}
 
       {(tab === 'liability' || tab === 'flags') && (() => { const q = tab === 'liability' ? liab : flg; const rows = (q.data ?? []) as Record<string, unknown>[];
-        if (!q.data) return <Skeleton className="h-40" />; const cols = rows[0] ? Object.keys(rows[0]).filter((k) => !k.endsWith('_id') && k !== 'organisation_id') : [];
+        if (!q.data) return <Skeleton className="h-40" />; const cols = rows[0] ? Object.keys(rows[0]!).filter((k) => !k.endsWith('_id') && k !== 'organisation_id') : [];
         return <Card><CardTitle right={<Actions onCsv={() => downloadCsv(`${tab}.csv`, cols, rows.map((r) => cols.map((c) => String(r[c] ?? ''))))} />}>{NAMES[tab]}</CardTitle>
           {rows.length === 0 ? <p className="text-sm text-muted">Nothing to show.</p> : tab === 'flags' ? <FlagGroups rows={rows} /> : <Table head={cols.map((c) => c.replace(/_/g, ' '))} rows={rows.map((r) => cols.map((c) => (typeof r[c] === 'number' ? m.full(r[c] as number) : String(r[c] ?? ''))))} />}</Card>; })()}
       {tab === 'volunteers' && (!vol.data ? <Skeleton className="h-40" /> : <Card><CardTitle right={<Actions onCsv={() => downloadCsv('volunteer-activity.csv', ['Person', 'Donations', 'Donations amount', 'Validated', 'Pending', 'Expenses', 'Expenses amount'], vol.data!.map((r) => [members.name(r.user_id), r.donations, r.donations_amount, r.validated, r.pending, r.expenses, r.expenses_amount]))} />}>{NAMES.volunteers}</CardTitle>

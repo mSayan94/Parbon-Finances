@@ -9,7 +9,10 @@ export interface BsRow { section: string; code: string; name: string; amount: nu
 export interface TbRow { code: string; name: string; type: string; debit_total: number; credit_total: number; net_debit: number }
 export interface IntegrityRow { check_code: string; subject: string | null; ok: boolean }
 
+export type ReportRow = Record<string, string | number | null>;
+
 export const reports = {
+  async reportData(code: string, yearId: string, eventId?: string | null) { return (ok(await supabase.rpc('report_data', { p_code: code, p_year_id: yearId, p_event_id: eventId ?? null })) ?? []) as ReportRow[]; },
   async eventSummary(yearId: string) { return ok(await supabase.from('v_event_summary').select('*').eq('year_id', yearId)) as unknown as EventSummary[]; },
   async payablesReport(yearId: string) { return ok(await supabase.from('v_payables').select('*').eq('year_id', yearId).gt('due', 0).order('bill_date')) as unknown as PayableRow[]; },
   async restricted() { return ok(await supabase.from('v_restricted_funds').select('*')) as unknown as RestrictedFund[]; },

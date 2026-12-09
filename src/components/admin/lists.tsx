@@ -30,7 +30,7 @@ export function Lists() {
   return (
     <>
       <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">{allowed.map((l) => <button key={l.table} onClick={() => setSel(l.table)} className={`shrink-0 rounded-ctl-sm px-3.5 py-1.5 text-sm font-medium ${sel === l.table ? 'bg-primary text-onprimary' : 'bg-alt text-muted'}`}>{l.label}</button>)}</div>
-      <div className="mb-3 flex justify-end"><Button onClick={() => setEdit('new')}>Add</Button></div>
+      {sel === 'accounts' ? <p className="mb-3 text-xs text-muted">One Bank and one Cash account are used for every event. Rename or switch them off here; a second Bank or Cash is not allowed.</p> : <div className="mb-3 flex justify-end"><Button onClick={() => setEdit('new')}>Add</Button></div>}
       {!rows.data ? <Skeleton className="h-40" /> : <Card className="divide-y divide-line !p-0">{rows.data.map((r) => (
         <div key={String(r.id)} className="flex items-center justify-between gap-3 p-4"><div className="min-w-0"><div className={`truncate font-medium ${r.is_active ? '' : 'text-muted line-through'}`}>{String(r.name)}</div>
           <div className="mt-0.5 flex flex-wrap gap-1">{def.fields.filter((f) => f.kind === 'bool' && r[f.key]).map((f) => <Pill key={f.key}>{f.label}</Pill>)}{r.type ? <Pill>{String(r.type).replace('_', ' ')}</Pill> : null}{r.default_account_id ? <Pill>{accounts.name(String(r.default_account_id))}</Pill> : null}</div></div>

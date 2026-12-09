@@ -82,12 +82,12 @@ select t.is((select count(*)::int from public.pledges where donor_id = :'d_chitr
 select t.is((select status from public.v_pledge_status where pledge_id = :'c1'), 'pending', 'each starts as pending collection');
 select t.ok((select days_pending from public.v_pledge_status where pledge_id = :'c1') >= 0, 'with an ageing figure');
 
--- Cash handover: collect, hand over with donor-wise items, treasurer reconciles; only then does cash count.
+-- Cash handover: cash counts as collected when recorded; the volunteer hands it over donor by donor and the treasurer reconciles the total.
 select t.as_user(:'vol1');
 select public.record_donation(:'y', :'d_asha', 300, :'m_cash', date '2026-03-06') as h1 \gset
 select public.record_donation(:'y', :'d_bimal', 200, :'m_cash', date '2026-03-06') as h2 \gset
 select t.as_owner();
-select t.is((select balance from public.v_account_balances where account_id = :'a_cash'), 260.00, 'collected but unreceived cash is not in the cash balance');
+select t.is((select balance from public.v_account_balances where account_id = :'a_cash'), 760.00, 'cash counts as collected the moment it is recorded');
 select t.is((select count(*)::int from public.v_unhanded_cash_donations where collector_id = :'vol1'), 2, 'both show as cash still held by the volunteer');
 select t.as_user(:'vol1');
 select public.submit_cash_handover(:'y', array[:'h1'::uuid, :'h2'::uuid], date '2026-03-07') as ho \gset
@@ -99,8 +99,9 @@ select t.throws(format($$select public.reconcile_cash_handover(%L)$$, :'ho'), 'p
 select t.as_user(:'tre');
 select public.reconcile_cash_handover(:'ho');
 select t.as_owner();
-select t.is((select count(*)::int from public.donation_payments where id in (:'h1', :'h2') and status = 'verified'), 2, 'receiving the cash validates its donations');
-select t.is((select balance from public.v_account_balances where account_id = :'a_cash'), 760.00, 'and the cash balance rises');
+select t.is((select count(*)::int from public.donation_payments where id in (:'h1', :'h2') and status = 'verified'), 2, 'both donations were already collected, and stay untouched');
+select t.is((select status from public.cash_handovers where id = :'ho'), 'reconciled', 'the handover is reconciled');
+select t.is((select balance from public.v_account_balances where account_id = :'a_cash'), 760.00, 'reconciling does not change the cash balance');
 
 -- Read-only persona cannot record.
 select t.as_user(:'aud');

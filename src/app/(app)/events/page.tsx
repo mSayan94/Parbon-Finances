@@ -1,16 +1,18 @@
 'use client';
 import Link from 'next/link';
 import clsx from 'clsx';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { data } from '@/lib/data';
 import { useFinance } from '@/components/finance';
 import { useLookup } from '@/lib/queries';
 import { Icon, Linear } from '@/components/m3';
+import { EventDialog } from '@/components/plan/events';
 
 const when = (a?: string | null, b?: string | null) => (a ? (b && b !== a ? `${a} to ${b}` : a) : 'Dates not set');
 
 export default function Events() {
-  const f = useFinance(); const s = f.s; const m = s.money; const events = useLookup('events');
+  const f = useFinance(); const s = f.s; const m = s.money; const events = useLookup('events'); const [adding, setAdding] = useState(false);
   const stmts = useQuery({ queryKey: ['statements', s.org?.id], queryFn: data.statements, enabled: f.full, staleTime: 60_000 });
   const sum = new Map((f.events.data ?? []).map((e) => [e.event_id, e]));
   const list = events.rows.filter((e) => e.year_id === s.year?.id);
@@ -18,10 +20,11 @@ export default function Events() {
   const lastDone = (id: string) => (stmts.data ?? []).filter((x) => x.account_id === id && x.status !== 'open' && x.status !== 'draft').sort((a, b) => b.period_end.localeCompare(a.period_end))[0];
   return (
     <div className="stagger grid min-w-0 gap-6 [&>*]:min-w-0">
-      <div><h2 className="text-lg font-medium">Events, budgets and accounts</h2></div>
+      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-medium">Events, budgets and accounts</h2>{s.can('event.manage') && <button type="button" onClick={() => setAdding(true)} className="m3-state flex h-10 items-center gap-1.5 rounded-ctl bg-primary px-4 text-sm font-medium text-onprimary"><Icon name="add" size={18} />New event</button>}</div>
+      {adding && <EventDialog event={null} onClose={() => setAdding(false)} />}
       <div className="flex items-start gap-3 rounded-[20px] border border-line bg-scont p-4 text-onscont"><Icon name="lightbulb" filled className="mt-0.5" /><p className="text-xs leading-relaxed"><strong>Two different things.</strong> An event budget is a limit you plan to spend within. Bank and cash accounts hold the real money. A budget never adds to or takes from an account.</p></div>
 
-      {list.length === 0 ? <div className="rounded-[28px] border border-dashed border-line p-10 text-center text-sm text-muted">No events for {s.year?.label} yet. Add them under Plan.</div> : (
+      {list.length === 0 ? <div className="rounded-[28px] border border-dashed border-line p-10 text-center text-sm text-muted">No events for {s.year?.label} yet. Use New event above. Event types (in Admin) are only categories.</div> : (
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{list.map((e) => {
           const x = sum.get(e.id); const alloc = Number(x?.allocated ?? 0), spent = Number(x?.spent ?? 0), com = Number(x?.committed ?? 0), raised = Number(x?.sponsorship_received ?? 0);
           const pct = alloc > 0 ? Math.round(((spent + com) / alloc) * 100) : 0; const remaining = alloc - spent - com;
