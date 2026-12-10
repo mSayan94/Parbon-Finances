@@ -41,21 +41,22 @@ test('a read-only member sees the transparency view and cannot log anything', as
   await expect(page.getByRole('button', { name: /^(Cash in|Receive|Expense|Log bill)$/ })).toHaveCount(0); await expect(page.getByText('Read only').first()).toBeVisible();
 });
 
-test('quick log: an expense uploads the bill, submits, attaches and classifies it, and offers Undo', async ({ page }) => {
+test('quick log: a volunteer expense paid from committee funds is a direct vendor payment, sent with its bill and payment mode', async ({ page }) => {
   const calls: Call[] = []; const uploads: string[] = [];
   await mock(page, VOLUNTEER, calls, uploads); await page.goto('/home/'); await page.getByRole('button', { name: 'Cash in', exact: true }).click(); const dlg = page.getByRole('dialog');
-  await dlg.getByRole('radio', { name: 'Log expense' }).click();
+  await dlg.getByRole('radio', { name: 'Log expense' }).click(); await expect(dlg.getByRole('radio', { name: /Committee funds/ })).not.toBeChecked(); // nothing is chosen for them
+  await dlg.locator('label', { hasText: /Committee funds/ }).click();
   await dlg.getByRole('button', { name: /^Add \$500/ }).click(); await dlg.getByRole('button', { name: /^Add \$500/ }).click(); await expect(dlg.getByLabel('Bill amount')).toHaveValue('1000'); // the + step comes from settings
   await dlg.getByLabel(/What is it for/).fill('Lights'); await dlg.getByRole('button', { name: 'Vendor or shop' }).click(); await dlg.getByRole('option', { name: 'Vendor One' }).click(); await dlg.getByLabel(/Bill or invoice number/).fill('INV-9');
   await dlg.getByRole('button', { name: 'Category One' }).click();
   await dlg.getByRole('switch', { name: 'Unplanned expense' }).click(); await expect(dlg.getByLabel(/Why was it not planned/)).toBeVisible();
   await dlg.getByRole('button', { name: 'Save', exact: true }).click(); await expect(dlg.getByText('Say why it was not planned')).toBeVisible(); expect(calls.some((c) => c.fn === 'submit_expense')).toBe(false); // nothing sent while incomplete
   await dlg.getByLabel(/Why was it not planned/).fill('Storm'); await dlg.locator('input[type=file]').setInputFiles({ name: 'bill.png', mimeType: 'image/png', buffer: PNG });
-  await dlg.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('status').getByText(/expense submitted/)).toBeVisible(); await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
-  expect(uploads.length).toBe(1); expect(calls.map((c) => c.fn).filter((f) => ['submit_expense', 'attach_proof', 'classify_expense'].includes(f))).toEqual(['submit_expense', 'attach_proof', 'classify_expense']);
-  const sub = calls.find((c) => c.fn === 'submit_expense')!.body; expect(sub.p_bill_amount).toBe(1000); const cl = calls.find((c) => c.fn === 'classify_expense')!.body; expect(cl.p_planned).toBe(false); expect(cl.p_reason).toBe('Storm');
-  await page.getByRole('button', { name: 'Undo' }).click(); await expect.poll(() => calls.some((c) => c.fn === 'cancel_expense')).toBe(true);
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click(); await expect(dlg.getByText('Choose the payment mode')).toBeVisible(); expect(calls.some((c) => c.fn === 'record_d2v_expense')).toBe(false);
+  await dlg.getByRole('button', { name: 'Payment mode' }).click(); await dlg.getByRole('option', { name: 'Mode One' }).click(); await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status').getByText(/paid from committee funds and recorded/)).toBeVisible();
+  expect(uploads.length).toBe(1); const sub = calls.find((c) => c.fn === 'record_d2v_expense')!.body; expect(sub.p_bill_amount).toBe(1000); expect(sub.p_pay_amount).toBe(1000); expect(sub.p_mode_id).toBe('m1'); expect(sub.p_unplanned_reason).toBe('Storm');
+  expect(calls.some((c) => c.fn === 'submit_reimbursement' || c.fn === 'submit_expense')).toBe(false);
 });
 
 test('quick log: a promise needs no proof, is against the open event, and is saved through create_commitment', async ({ page }) => {

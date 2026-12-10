@@ -8,6 +8,7 @@ import { useSession } from '@/lib/session';
 import { usePersona } from '@/lib/persona';
 import { parseAmount, useLookup, useProofRules, useToday } from '@/lib/queries';
 import { Chip, Icon, OField, OSelect, Segmented, Sheet, Switch } from './m3';
+import { PaidByCards, type PaidBy } from './paid-by-cards';
 import { emptyProof, ProofPicker, type ProofChoice } from './proof';
 import { useToast } from './form';
 
@@ -26,7 +27,7 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
   const s = useSession(); const m = s.money; const persona = usePersona(); const toast = useToast(); const qc = useQueryClient(); const today = useToday();
   const contrib = persona === 'contributor';
   // Direct vendor payment is open to anyone holding the permission. A volunteer's expense always names the vendor; the Treasurer reimburses a volunteer unless the switch says the vendor was paid directly. A volunteer never pays another volunteer.
-  const isTreasurer = s.can('expense.approve'); const canD2v = s.can('expense.d2v_submit'); const people = useLookup('members');
+  const isTreasurer = s.can('expense.approve'); const canD2v = s.can('expense.d2v_submit');
   const types = useMemo(() => [
     s.can('donation.record') && { id: 'receive' as LogType, label: contrib ? 'Cash receipt' : 'Receive' },
     s.can('expense.submit') && { id: 'expense' as LogType, label: contrib ? 'Log expense' : 'Expense' },
@@ -37,12 +38,12 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
 
   const modes = useLookup('modes'); const accounts = useLookup('accounts'); const cats = useLookup('expenseCategories'); const vendors = useLookup('vendors');
   const events = useLookup('events'); const donors = useLookup('donors'); const sponsors = useLookup('sponsors'); const kinds = useLookup('proofKinds'); const rules = useProofRules();
-  const blank = { amount: '', title: '', billDate: '', vendor: '', newVendor: '', invoice: '', event: '', category: '', unplanned: false, reason: '', donor: '', sponsor: '', mode: '', txn: '', who: 'donor' as 'donor' | 'sponsor', restricted: false, restrictionNote: '', solicitor: '', d2v: false, payee: '', newSponsor: '', rdate: '', donorCat: '', bySponsor: false };
+  const blank = { amount: '', title: '', billDate: '', vendor: '', newVendor: '', invoice: '', event: '', category: '', unplanned: false, reason: '', donor: '', sponsor: '', mode: '', txn: '', who: 'donor' as 'donor' | 'sponsor', restricted: false, restrictionNote: '', solicitor: '', d2v: false, payee: '', newSponsor: '', rdate: '', donorCat: '', bySponsor: false, paidBy: '' as PaidBy };
   const [f, setF] = useState(blank); const [proof, setProof] = useState<ProofChoice>(emptyProof); const [err, setErr] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) => setF((x) => ({ ...x, [k]: v }));
   useEffect(() => { if (!open) { const t = setTimeout(() => { setF(blank); setProof(emptyProof); setErr({}); setBusy(false); }, 300); return () => clearTimeout(t); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
 
-  useEffect(() => { if (open && preset) setF((x) => ({ ...x, bySponsor: preset.bySponsor ?? x.bySponsor, who: preset.who ?? x.who, donor: preset.donorId ?? x.donor, sponsor: preset.sponsorId ?? x.sponsor, event: preset.eventId ?? x.event })); }, [open, preset]);
+  useEffect(() => { if (open && preset) setF((x) => ({ ...x, bySponsor: preset.bySponsor ?? x.bySponsor, paidBy: preset.bySponsor ? ('sponsor' as PaidBy) : x.paidBy, who: preset.who ?? x.who, donor: preset.donorId ?? x.donor, sponsor: preset.sponsorId ?? x.sponsor, event: preset.eventId ?? x.event })); }, [open, preset]);
 
   const step = typeof s.settings['quicklog.step'] === 'number' ? (s.settings['quicklog.step'] as number) : null;
   const chips = Array.isArray(s.settings['quicklog.chips']) ? (s.settings['quicklog.chips'] as number[]) : [];
@@ -58,7 +59,9 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
   const cats2 = useLookup('donorCategories');
   const canSponsor = s.can('sponsorship.record');
   // A bill a sponsor paid straight to the vendor is an ordinary bill for approval; the sponsor's payment is recorded on it.
-  const reimb = isTreasurer && !f.d2v && !f.bySponsor;
+  // A volunteer logs a payment already made to a vendor: with their own money (automatically a reimbursement request; the Treasurer's approval settles it) or from committee funds (posted and deducted at once). A sponsor who paid the vendor is the third case, below. Only the Treasurer can instead reimburse a volunteer for an expense already made.
+  const vol = !isTreasurer && s.can('expense.submit'); const own = vol && f.paidBy === 'own'; const d2v = f.paidBy === 'fund';
+  const canSponsorBill = s.can('expense.submit');
   const spStatus = useQuery({ queryKey: ['spstatus', s.org?.id, s.year?.id], queryFn: () => data.sponsorshipStatus(s.year!.id), enabled: open && !!s.year && ((type === 'receive' && f.who === 'sponsor') || (type === 'expense' && f.bySponsor)) });
   const pledgeRows = useQuery({ queryKey: ['pledges', s.org?.id, s.year?.id], queryFn: () => data.pledges(s.year!.id), enabled: open && !!s.year && type === 'receive' && f.who === 'donor' && !!f.donor });
   const donorDue = (pledgeRows.data ?? []).filter((p) => p.donor_id === f.donor).reduce((a, p) => ({ promised: a.promised + Number(p.committed_amount), received: a.received + Number(p.received), due: a.due + Math.max(Number(p.balance_due), 0) }), { promised: 0, received: 0, due: 0 });
@@ -90,22 +93,21 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
     setBusy(true);
     try {
       if (type === 'expense') {
-        const toVendor = !isTreasurer || f.d2v || f.bySponsor; if (f.bySponsor) { if (typingSponsor ? !f.newSponsor.trim() : !f.sponsor) e.sponsor = 'Choose a sponsor, or type the name of a new one'; if (!f.event) e.event = 'Choose the event this is for'; } if (!f.title.trim()) e.title = 'Say what it is for'; if (toVendor && !f.vendor && !f.newVendor.trim()) e.vendor = 'Choose or add a vendor'; if (!toVendor && !f.payee) e.payee = 'Choose who is being reimbursed'; if (f.d2v && !f.mode) e.mode = 'Choose the payment mode'; if (!f.category) e.category = 'Choose a category';
+        if (!f.paidBy) e.paidBy = isTreasurer ? 'Choose how this was paid' : 'Choose how this was paid'; if (f.bySponsor) { if (typingSponsor ? !f.newSponsor.trim() : !f.sponsor) e.sponsor = 'Choose a sponsor, or type the name of a new one'; if (!f.event) e.event = 'Choose the event this is for'; } if (!f.title.trim()) e.title = 'Say what it is for'; if (!f.vendor && !f.newVendor.trim()) e.vendor = 'Choose or add a vendor'; if (d2v && !f.mode) e.mode = 'Choose the payment mode'; if (!f.category) e.category = 'Choose a category';
         if (!f.invoice.trim()) e.invoice = 'Enter the bill number'; if (f.unplanned && !f.reason.trim()) e.reason = 'Say why it was not planned'; if (!proof.file) e.proof = 'Add the bill (photo or file)';
         if (fail(e)) { setBusy(false); return; }
         let vendorId: string | null = f.vendor;
-        if (reimb) vendorId = null;
-        else if (!vendorId) { const v = await data.saveVendor({ name: f.newVendor.trim() }); vendorId = v!.id; void qc.invalidateQueries({ queryKey: ['lookup'] }); }
+        if (!vendorId) { const v = await data.saveVendor({ name: f.newVendor.trim() }); vendorId = v!.id; void qc.invalidateQueries({ queryKey: ['lookup'] }); }
         const up = await uploadProof(proof.file!, kindId, s.session!.user.id, rules);
-        if (!f.bySponsor && (isTreasurer || f.d2v)) {
+        if (!f.bySponsor && (d2v || own)) {
           const common = { yearId: s.year!.id, categoryId: f.category, description: f.title.trim(), invoiceNo: f.invoice.trim(), billDate, eventId: f.event || null, unplannedReason: f.unplanned ? f.reason.trim() : undefined };
-          if (f.d2v) await data.recordD2v({ ...common, vendorId: vendorId!, billAmount: amount!, payAmount: amount!, modeId: f.mode, paidOn: today, billProof: up, paymentProof: up });
-          else { const r = await data.submitReimbursement({ ...common, vendorId: null, createdFor: f.payee === s.session!.user.id ? null : f.payee, billAmount: amount!, claimAmount: amount!, paidOn: today, proof: up }) as { expense_id?: string } | null; if (f.mode && r?.expense_id) await data.setExpensePaymentMode(r.expense_id, f.mode); }
-          toast(`${m.full(amount)} ${f.d2v ? 'paid to the vendor, waiting for verification' : 'reimbursement submitted'}`, 'good'); void qc.invalidateQueries(); onClose(); return;
+          if (d2v) await data.recordD2v({ ...common, vendorId: vendorId!, billAmount: amount!, payAmount: amount!, modeId: f.mode, paidOn: today, billProof: up, paymentProof: up });
+          else { const r = await data.submitReimbursement({ ...common, vendorId, billAmount: amount!, claimAmount: amount!, paidOn: today, proof: up }) as { expense_id?: string } | null; if (f.mode && r?.expense_id) await data.setExpensePaymentMode(r.expense_id, f.mode); }
+          toast(`${m.full(amount)} ${d2v ? 'paid from committee funds and recorded' : own ? 'reimbursement request submitted' : 'reimbursement submitted'}`, 'good'); void qc.invalidateQueries(); onClose(); return;
         }
         if (f.bySponsor) {
           const r = await data.recordSponsorPaidExpense({ yearId: s.year!.id, sponsorId: await resolveSponsor(), eventId: f.event, categoryId: f.category, vendorId: vendorId!, description: f.title.trim(), amount: amount!, paidOn: billDate, invoiceNo: f.invoice.trim(), billDate, unplannedReason: f.unplanned ? f.reason.trim() : undefined, billProof: up });
-          toast(`${m.full(amount)} recorded as paid by the sponsor${r.new_promise ? ', and as their promise' : ', deducted from their promise'}`, 'good'); void qc.invalidateQueries(); onClose(); return;
+          toast(r.pending_approval ? `${m.full(amount)} sent for approval; it is recorded as the sponsor's payment once approved` : `${m.full(amount)} recorded as paid by the sponsor${r.new_promise ? ', and as their promise' : ', deducted from their promise'}`, 'good'); void qc.invalidateQueries(); onClose(); return;
         }
         const id = await data.submitExpense({ yearId: s.year!.id, categoryId: f.category, vendorId: vendorId!, description: f.title.trim(), amount: amount!, invoiceNo: f.invoice.trim(), billDate });
         await data.attachProof({ kindId, path: up.storage_path, fileName: up.file_name, mime: up.mime, size: up.size_bytes, sha: up.sha256, expenseId: id });
@@ -172,17 +174,23 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
 
           {type === 'expense' && <>
             <OField label="What is it for?" required value={f.title} onChange={(v) => set('title', v)} error={err.title} />
-            {canD2v && <div className="flex items-center justify-between gap-3 rounded-2xl bg-alt p-3"><span className="text-sm font-medium">Paid directly to the vendor/external payee/third party payee</span><Switch checked={f.d2v} onChange={(v) => { set('d2v', v); if (v) set('bySponsor', false); }} label="Paid directly to the vendor/external payee/third party payee" /></div>}
-            {canSponsor && <div className="flex items-center justify-between gap-3 rounded-2xl bg-alt p-3"><span className="text-sm font-medium">A sponsor paid the vendor directly</span><Switch checked={f.bySponsor} onChange={(v) => { set('bySponsor', v); if (v) set('d2v', false); }} label="A sponsor paid the vendor directly" /></div>}
+            <PaidByCards legend={isTreasurer ? 'Who was this paid to?' : undefined} value={f.paidBy} error={err.paidBy} onChange={(v) => { setF((x) => ({ ...x, paidBy: v, bySponsor: v === 'sponsor' })); setErr((x) => ({ ...x, paidBy: '' })); }}
+              options={isTreasurer ? [
+                                ...(canD2v ? [{ id: 'fund' as const, title: 'Paid to vendor', description: 'From committee funds' }] : []),
+                ...(canSponsorBill ? [{ id: 'sponsor' as const, title: 'Paid by sponsor', description: 'Booked at once' }] : []),
+              ] : [
+                { id: 'own', title: 'My own money', description: 'Claim it back' },
+                { id: 'fund', title: 'Committee funds', description: 'Card, bank, cash' },
+                ...(canSponsorBill ? [{ id: 'sponsor' as const, title: 'Paid by sponsor', description: 'Approver confirms' }] : []),
+              ]} />
             {f.bySponsor && <>{sponsorPicker}{eventPicker}
               {f.sponsor && !f.newSponsor && f.event && (openPromise
-                ? <p className="rounded-2xl bg-alt p-3 text-sm">Promised {m.full(openPromise.committed_amount)} · received {m.full(openPromise.received)} · <strong>outstanding {m.full(openPromise.outstanding)}</strong>. This bill is deducted from it. It is approved at once, and no money passes through our bank or cash.</p>
-                : <p className="rounded-2xl bg-alt p-3 text-xs text-muted">No open promise for this event. The bill amount is recorded as the sponsor's promise and counted as paid. The bill is approved at once, and no money passes through our bank or cash.</p>)}</>}
-            {reimb ? <OSelect label="Reimburse to" required placeholder="Choose a volunteer" value={f.payee} onChange={(v) => set('payee', v)} error={err.payee} options={people.rows.map((p) => ({ value: p.id, label: p.full_name }))} />
-              : f.newVendor || !vendors.rows.some((v) => v.is_active) ? <OField label="New vendor/payee name" required value={f.newVendor} onChange={(v) => { set('newVendor', v); set('vendor', ''); }} error={err.vendor} />
+                ? <p className="rounded-2xl bg-alt p-3 text-sm">Promised {m.full(openPromise.committed_amount)} · received {m.full(openPromise.received)} · <strong>outstanding {m.full(openPromise.outstanding)}</strong>. This bill is deducted from it. {isTreasurer ? 'It is booked at once' : 'It goes to an approver first, then it is booked'}, and no money passes through our bank or cash.</p>
+                : <p className="rounded-2xl bg-alt p-3 text-xs text-muted">No open promise for this event. The bill amount is recorded as the sponsor's promise and counted as paid. {isTreasurer ? 'It is booked at once' : 'It goes to an approver first, then it is booked'}, and no money passes through our bank or cash.</p>)}</>}
+            {f.newVendor || !vendors.rows.some((v) => v.is_active) ? <OField label="New vendor/payee name" required value={f.newVendor} onChange={(v) => { set('newVendor', v); set('vendor', ''); }} error={err.vendor} />
               : <OSelect label="Vendor or shop" required placeholder="Choose" value={f.vendor} onChange={(v) => set('vendor', v)} error={err.vendor} options={vendors.rows.filter((v) => v.is_active).map((v) => ({ value: v.id, label: v.name }))} />}
-            {s.can('vendor.write') && !reimb && <button type="button" className="-mt-2 justify-self-start text-xs font-semibold text-primary" onClick={() => { if (f.newVendor) set('newVendor', ''); else { set('newVendor', ' '); set('vendor', ''); } }}>{f.newVendor ? 'Choose an existing vendor/payee' : 'Add Vendor/Payee'}</button>}
-            {!f.bySponsor && <OSelect label="Payment mode" required={f.d2v} placeholder={f.d2v ? 'Choose' : 'Not chosen'} value={f.mode} onChange={(v) => set('mode', v)} error={err.mode} options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} />}
+            {s.can('vendor.write') && <button type="button" className="-mt-2 justify-self-start text-xs font-semibold text-primary" onClick={() => { if (f.newVendor) set('newVendor', ''); else { set('newVendor', ' '); set('vendor', ''); } }}>{f.newVendor ? 'Choose an existing vendor/payee' : 'Add Vendor/Payee'}</button>}
+            {!f.bySponsor && <OSelect label="Payment mode" required={d2v} placeholder={d2v ? 'Choose' : 'Not chosen'} value={f.mode} onChange={(v) => set('mode', v)} error={err.mode} options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} />}
             <OField label="Bill or invoice number" required value={f.invoice} onChange={(v) => set('invoice', v)} error={err.invoice} />
             <OField label="Bill date" type="date" value={billDate} onChange={(v) => set('billDate', v)} />
             {dups.length > 0 && <div role="alert" className="rounded-2xl bg-warnbg p-3 text-sm text-warn">Possible duplicate of {dups.map((d) => `${d.doc_no} (${d.bill_date})`).join(', ')}. You can still submit; it will be flagged.</div>}
@@ -231,7 +239,7 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
             <p className="rounded-2xl bg-alt p-3 text-xs text-muted">A promise is not money yet. It is counted under what is still to collect until a payment arrives.</p>
           </>}
 
-          <button type="submit" disabled={busy} className="m3-state flex h-12 w-full items-center justify-center gap-2 rounded-ctl bg-primary text-sm font-medium text-onprimary shadow-[var(--shadow)]"><Icon name="check_circle" filled size={18} />{busy ? 'Saving…' : type === 'expense' ? 'Record expense' : type === 'receive' ? 'Record receipt' : 'Record promise'}</button>
+          <button type="submit" disabled={busy} className="m3-state flex h-12 w-full items-center justify-center gap-2 rounded-ctl bg-primary text-sm font-medium text-onprimary shadow-[var(--shadow)]"><Icon name="check_circle" filled size={18} />{busy ? 'Saving…' : type === 'expense' ? (vol ? (own ? 'Submit Reimbursement request' : f.paidBy === 'sponsor' ? 'Submit for approval' : 'Submit Expense') : 'Record expense') : type === 'receive' ? 'Record receipt' : 'Record promise'}</button>
         </>}
       </form>
     </Sheet>

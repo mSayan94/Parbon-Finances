@@ -94,8 +94,8 @@ test('a sponsor who paid the vendor is recorded on the expense, approved at once
   const calls: Call[] = []; await mock(page, ['totals.read', 'expense.submit', 'sponsorship.record', 'proof.upload'], calls); await page.goto('/receipts/');
   await expect(page.getByText('Record a vendor payment')).toHaveCount(0);
   await page.goto('/expenses/'); await page.getByRole('button', { name: '+ Record expense' }).click(); const dlg = page.getByRole('dialog', { name: 'Quick financial log' });
-  await expect(dlg.getByRole('button', { name: 'Payment mode' })).toBeVisible(); // an ordinary bill offers it
-  await dlg.getByRole('switch', { name: 'A sponsor paid the vendor directly' }).click(); await expect(dlg.getByRole('button', { name: 'Payment mode' })).toHaveCount(0); // a sponsor-paid bill does not
+  await dlg.locator('label', { hasText: /Committee funds/ }).click(); await expect(dlg.getByRole('button', { name: 'Payment mode' })).toBeVisible(); // a payment from committee funds offers it
+  await dlg.locator('label', { hasText: /Paid by sponsor/ }).click(); await expect(dlg.getByRole('button', { name: 'Payment mode' })).toHaveCount(0); // a sponsor-paid bill does not
   await dlg.getByRole('button', { name: 'Sponsor', exact: false }).first().click(); await dlg.getByRole('option', { name: 'Sponsor One' }).click();
   await expect(dlg.getByText('This bill is deducted from it')).toBeVisible(); // the open event is chosen for you
   await dlg.getByLabel('What is it for?').fill('Tent'); await dlg.getByLabel('Bill amount').fill('3000'); await dlg.getByLabel('Bill or invoice number').fill('INV-7');
@@ -108,16 +108,31 @@ test('a sponsor who paid the vendor is recorded on the expense, approved at once
   expect((b.p_bill_proof as Record<string, unknown>).kind_id).toBe('k1');
 });
 
-test('payment mode: offered on an ordinary bill and saved with it, required on a direct vendor payment', async ({ page }) => {
-  const calls: Call[] = []; await mock(page, ['totals.read', 'expense.submit', 'expense.d2v_submit', 'proof.upload'], calls); await page.goto('/expenses/'); await page.getByRole('button', { name: '+ Record expense' }).click(); const dlg = page.getByRole('dialog', { name: 'Quick financial log' });
+const fillBill = async (dlg: import('@playwright/test').Locator) => {
   await dlg.getByLabel('What is it for?').fill('Flowers'); await dlg.getByLabel('Bill amount').fill('100'); await dlg.getByLabel('Bill or invoice number').fill('F-1');
   await dlg.getByRole('button', { name: 'Vendor or shop' }).click(); await dlg.getByRole('option', { name: 'Vendor One' }).click(); await dlg.getByRole('button', { name: 'Category One' }).click();
-  await dlg.getByRole('button', { name: 'Payment mode' }).click(); await dlg.getByRole('option', { name: 'Mode One' }).click();
-  await dlg.locator('input[type=file]').setInputFiles({ name: 'bill.png', mimeType: 'image/png', buffer: PNG }); await dlg.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect.poll(() => calls.find((c) => c.fn === 'set_expense_payment_mode')?.body.p_mode_id).toBe('m1');
-  await page.goto('/expenses/'); await page.getByRole('button', { name: '+ Record expense' }).click();
-  await dlg.getByRole('switch', { name: /Paid directly to the vendor/ }).click(); await dlg.getByLabel('What is it for?').fill('Sweets'); await dlg.getByLabel('Bill amount').fill('50');
-  await dlg.getByRole('button', { name: 'Save', exact: true }).click(); await expect(dlg.getByText('Choose the payment mode')).toBeVisible();
+  await dlg.locator('input[type=file]').setInputFiles({ name: 'bill.png', mimeType: 'image/png', buffer: PNG });
+};
+
+test('a volunteer who paid from committee funds: the payment mode is required and it is recorded as a direct vendor payment at once', async ({ page }) => {
+  const calls: Call[] = []; await mock(page, ['totals.read', 'expense.submit', 'proof.upload'], calls); await page.goto('/expenses/'); await page.getByRole('button', { name: '+ Record expense' }).click(); const dlg = page.getByRole('dialog', { name: 'Quick financial log' });
+  await expect(dlg.getByRole('radio', { name: /My own money|Committee funds|Paid by sponsor/ })).toHaveCount(3); await expect(dlg.getByRole('radio', { name: /Committee funds/ })).not.toBeChecked(); await expect(dlg.getByRole('button', { name: 'Reimburse to' })).toHaveCount(0);
+  await fillBill(dlg); await dlg.getByRole('button', { name: 'Save', exact: true }).click(); await expect(dlg.getByText('Choose how this was paid')).toBeVisible(); // the middle is not an answer
+  await dlg.locator('label', { hasText: /Committee funds/ }).click(); await dlg.getByRole('button', { name: 'Save', exact: true }).click(); await expect(dlg.getByText('Choose the payment mode')).toBeVisible();
+  expect(calls.some((c) => c.fn === 'record_d2v_expense')).toBe(false);
+  await dlg.getByRole('button', { name: 'Payment mode' }).click(); await dlg.getByRole('option', { name: 'Mode One' }).click(); await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => calls.find((c) => c.fn === 'record_d2v_expense')?.body.p_mode_id).toBe('m1');
+  expect(calls.some((c) => c.fn === 'submit_reimbursement' || c.fn === 'submit_expense')).toBe(false);
+});
+
+test('a volunteer who paid with their own money files a reimbursement request in their own name, naming the vendor', async ({ page }) => {
+  const calls: Call[] = []; await mock(page, ['totals.read', 'expense.submit', 'proof.upload'], calls); await page.goto('/expenses/'); await page.getByRole('button', { name: '+ Record expense' }).click(); const dlg = page.getByRole('dialog', { name: 'Quick financial log' });
+  await expect(dlg.getByRole('button', { name: 'Submit Expense' })).toBeVisible();
+  await dlg.locator('label', { hasText: /My own money/ }).click(); await expect(dlg.getByRole('button', { name: 'Submit Reimbursement request' })).toBeVisible();
+  await fillBill(dlg); await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => calls.some((c) => c.fn === 'submit_reimbursement')).toBe(true);
+  const c = calls.find((x) => x.fn === 'submit_reimbursement')!.body; expect(c.p_created_for).toBeNull(); expect(c.p_vendor_id).toBe('v1'); expect(c.p_claim_amount).toBe(100); expect(c.p_bill_amount).toBe(100);
+  expect(calls.some((x) => x.fn === 'record_d2v_expense' || x.fn === 'submit_expense')).toBe(false);
 });
 
 test('receipts list shows the donor, the amount in the configured currency and a void action', async ({ page }) => {
@@ -146,8 +161,9 @@ test('every way into a new expense opens the same entry sheet, and the bill and 
   const sheet = page.getByRole('dialog', { name: 'Quick financial log' });
   await page.goto('/expenses/'); await page.getByRole('button', { name: '+ Record expense' }).click(); await expect(sheet).toBeVisible(); await sheet.getByRole('button', { name: 'Cancel' }).click();
   await page.goto('/expenses/new/'); await expect(page).toHaveURL(/\/expenses\/$/); await expect(sheet).toBeVisible();
-  await sheet.getByLabel('Bill amount').fill('250'); await sheet.getByRole('button', { name: 'Record expense' }).click();
-  await expect(sheet.getByText('Say what it is for')).toBeVisible(); await expect(sheet.getByText('Add the bill')).toBeVisible(); expect(calls.some((c) => c.fn === 'submit_expense')).toBe(false);
+  await sheet.getByLabel('Bill amount').fill('250'); await sheet.getByRole('button', { name: 'Submit Expense' }).click();
+  await expect(sheet.getByText('Say what it is for')).toBeVisible(); await expect(sheet.getByText('Add the bill')).toBeVisible(); await expect(sheet.getByText('Choose how this was paid')).toBeVisible();
+  expect(calls.some((c) => c.fn === 'submit_expense' || c.fn === 'submit_reimbursement')).toBe(false);
 });
 
 test('reports: income and expenditure shows totals from the database', async ({ page }) => {

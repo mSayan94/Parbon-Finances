@@ -39,7 +39,7 @@ export const v2 = {
   async recordSponsorPaidExpense(a: { yearId: string; sponsorId: string; eventId: string; categoryId: string; vendorId: string; description: string; amount: number; paidOn: string; invoiceNo?: string; billDate?: string; txnRef?: string; unplannedReason?: string; billProof: unknown }) {
     return ok(await supabase.rpc('record_sponsor_paid_expense', { p_year_id: a.yearId, p_sponsor_id: a.sponsorId, p_event_id: a.eventId, p_category_id: a.categoryId, p_vendor_id: a.vendorId, p_description: a.description,
       p_amount: a.amount, p_paid_on: a.paidOn, p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null, p_txn_ref: a.txnRef || null, p_is_unplanned: !!a.unplannedReason, p_unplanned_reason: a.unplannedReason || null,
-      p_bill_proof: a.billProof })) as unknown as { expense_id: string; sponsorship_id: string; payment_id: string; new_promise: boolean };
+      p_bill_proof: a.billProof })) as unknown as { expense_id: string; sponsorship_id?: string; payment_id?: string; new_promise?: boolean; pending_approval: boolean };
   },
   // ---- donation validation and cash handover
   async pendingDonations(yearId: string) {
@@ -67,6 +67,8 @@ export const v2 = {
       p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null, p_paid_to_vendor_on: a.paidOn || null, p_event_id: a.eventId || null, p_activity_id: a.activityId || null,
       p_parent_expense_id: a.parentExpenseId || null, p_is_unplanned: !!a.unplannedReason, p_unplanned_reason: a.unplannedReason || null, p_proof: a.proof, p_notes: a.notes || null })) as unknown;
   },
+  /** The Treasurer approves a claim and it is settled in the same step: posted as an expense and taken from the payment mode's account. */
+  async approveReimbursementAndPay(id: string, modeId: string, comment?: string, txnRef?: string) { return ok(await supabase.rpc('approve_reimbursement_and_pay', { p_claim_id: id, p_mode_id: modeId, p_comment: comment || null, p_txn_ref: txnRef || null })) as string; },
   async approveReimbursement(id: string, comment?: string) { ok(await supabase.rpc('approve_reimbursement', { p_claim_id: id, p_comment: comment || null })); },
   async returnReimbursement(id: string, reason: string) { ok(await supabase.rpc('return_reimbursement', { p_claim_id: id, p_reason: reason })); },
   async rejectReimbursement(id: string, reason: string) { ok(await supabase.rpc('reject_reimbursement', { p_claim_id: id, p_reason: reason })); },
@@ -74,10 +76,10 @@ export const v2 = {
   async d2vPending(yearId: string) {
     return ok(await supabase.from('expenses').select('id,doc_no,description,bill_amount,status,bill_date,requested_by,vendor_id,category_id').eq('year_id', yearId).eq('expense_kind', 'd2v').in('status', ['pending_verification', 'returned']).order('bill_date')) as unknown as D2vExpense[];
   },
-  async recordD2v(a: { yearId: string; categoryId: string; vendorId: string; description: string; billAmount: number; payAmount: number; modeId: string; paidOn: string; invoiceNo?: string; billDate?: string; txnRef?: string; eventId?: string | null; activityId?: string | null; billProof: unknown | null; paymentProof: unknown | null; justification?: string }) {
+  async recordD2v(a: { yearId: string; categoryId: string; vendorId: string; description: string; billAmount: number; payAmount: number; modeId: string; paidOn: string; invoiceNo?: string; billDate?: string; txnRef?: string; eventId?: string | null; activityId?: string | null; billProof: unknown | null; paymentProof: unknown | null; justification?: string; unplannedReason?: string }) {
     return ok(await supabase.rpc('record_d2v_expense', { p_year_id: a.yearId, p_category_id: a.categoryId, p_vendor_id: a.vendorId, p_description: a.description, p_bill_amount: a.billAmount, p_pay_amount: a.payAmount,
       p_mode_id: a.modeId, p_paid_on: a.paidOn, p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null, p_txn_ref: a.txnRef || null, p_event_id: a.eventId || null, p_activity_id: a.activityId || null,
-      p_bill_proof: a.billProof, p_payment_proof: a.paymentProof, p_no_evidence_justification: a.justification || null })) as string;
+      p_is_unplanned: !!a.unplannedReason, p_unplanned_reason: a.unplannedReason || null, p_bill_proof: a.billProof, p_payment_proof: a.paymentProof, p_no_evidence_justification: a.justification || null })) as string;
   },
   async verifyD2v(id: string, comment?: string) { return ok(await supabase.rpc('verify_d2v_expense', { p_expense_id: id, p_comment: comment || null })) as string; },
   async returnExpense(id: string, reason: string) { ok(await supabase.rpc('return_expense', { p_expense_id: id, p_reason: reason })); },

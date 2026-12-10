@@ -13,7 +13,8 @@ export function Reimbursements({ expenseId }: { expenseId?: string } = {}) {
   const s = useSession(); const m = s.money; const members = useLookup('members'); const modes = useLookup('modes'); const [dlg, setDlg] = useState<{ id: string; mode: 'return' | 'reject' } | null>(null); const [pay, setPay] = useState<string | null>(null); const [fix, setFix] = useState<{ id: string; amount: string } | null>(null);
   const today = useToday(); const resub = useAction(({ id, amount }: { id: string; amount: number }) => data.resubmitReimbursement({ id, amount, paidOn: today }), t.resubmit.done);
   const q = useQuery({ queryKey: ['reimbursements', s.org?.id, s.year?.id, expenseId ?? 'all'], queryFn: () => (expenseId ? data.reimbursementsOf(expenseId) : data.reimbursements(s.year!.id)), enabled: !!s.year });
-  const approve = useAction((id: string) => data.approveReimbursement(id), t.claims.done);
+  const [settle, setSettle] = useState<string | null>(null);
+  const approve = useAction(({ id, modeId }: { id: string; modeId: string }) => data.approveReimbursementAndPay(id, modeId), 'Approved and settled');
   const act = useAction(({ id, mode, reason }: { id: string; mode: 'return' | 'reject'; reason: string }) => (mode === 'return' ? data.returnReimbursement(id, reason) : data.rejectReimbursement(id, reason)), t.claims.done);
   const paid = useAction(({ id, modeId }: { id: string; modeId: string }) => data.markReimbursementPaid(id, modeId), t.claims.done);
   if (q.isLoading) return <Skeleton className="h-24" />; if (q.error) return <ErrorBox error={q.error} />;
@@ -27,13 +28,14 @@ export function Reimbursements({ expenseId }: { expenseId?: string } = {}) {
             {r.returned_reason && <p className="mt-1 text-xs text-bad">{r.returned_reason}</p>}</div>
           <div className="text-right"><span className="num block text-lg">{m.full(r.amount)}</span><Pill tone={r.status === 'paid' ? 'good' : r.status === 'rejected' || r.status === 'cancelled' ? 'bad' : 'warn'}>{r.status.replace('_', ' ')}</Pill></div></div>
           <div className="mt-3 flex flex-wrap gap-2">
-            {approver && r.status === 'pending_approval' && <><Button disabled={approve.isPending} onClick={() => approve.mutate(r.id)}>{t.claims.approve}</Button>
+            {approver && r.status === 'pending_approval' && <><Button disabled={approve.isPending} onClick={() => setSettle(r.id)}>Approve and settle</Button>
               <Button tone="quiet" onClick={() => setDlg({ id: r.id, mode: 'return' })}>{t.claims.return}</Button><Button tone="danger" onClick={() => setDlg({ id: r.id, mode: 'reject' })}>{t.claims.reject}</Button></>}
             {r.status === 'returned' && r.created_for === s.session?.user.id && <Button onClick={() => setFix({ id: r.id, amount: String(r.amount) })}>{t.resubmit.button}</Button>}
             {payer && r.status === 'pending_disbursement' && <Button onClick={() => setPay(r.id)}>Record reimbursement paid</Button>}</div></Card></li>))}</ul>
       {dlg && <ReasonDialog title={dlg.mode === 'return' ? t.claims.returnTitle : t.claims.rejectTitle} confirm={dlg.mode === 'return' ? t.claims.return : t.claims.reject} onClose={() => setDlg(null)} onSubmit={(reason) => act.mutateAsync({ id: dlg.id, mode: dlg.mode, reason })} />}
       {fix && <Modal title={t.resubmit.title} onClose={() => setFix(null)}><Field label={t.claims.amountClaim}><MoneyInput value={fix.amount} onChange={(e) => setFix({ ...fix, amount: e.target.value })} /></Field>
         <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={() => setFix(null)}>Cancel</Button><Button disabled={parseAmount(fix.amount) === null || resub.isPending} onClick={() => resub.mutate({ id: fix.id, amount: parseAmount(fix.amount)! }, { onSuccess: () => setFix(null) })}>{t.resubmit.button}</Button></div></Modal>}
+      {settle && <Modal title="Approve and settle" onClose={() => setSettle(null)}><p className="mb-3 text-sm text-muted">Approving settles the claim now: it is posted as an expense and taken from the account of the payment mode you choose.</p><Field label={t.claims.mode}><Select placeholder="Choose" onChange={(e) => { if (e.target.value) { approve.mutate({ id: settle, modeId: e.target.value }, { onSuccess: () => setSettle(null) }); } }} options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} /></Field></Modal>}
       {pay && <Modal title={t.claims.markPaid} onClose={() => setPay(null)}><Field label={t.claims.mode}><Select placeholder="Choose" onChange={(e) => { if (e.target.value) { paid.mutate({ id: pay, modeId: e.target.value }, { onSuccess: () => setPay(null) }); } }} options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} /></Field></Modal>}
     </>
   );

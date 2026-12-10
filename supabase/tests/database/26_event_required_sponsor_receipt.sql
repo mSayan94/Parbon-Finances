@@ -2,6 +2,7 @@
 \ir ../support/fixtures.sql
 \set vol1 '00000000-0000-0000-0000-000000000011'
 \set aud  '00000000-0000-0000-0000-000000000041'
+\set tre  '00000000-0000-0000-0000-000000000031'
 
 select t.as_owner();
 insert into public.events (year_id, name) values (:'y', 'Event A'), (:'y', 'Event B');
@@ -44,18 +45,25 @@ select t.as_user(:'aud');
 select t.throws(format($$select public.receive_from_sponsor(%L, %L, %L, 10, %L, date '2026-03-07')$$, :'y', :'sp_new', :'ea', :'m_cash'), 'permission denied', 'an auditor cannot record a sponsor receipt');
 select t.as_owner();
 
--- A sponsor paying a vendor directly: the bill is approved and paid at once, income and spending are both booked, bank and cash do not move.
+-- A sponsor paying a vendor directly, logged by a volunteer: it waits for an approver; when approved, income and spending are both booked and bank and cash do not move.
 create function t.proof(p_kind uuid, p_n text) returns jsonb language sql as $$
   select jsonb_build_object('kind_id', p_kind, 'storage_path', 'x/' || p_n || '.webp', 'file_name', p_n || '.webp', 'mime', 'image/webp', 'size_bytes', 1000, 'sha256', repeat('a', 64)) $$;
 select t.as_owner();
 select balance as bank_before from public.v_account_balances where account_id = :'a_bank' \gset
 select balance as cash_before from public.v_account_balances where account_id = :'a_cash' \gset
 select t.as_user(:'vol1');
-select (public.record_sponsor_paid_expense(:'y', :'sp_old', :'ea', :'c_idol', :'v1', 'Tent paid by sponsor', 3000, date '2026-03-08', 'INV-SP', null, null, false, null, t.proof(:'k_bill', 'sp1'))->>'new_promise')::boolean as flag \gset
+select (public.record_sponsor_paid_expense(:'y', :'sp_old', :'ea', :'c_idol', :'v1', 'Tent paid by sponsor', 3000, date '2026-03-08', 'INV-SP', null, null, false, null, t.proof(:'k_bill', 'sp1'))->>'expense_id')::uuid as spx \gset
 select t.as_owner();
-select t.is(:'flag'::boolean, false, 'the sponsor open promise for the event is used');
-select t.is((select outstanding from public.v_sponsorship_status where sponsorship_id = :'s_old'), 3000.00, 'the bill is deducted from that promise (6000 - 3000)');
-select t.is((select status from public.expenses where invoice_no = 'INV-SP'), 'paid', 'the bill is approved and paid without waiting');
+select t.is((select status from public.expenses where id = :'spx'), 'submitted', 'a volunteer''s sponsor-paid bill is routed for approval');
+select t.is((select outstanding from public.v_sponsorship_status where sponsorship_id = :'s_old'), 6000.00, 'nothing is deducted from the sponsor''s promise yet');
+select t.is((select count(*)::int from public.expense_payments where expense_id = :'spx'), 0, 'and nothing is booked yet');
+select t.as_user(:'vol1');
+select t.throws(format($$select public.approve_expense(%L)$$, :'spx'), 'permission denied', 'the volunteer cannot approve their own entry');
+select t.as_user(:'tre');
+select public.approve_expense(:'spx');
+select t.as_owner();
+select t.is((select outstanding from public.v_sponsorship_status where sponsorship_id = :'s_old'), 3000.00, 'approved: the bill is deducted from that promise (6000 - 3000)');
+select t.is((select status from public.expenses where invoice_no = 'INV-SP'), 'paid', 'and the bill is paid');
 select t.is((select pm.name from public.expense_payments ep join public.payment_modes pm on pm.id = ep.mode_id join public.expenses x on x.id = ep.expense_id where x.invoice_no = 'INV-SP'), 'N/A', 'the payment mode is N/A');
 select t.is((select is_active from public.payment_modes where is_not_applicable), false, 'and N/A is never offered in a list');
 select t.is((select balance from public.v_account_balances where account_id = :'a_bank'), :'bank_before'::numeric, 'the bank does not move');
@@ -65,11 +73,22 @@ select t.is((select count(*)::int from public.ledger_entries where source_type =
 select t.is((select spent from public.v_event_summary where event_id = :'ea'), 3000.00, 'the event shows it as spent');
 select t.is((select count(*)::int from public.v_payables where doc_no = (select doc_no from public.expenses where invoice_no = 'INV-SP')), 0, 'and nothing is left to pay');
 
--- A sponsor with no promise for the event: the bill becomes the promise and is paid in full.
+-- A sponsor with no promise for the event: once approved, the bill becomes the promise and is paid in full.
 select t.as_user(:'vol1');
-select public.record_sponsor_paid_expense(:'y', :'sp_new', :'eb', :'c_idol', :'v1', 'Lights', 800, date '2026-03-09', 'INV-L', null, null, false, null, t.proof(:'k_bill', 'sp2')) as r4 \gset
+select (public.record_sponsor_paid_expense(:'y', :'sp_new', :'eb', :'c_idol', :'v1', 'Lights', 800, date '2026-03-09', 'INV-L', null, null, false, null, t.proof(:'k_bill', 'sp2'))->>'expense_id')::uuid as spl \gset
+select t.as_owner();
+select t.is((select count(*)::int from public.sponsorships where sponsor_id = :'sp_new' and event_id = :'eb'), 0, 'no promise is made while the bill waits');
+select t.as_user(:'tre');
+select public.approve_expense(:'spl');
 select t.as_owner();
 select t.is((select outstanding from public.v_sponsorship_status where sponsor_id = :'sp_new' and event_id = :'eb'), 0.00, 'a new promise made by a sponsor-paid bill has nothing outstanding');
+
+-- The Treasurer logging one is booked at once (there is nobody else to approve it).
+select t.as_user(:'tre');
+select (public.record_sponsor_paid_expense(:'y', :'sp_old', :'ea', :'c_idol', :'v1', 'Banner paid by sponsor', 100, date '2026-03-09', 'INV-TR', null, null, false, null, t.proof(:'k_bill', 'sp3'))->>'pending_approval')::boolean as tre_pending \gset
+select t.as_owner();
+select t.is(:'tre_pending'::boolean, false, 'a bill logged by the Treasurer is not left waiting');
+select t.is((select status from public.expenses where invoice_no = 'INV-TR'), 'paid', 'and is booked');
 select t.as_user(:'vol1');
 select t.throws(format($$select public.record_sponsor_paid_expense(%L, %L, null, %L, %L, 'x', 10, date '2026-03-09', null, null, null, false, null, t.proof(%L, 'z'))$$, :'y', :'sp_new', :'c_idol', :'v1', :'k_bill'), 'against an event', 'a sponsor-paid bill needs an event');
 select t.throws(format($$select public.record_sponsor_paid_expense(%L, %L, %L, %L, %L, 'x', 10, date '2026-03-09')$$, :'y', :'sp_new', :'ea', :'c_idol', :'v1'), 'attach the bill', 'a sponsor-paid bill needs the bill on file');

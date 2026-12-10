@@ -80,7 +80,8 @@ select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',4000,
 select t.throws(format($$select public.submit_reimbursement(%L,%L,%L,'Flowers',100,100,null,null,null,null,null,false,null,%L,%L)$$, :'y', :'c_idol', :'v1', :'vol2', t.proof(:'k_bill', 'vv')::text), 'another volunteer', 'nor a reimbursement for another volunteer');
 select t.as_owner();
 insert into public.role_permissions (role_id, permission_code) select id, 'proof.upload' from public.roles where name = 'admin' on conflict do nothing;
--- Another administrator's D2V waits for someone else to verify; it needs payment proof; it is not in the books until verified.
+-- With verification switched on, another administrator's D2V waits for someone else to verify; it needs payment proof; it is not in the books until verified.
+update public.settings set value = '1' where key = 'd2v.volunteer_needs_verification';
 select t.as_user(:'adm');
 select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',4000,4000,%L,date '2026-03-06')$$, :'y', :'c_banq', :'v1', :'m_upi'), 'proof', 'payment proof is required');
 select public.record_d2v_expense(:'y', :'c_banq', :'v1', 'Sound system', 4000, 4000, :'m_upi', date '2026-03-06', null, null, 'UTR-D2', null, null, false, null, null, null, t.proof(:'k_shot', 'pay2')) as d2 \gset
@@ -108,6 +109,8 @@ select t.as_user(:'tre');
 select public.return_expense(:'d3', 'wrong date');
 select t.as_owner();
 select t.is((select status from public.expenses where id = :'d3'), 'returned', 'returned to the person who entered it');
+select t.as_owner();
+update public.settings set value = '0' where key = 'd2v.volunteer_needs_verification';
 
 -- Post-payment correction: date, category, payment mode only, with a reason.
 select t.as_user(:'tre');
@@ -122,4 +125,27 @@ select t.ok(exists (select 1 from public.audit_log where action = 'correct_expen
 select t.as_user(:'aud');
 select t.throws(format($$select public.submit_reimbursement(%L,%L,%L,'x',10,10,null,null,null,null,null,false,null,null,%L)$$, :'y', :'c_idol', :'v1', t.proof(:'k_bill', 'z')::text), 'permission denied', 'an auditor cannot submit expenses');
 select t.as_owner();
+-- A volunteer paying a vendor from committee funds: posted and deducted at once, no approval for now.
+select t.as_owner();
+select balance as bank_vp from public.v_account_balances where account_id = :'a_bank' \gset
+select t.as_user(:'vol1');
+select public.record_d2v_expense(:'y', :'c_banq', :'v1', 'Sound by volunteer', 700, 700, :'m_upi', date '2026-03-11', null, null, 'UTR-V1', null, null, false, null, null, null, t.proof(:'k_shot', 'pv1')) as dv \gset
+select t.as_owner();
+select t.is((select status from public.expenses where id = :'dv'), 'paid', 'a volunteer''s committee-fund payment needs no approval');
+select t.is((select balance from public.v_account_balances where account_id = :'a_bank'), :'bank_vp'::numeric - 700, 'and the account falls by that amount straight away');
+
+-- A volunteer's own-money claim, once the Treasurer approves it, is settled in the same step and taken from the account.
+select t.as_user(:'vol1');
+select public.submit_reimbursement(:'y', :'c_idol', :'v1', 'Own money bill', 3000, 3000, 'INV-OWN', date '2026-03-12', date '2026-03-12', null, null, false, null, null, t.proof(:'k_bill', 'own1')) as ro \gset
+select t.as_owner();
+select balance as bank_ro from public.v_account_balances where account_id = :'a_bank' \gset
+select t.is((select status from public.expense_reimbursements where id = (:'ro'::jsonb ->> 'reimbursement_id')::uuid), 'pending_approval', 'an own-money claim is a reimbursement request');
+select t.as_user(:'vol1');
+select t.throws(format($$select public.approve_reimbursement_and_pay(%L, %L)$$, (:'ro'::jsonb ->> 'reimbursement_id'), :'m_bank'), 'permission denied', 'the volunteer cannot approve it');
+select t.as_user(:'tre');
+select public.approve_reimbursement_and_pay((:'ro'::jsonb ->> 'reimbursement_id')::uuid, :'m_bank');
+select t.as_owner();
+select t.is((select status from public.expense_reimbursements where id = (:'ro'::jsonb ->> 'reimbursement_id')::uuid), 'paid', 'approving settles the claim');
+select t.is((select status from public.expenses where id = (:'ro'::jsonb ->> 'expense_id')::uuid), 'paid', 'and the expense is paid');
+select t.is((select balance from public.v_account_balances where account_id = :'a_bank'), :'bank_ro'::numeric - 3000, 'and the account falls by the claim');
 rollback;

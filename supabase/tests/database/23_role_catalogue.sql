@@ -23,10 +23,10 @@ join public.roles r on lower(r.name) = lower(v.rn);
 
 select t.is((select count(*)::int from public.roles where lower(name) in ('administrator','donation manager','sponsorship manager','expense manager','direct vendor payment submitter','obo submitter','financial overview viewer','transaction viewer','donor information viewer','supporting documents viewer','volunteer activity viewer','auditor')), 12, 'the catalogue has twelve roles');
 
--- Expense Manager submits expenses but cannot record a direct vendor payment.
+-- Expense Manager submits expenses and, like every volunteer, may record a direct vendor payment (it still needs payment proof).
 select t.as_user('00000000-0000-0000-0000-0000000000a1');
-select t.ok(app.has_permission('expense.submit') and not app.has_permission('expense.d2v_submit'), 'Expense Manager: can submit, not direct vendor payment');
-select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',100,100,%L,date '2026-03-06')$$, :'y', :'c_banq', :'v1', :'m_upi'), 'permission denied', 'Expense Manager cannot record a direct vendor payment');
+select t.ok(app.has_permission('expense.submit') and not app.has_permission('expense.d2v_submit'), 'Expense Manager: holds expense.submit, not the separate direct-payment switch');
+select t.throws(format($$select public.record_d2v_expense(%L,%L,%L,'Sound',100,100,%L,date '2026-03-06')$$, :'y', :'c_banq', :'v1', :'m_upi'), 'proof', 'Expense Manager may record a direct vendor payment (refused here only for missing payment proof, not permission)');
 select t.ok(not app.has_permission('expense.approve') and not app.has_permission('expense.verify_d2v') and not app.has_permission('expense.pay'), 'Expense Manager cannot approve, verify or pay');
 
 -- Direct Vendor Payment Submitter records a direct payment (it then waits for verification; this only checks it is allowed to start).
@@ -66,5 +66,25 @@ select t.as_owner();
 update public.organisation_memberships set persona = 'member_auditor' where user_id = '00000000-0000-0000-0000-0000000000a6';
 select t.as_user('00000000-0000-0000-0000-0000000000a6');
 select t.ok(not app.has_permission('donation.record'), 'the Member / Auditor persona cannot use an entry role');
+-- Fundamentals: a volunteer who may enter expenses (and nothing about sponsorships) can log a bill a sponsor paid, including when the sponsor has no promise yet.
+select t.as_owner();
+insert into public.events (year_id, name) values (:'y', 'Fundamentals Event');
+insert into public.sponsors (name) values ('Fundamentals Sponsor');
+select id as fev from public.events where name = 'Fundamentals Event' \gset
+select id as fsp from public.sponsors where name = 'Fundamentals Sponsor' \gset
+select t.as_user('00000000-0000-0000-0000-0000000000a1');
+select t.ok(app.has_permission('expense.submit') and not app.has_permission('sponsorship.record'), 'Expense Manager has no sponsorship permission');
+select t.ok((select count(*) from public.sponsors where id = :'fsp') = 1, 'and can see the sponsor list');
+insert into public.sponsors (name) values ('Added By Volunteer');
+select t.ok(exists (select 1 from public.sponsors where name = 'Added By Volunteer'), 'and add a sponsor by name');
+select public.record_sponsor_paid_expense(:'y', :'fsp', :'fev', :'c_banq', :'v1', 'Fundamentals bill', 700, date '2026-03-09', 'FUND-1', null, null, false, null,
+  jsonb_build_object('kind_id', :'k_bill', 'storage_path', 'x/fund1.webp', 'file_name', 'fund1.webp', 'mime', 'image/webp', 'size_bytes', 1000, 'sha256', repeat('a', 64))) as fr \gset
+select t.as_owner();
+select t.is((select status from public.expenses where invoice_no = 'FUND-1'), 'submitted', 'a sponsor-paid bill logged by a volunteer without the sponsorship permission waits for approval');
+select t.as_user(:'tre');
+select public.approve_expense((select id from public.expenses where invoice_no = 'FUND-1'));
+select t.as_owner();
+select t.is((select outstanding from public.v_sponsorship_status where sponsor_id = :'fsp' and event_id = :'fev'), 0.00, 'once approved it is recorded and nothing is left outstanding');
+select t.is((select status from public.expenses where invoice_no = 'FUND-1'), 'paid', 'and it is paid');
 select t.as_owner();
 rollback;

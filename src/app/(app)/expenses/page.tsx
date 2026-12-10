@@ -67,7 +67,7 @@ function ExpenseList() {
                 <div className="min-w-0">
                   <div className="truncate font-semibold">{e.description}</div>
                   <div className="truncate text-xs text-muted">{e.doc_no} · {vendors.name(e.vendor_id)} · {cats.name(e.category_id)} · {e.bill_date}</div>
-                  <div className="mt-1 flex flex-wrap gap-1">{e.expense_kind === 'reimbursement' && <Pill>Reimbursement</Pill>}{e.expense_kind === 'd2v' && <Pill>Paid to vendor directly</Pill>}{e.unbudgeted && <Pill tone="warn">Not budgeted</Pill>}{fl.map((f) => <Pill key={f} tone="bad">{f.replace(/_/g, ' ')}</Pill>)}</div>
+                  <div className="mt-1 flex flex-wrap gap-1">{e.expense_kind === 'reimbursement' && <Pill>Reimbursement</Pill>}{e.expense_kind === 'd2v' && e.d2v_paid_on && <Pill>Paid from committee funds</Pill>}{e.paid_by_sponsor_id && <Pill>Paid by sponsor</Pill>}{e.unbudgeted && <Pill tone="warn">Not budgeted</Pill>}{fl.map((f) => <Pill key={f} tone="bad">{f.replace(/_/g, ' ')}</Pill>)}</div>
                 </div>
                 <div className="text-right">
                   <div className="font-bold tabular-nums">{m.full(e.bill_amount)}</div>

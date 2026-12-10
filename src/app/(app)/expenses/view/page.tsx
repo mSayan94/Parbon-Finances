@@ -50,7 +50,7 @@ function Detail() {
   const canDecide = e.status === 'submitted' && s.pending.some((p) => p.kind === 'expense' && p.subject_id === e.id) && !mine;
   const isClaim = e.expense_kind === 'reimbursement';
   const claimed = (claims.data ?? []).filter((c) => !['rejected', 'cancelled'].includes(c.status)).reduce((a, c) => a + Number(c.amount), 0);
-  const canClaimMore = isClaim && s.can('expense.submit') && !['rejected', 'cancelled'].includes(e.status) && claimed < Number(e.bill_amount) && (mine || e.created_for === s.session?.user.id || s.can('obo.submit'));
+  const canClaimMore = isClaim && s.can('expense.submit') && !['rejected', 'cancelled'].includes(e.status) && claimed < Number(e.bill_amount) && s.can('expense.approve'); // only the Treasurer reimburses; a volunteer pays a vendor
   // A reimbursement is paid through its claim, so the plain payment button is only for ordinary vendor bills.
   const canPay = s.can('expense.pay') && !isClaim && ['approved', 'paid'].includes(e.status) && due > 0;
   const open = async (a: Attachment) => { try { window.open(await proofUrl(a.storage_path), '_blank', 'noopener'); } catch (x) { toast(x instanceof Error ? x.message : 'Could not open', 'bad'); } };
@@ -69,7 +69,7 @@ function Detail() {
         {s.can('expense.pay') && e.status === 'paid' && <Button tone="quiet" onClick={() => setDlg('correct')}>Correct bill date or category</Button>}
       </div>
       {isClaim && <div className="mb-4"><div className="mb-2 flex items-baseline justify-between gap-2"><h2 className="text-sm font-semibold text-muted">Reimbursement claims</h2><span className="text-xs text-muted">Claimed {m.full(claimed)} of {m.full(e.bill_amount)} · can still claim {m.full(Math.max(Number(e.bill_amount) - claimed, 0))}</span></div><Reimbursements expenseId={e.id} /></div>}
-      {e.expense_kind === 'd2v' && <div className="mb-4"><D2v expenseId={e.id} /></div>}
+      {e.expense_kind === 'd2v' && e.d2v_paid_on && <div className="mb-4"><D2v expenseId={e.id} /></div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card><CardTitle>Details</CardTitle>
           <dl className="grid grid-cols-2 gap-y-2 text-sm"><dt className="text-muted">Bill date</dt><dd>{e.bill_date}</dd><dt className="text-muted">Invoice</dt><dd>{e.invoice_no}</dd>
