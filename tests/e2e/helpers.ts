@@ -13,7 +13,7 @@ export const FIXTURE: Record<string, unknown> = {
   puja_years: [{ id: 'y1', label: 'Year A', start_date: '2030-01-01', end_date: '2030-12-31', status: 'open' }],
   settings: [{ key: 'currency.code', value: 'USD' }, { key: 'number.grouping', value: 'en-US' }, { key: 'org.name', value: 'Test Org' }, { key: 'timezone', value: 'UTC' },
     { key: 'ui.role_preview', value: 1 }, { key: 'ui.role_preview_user', value: USER_ID }, { key: 'org.logo_url', value: './icons/parbon-logo.svg' }, { key: 'quicklog.step', value: 500 }, { key: 'quicklog.chips', value: [500, 2000] }, { key: 'approval.threshold', value: 2000 }, { key: 'proof.max_bytes', value: 1048576 }, { key: 'proof.allowed_mime', value: ['image/png', 'application/pdf'] }, { key: 'labels.status', value: { submitted: 'Submitted', paid: 'Paid', verified: 'Recorded' } }],
-  payment_modes: [{ id: 'm1', name: 'Mode One', is_active: true, sort_order: 1, default_account_id: 'a1', requires_proof: true, requires_txn_ref: false }],
+  payment_modes: [{ id: 'm1', name: 'Mode One', is_active: true, sort_order: 1, default_account_id: 'a1', requires_proof: true, requires_txn_ref: false }, { id: 'm2', name: 'Cash box', is_active: true, sort_order: 2, default_account_id: 'a1', requires_proof: false, requires_txn_ref: false }],
   accounts: [{ id: 'a1', name: 'Account One', type: 'bank', is_active: true, sort_order: 1 }],
   donors: [{ id: 'd1', full_name: 'Donor One', block: 'B', flat: '1', phone: null, email: null, donor_category_id: null, is_active: true }],
   donor_categories: [], proof_kinds: [{ id: 'k1', name: 'Screenshot', is_active: true, sort_order: 1 }],
@@ -51,7 +51,7 @@ export const RPC: Record<string, unknown> = {
 };
 
 /** Sign in with a fake session and answer every Supabase call from the fixtures. `perms` is what the person may do. */
-export interface MockOptions { readDelayMs?: number; fail?: string[] }
+export interface MockOptions { readDelayMs?: number; fail?: string[]; expenseKind?: string }
 export async function mock(page: Page, perms: string[], calls: Call[] = [], uploads: string[] = [], opts: MockOptions = {}) {
   await page.addInitScript(([ref, token, u]) => {
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify({ access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, user: u }));
@@ -74,6 +74,7 @@ export async function mock(page: Page, perms: string[], calls: Call[] = [], uplo
     }
     const accept = route.request().headers()['accept'] ?? ''; const rows = (FIXTURE[name] as unknown[]) ?? [];
     if (route.request().method() !== 'GET') return json(route, accept.includes('vnd.pgrst.object') ? { id: `new-${name}` } : null, 201);
+    if (name === 'expenses' && opts.expenseKind) return json(route, accept.includes('vnd.pgrst.object') ? { ...(rows[0] as object), expense_kind: opts.expenseKind } : rows);
     return json(route, accept.includes('vnd.pgrst.object') ? (rows[0] ?? null) : rows);
   });
 }

@@ -15,7 +15,7 @@ export const NAV: NavItem[] = [
   { href: '/plan/', label: t.nav.plan, icon: LayoutGrid, any: ['budget.manage', 'event.manage', 'fund.manage', 'money.read_all'] },
   { href: '/documents/', label: t.nav.documents, icon: FolderOpen, any: ['money.read_all', 'proof.upload', 'document.read'] },
   { href: '/reports/', label: t.nav.reports, icon: TrendingUp, any: ['report.read'] },
-  { href: '/people/', label: t.nav.people, icon: Users, any: ['users.manage', 'report.read'] },
+  { href: '/people/', label: t.nav.people, icon: Users, any: ['users.manage', 'report.read', 'donor.read', 'sponsorship.record'] },
   { href: '/admin/', label: t.nav.admin, icon: Settings, any: ['users.manage', 'settings.manage', 'lookups.manage', 'policy.manage', 'org.manage'] },
   { href: '/account/', label: t.nav.account, icon: UserRound },
 ];

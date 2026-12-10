@@ -1,6 +1,6 @@
 import { supabase, ok } from '../supabase';
 
-export interface ExpenseRow { id: string; doc_no: string; year_id: string; category_id: string; vendor_id: string; description: string; bill_amount: number; invoice_no: string | null; bill_date: string; status: string; approvals_required: number; auto_approved: boolean; unbudgeted: boolean; requested_by: string; requested_at: string; decision_reason: string | null }
+export interface ExpenseRow { id: string; doc_no: string; year_id: string; category_id: string; vendor_id: string; description: string; bill_amount: number; invoice_no: string | null; bill_date: string; status: string; approvals_required: number; auto_approved: boolean; unbudgeted: boolean; requested_by: string; requested_at: string; decision_reason: string | null; expense_kind?: string; created_for?: string | null }
 export interface Payable { expense_id: string; paid: number; due: number }
 export interface Classification { expense_id: string; is_planned: boolean; unplanned_reason: string | null; is_emergency: boolean; event_id: string | null; fund_id: string | null }
 export interface ExpensePayment { id: string; amount: number; paid_on: string; mode_id: string; stage_id: string; funded_by_id: string; donor_id: string | null; sponsor_id: string | null; txn_ref: string | null; status: string; no_bill_reason: string | null; void_reason: string | null; account_id: string | null }

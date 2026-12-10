@@ -7,43 +7,30 @@ import { parseAmount, useLookup, useToday } from '@/lib/queries';
 import { t } from '@/lib/i18n';
 import { Card, Empty, ErrorBox, Pill, Skeleton } from '@/components/ui';
 import { Button, Field, Modal, MoneyInput, ReasonDialog, Select, TextInput, useAction } from '@/components/form';
-import { useShell } from '@/components/shell';
 
-export const CLAIM_TABS = ['reimbursements', 'd2v'] as const;
-export type ClaimTab = (typeof CLAIM_TABS)[number];
-/** The reimbursement list or the direct-vendor-payment list, with its own create button. Used by Expenses and by the older Claims route. */
-export function ClaimsPanel({ tab }: { tab: ClaimTab }) {
-  const s = useSession(); const shell = useShell();
-  return (
-    <>
-      {tab === 'reimbursements' && s.can('expense.submit') && <div className="mb-3 flex justify-end"><Button onClick={() => shell.openLog('expense')}>{t.claims.newReimb}</Button></div>}
-      {tab === 'reimbursements' ? <Reimbursements /> : <D2v />}
-    </>
-  );
-}
-
-function Reimbursements() {
+/** Claims on one bill, or (without `expenseId`) all claims of the year. */
+export function Reimbursements({ expenseId }: { expenseId?: string } = {}) {
   const s = useSession(); const m = s.money; const members = useLookup('members'); const modes = useLookup('modes'); const [dlg, setDlg] = useState<{ id: string; mode: 'return' | 'reject' } | null>(null); const [pay, setPay] = useState<string | null>(null); const [fix, setFix] = useState<{ id: string; amount: string } | null>(null);
   const today = useToday(); const resub = useAction(({ id, amount }: { id: string; amount: number }) => data.resubmitReimbursement({ id, amount, paidOn: today }), t.resubmit.done);
-  const q = useQuery({ queryKey: ['reimbursements', s.org?.id, s.year?.id], queryFn: () => data.reimbursements(s.year!.id), enabled: !!s.year });
+  const q = useQuery({ queryKey: ['reimbursements', s.org?.id, s.year?.id, expenseId ?? 'all'], queryFn: () => (expenseId ? data.reimbursementsOf(expenseId) : data.reimbursements(s.year!.id)), enabled: !!s.year });
   const approve = useAction((id: string) => data.approveReimbursement(id), t.claims.done);
   const act = useAction(({ id, mode, reason }: { id: string; mode: 'return' | 'reject'; reason: string }) => (mode === 'return' ? data.returnReimbursement(id, reason) : data.rejectReimbursement(id, reason)), t.claims.done);
   const paid = useAction(({ id, modeId }: { id: string; modeId: string }) => data.markReimbursementPaid(id, modeId), t.claims.done);
   if (q.isLoading) return <Skeleton className="h-24" />; if (q.error) return <ErrorBox error={q.error} />;
-  const rows = q.data ?? []; if (rows.length === 0) return <Empty title={t.claims.none} />;
+  const rows = q.data ?? []; if (rows.length === 0) return expenseId ? null : <Empty title={t.claims.none} />;
   const approver = s.can('expense.approve'); const payer = s.can('expense.pay');
   return (
     <>
       <ul className="grid gap-2">{rows.map((r) => (
         <li key={r.id}><Card><div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0"><div className="truncate text-sm font-semibold">{r.expenses?.description}</div><div className="text-xs text-muted">{[r.expenses?.doc_no, members.name(r.created_for), r.paid_to_vendor_on].filter(Boolean).join(' • ')}</div>
+          <div className="min-w-0"><div className="truncate text-sm font-semibold">{expenseId ? `Claim by ${members.name(r.created_for)}` : r.expenses?.description}</div><div className="text-xs text-muted">{[expenseId ? null : r.expenses?.doc_no, expenseId ? null : members.name(r.created_for), r.paid_to_vendor_on].filter(Boolean).join(' • ')}</div>
             {r.returned_reason && <p className="mt-1 text-xs text-bad">{r.returned_reason}</p>}</div>
           <div className="text-right"><span className="num block text-lg">{m.full(r.amount)}</span><Pill tone={r.status === 'paid' ? 'good' : r.status === 'rejected' || r.status === 'cancelled' ? 'bad' : 'warn'}>{r.status.replace('_', ' ')}</Pill></div></div>
           <div className="mt-3 flex flex-wrap gap-2">
             {approver && r.status === 'pending_approval' && <><Button disabled={approve.isPending} onClick={() => approve.mutate(r.id)}>{t.claims.approve}</Button>
               <Button tone="quiet" onClick={() => setDlg({ id: r.id, mode: 'return' })}>{t.claims.return}</Button><Button tone="danger" onClick={() => setDlg({ id: r.id, mode: 'reject' })}>{t.claims.reject}</Button></>}
             {r.status === 'returned' && r.created_for === s.session?.user.id && <Button onClick={() => setFix({ id: r.id, amount: String(r.amount) })}>{t.resubmit.button}</Button>}
-            {payer && r.status === 'pending_disbursement' && <Button onClick={() => setPay(r.id)}>{t.claims.markPaid}</Button>}</div></Card></li>))}</ul>
+            {payer && r.status === 'pending_disbursement' && <Button onClick={() => setPay(r.id)}>Record reimbursement paid</Button>}</div></Card></li>))}</ul>
       {dlg && <ReasonDialog title={dlg.mode === 'return' ? t.claims.returnTitle : t.claims.rejectTitle} confirm={dlg.mode === 'return' ? t.claims.return : t.claims.reject} onClose={() => setDlg(null)} onSubmit={(reason) => act.mutateAsync({ id: dlg.id, mode: dlg.mode, reason })} />}
       {fix && <Modal title={t.resubmit.title} onClose={() => setFix(null)}><Field label={t.claims.amountClaim}><MoneyInput value={fix.amount} onChange={(e) => setFix({ ...fix, amount: e.target.value })} /></Field>
         <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={() => setFix(null)}>Cancel</Button><Button disabled={parseAmount(fix.amount) === null || resub.isPending} onClick={() => resub.mutate({ id: fix.id, amount: parseAmount(fix.amount)! }, { onSuccess: () => setFix(null) })}>{t.resubmit.button}</Button></div></Modal>}
@@ -52,7 +39,8 @@ function Reimbursements() {
   );
 }
 
-function D2v() {
+/** Direct vendor payments waiting for verification or correction; with `expenseId`, only that bill. */
+export function D2v({ expenseId }: { expenseId?: string } = {}) {
   const s = useSession(); const m = s.money; const vendors = useLookup('vendors'); const members = useLookup('members'); const [ret, setRet] = useState<string | null>(null); const [fix, setFix] = useState<{ id: string; description: string; amount: string; categoryId: string; vendorId: string | null } | null>(null);
   const resub = useAction((a: { id: string; description: string; amount: number; categoryId: string; vendorId: string | null }) => data.resubmitExpense(a), t.resubmit.done);
   const q = useQuery({ queryKey: ['d2v', s.org?.id, s.year?.id], queryFn: () => data.d2vPending(s.year!.id), enabled: !!s.year });
@@ -61,7 +49,7 @@ function D2v() {
   const override = useAction((a: { id: string; amount: number; reason: string }) => data.overrideD2vAmount(a.id, a.amount, a.reason), t.claims.done);
   const back = useAction(({ id, reason }: { id: string; reason: string }) => data.returnExpense(id, reason), t.claims.done);
   if (q.isLoading) return <Skeleton className="h-24" />; if (q.error) return <ErrorBox error={q.error} />;
-  const rows = q.data ?? []; if (rows.length === 0) return <Empty title={t.claims.none} />;
+  const rows = (q.data ?? []).filter((e) => !expenseId || e.id === expenseId); if (rows.length === 0) return expenseId ? null : <Empty title={t.claims.none} />;
   const canVerify = s.canAny('expense.verify_d2v', 'expense.approve');
   return (
     <>

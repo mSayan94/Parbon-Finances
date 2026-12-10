@@ -58,10 +58,14 @@ export const v2 = {
   async reimbursements(yearId: string) {
     return ok(await supabase.from('expense_reimbursements').select('id,expense_id,amount,paid_to_vendor_on,status,created_for,returned_reason,decision_reason,expenses(doc_no,description,bill_amount)').eq('year_id', yearId).order('created_at', { ascending: false })) as unknown as Reimbursement[];
   },
-  async submitReimbursement(a: { yearId: string; categoryId: string; vendorId: string | null; createdFor?: string | null; description: string; billAmount: number; claimAmount: number; invoiceNo?: string; billDate?: string; paidOn?: string; eventId?: string | null; activityId?: string | null; unplannedReason?: string; proof: unknown | null; notes?: string }) {
+  /** The reimbursement claims made against one bill (a bill can have several, paid in instalments). */
+  async reimbursementsOf(expenseId: string) {
+    return ok(await supabase.from('expense_reimbursements').select('id,expense_id,amount,paid_to_vendor_on,status,created_for,returned_reason,decision_reason,expenses(doc_no,description,bill_amount)').eq('expense_id', expenseId).order('created_at')) as unknown as Reimbursement[];
+  },
+  async submitReimbursement(a: { yearId: string; parentExpenseId?: string | null; categoryId: string; vendorId: string | null; createdFor?: string | null; description: string; billAmount: number; claimAmount: number; invoiceNo?: string; billDate?: string; paidOn?: string; eventId?: string | null; activityId?: string | null; unplannedReason?: string; proof: unknown | null; notes?: string }) {
     return ok(await supabase.rpc('submit_reimbursement', { p_year_id: a.yearId, p_category_id: a.categoryId, p_vendor_id: a.vendorId, p_created_for: a.createdFor ?? null, p_description: a.description, p_bill_amount: a.billAmount, p_claim_amount: a.claimAmount,
       p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null, p_paid_to_vendor_on: a.paidOn || null, p_event_id: a.eventId || null, p_activity_id: a.activityId || null,
-      p_is_unplanned: !!a.unplannedReason, p_unplanned_reason: a.unplannedReason || null, p_proof: a.proof, p_notes: a.notes || null })) as unknown;
+      p_parent_expense_id: a.parentExpenseId || null, p_is_unplanned: !!a.unplannedReason, p_unplanned_reason: a.unplannedReason || null, p_proof: a.proof, p_notes: a.notes || null })) as unknown;
   },
   async approveReimbursement(id: string, comment?: string) { ok(await supabase.rpc('approve_reimbursement', { p_claim_id: id, p_comment: comment || null })); },
   async returnReimbursement(id: string, reason: string) { ok(await supabase.rpc('return_reimbursement', { p_claim_id: id, p_reason: reason })); },

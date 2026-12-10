@@ -141,8 +141,8 @@ test('theme: Light, Dark and Automatic from the menu, remembered, and really dar
 });
 
 test('the menu reaches the screens that keep their earlier design', async ({ page }) => {
-  await mock(page, FULL); await page.goto('/home/'); await openMenu(page); await page.getByRole('dialog').getByRole('link', { name: 'Receipts' }).click(); await expect(page).toHaveURL(/\/receipts\//);
-  await expect(page.getByRole('heading', { name: 'Receipts' })).toBeVisible(); await expect(page.locator('nav[aria-label="Main"]:visible').getByRole('link', { name: /Home/ })).toBeVisible();
+  await mock(page, FULL); await page.goto('/home/'); await openMenu(page); await page.getByRole('dialog').getByRole('link', { name: 'Collections' }).click(); await expect(page).toHaveURL(/\/receipts\//);
+  await expect(page.getByRole('heading', { name: 'Collections' })).toBeVisible(); await expect(page.locator('nav[aria-label="Main"]:visible').getByRole('link', { name: /Home/ })).toBeVisible();
 });
 
 test('desktop preview: one dropdown holds the layout, and the mobile app frame is 390 px wide with its own status bar and bottom bar', async ({ page }, info) => {

@@ -114,9 +114,9 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
         toast(`${m.full(amount)} expense submitted`, 'good', { undo: async () => { try { await data.cancel(id, 'Undone straight after submitting'); toast('Expense cancelled'); void qc.invalidateQueries(); } catch (x) { toast(x instanceof Error ? x.message : 'Could not undo', 'bad'); } } });
       } else if (type === 'receive') {
         if (f.who === 'sponsor') { if (typingSponsor ? !f.newSponsor.trim() : !f.sponsor) e.sponsor = 'Choose a sponsor, or type the name of a new one'; if (!f.event) e.event = 'Choose the event this is for'; } else if (!f.donor) e.donor = 'Choose a donor';
-        if (!modeId) e.mode = 'Choose how it was paid'; if (mode?.requires_txn_ref && !f.txn.trim()) e.txn = 'This payment type needs a reference'; if (!proof.file) e.proof = 'Add the proof (photo or file)';
+        if (!modeId) e.mode = 'Choose how it was paid'; if (mode?.requires_txn_ref && !f.txn.trim()) e.txn = 'This payment type needs a reference'; if (mode?.requires_proof && !proof.file) e.proof = 'This payment type needs proof (photo or file)';
         if (fail(e)) { setBusy(false); return; }
-        const up = await uploadProof(proof.file!, kindId, s.session!.user.id, rules); const on = f.rdate || today;
+        const up = proof.file ? await uploadProof(proof.file, kindId, s.session!.user.id, rules) : null; const on = f.rdate || today;
         if (f.who === 'sponsor') {
           const sid = await resolveSponsor();
           const r = await data.receiveFromSponsor({ yearId: s.year!.id, sponsorId: sid, eventId: f.event, amount: amount!, modeId, receivedOn: on, txnRef: f.txn, notes: f.title, proof: up });
@@ -215,7 +215,7 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
             <OField label="Date received" type="date" value={f.rdate || today} onChange={(v) => set('rdate', v)} />
             {f.who === 'donor' && <OSelect label="Donor category (optional)" placeholder="Keep current" value={f.donorCat} onChange={(v) => set('donorCat', v)} options={cats2.rows.filter((c) => c.is_active).map((c) => ({ value: c.id, label: c.name }))} />}
             <OField label="Note (optional)" value={f.title} onChange={(v) => set('title', v)} />
-            <div><ProofPicker value={proof} onChange={setProof} required label="Proof" />{err.proof && <p role="alert" className="mt-1 text-xs text-bad">{err.proof}</p>}</div>
+            <div><ProofPicker value={proof} onChange={setProof} required={!!mode?.requires_proof} label="Proof" />{err.proof && <p role="alert" className="mt-1 text-xs text-bad">{err.proof}</p>}</div>
           </>}
 
           {type === 'pledge' && <>

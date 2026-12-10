@@ -8,23 +8,25 @@ import { Card, Empty, ErrorBox, PageTitle, Pill, Skeleton, Tabs } from '@/compon
 import { Button, ReasonDialog, Select, useAction } from '@/components/form';
 import { useTab } from '@/lib/queries';
 import { Members as ManageMembers } from '@/components/people/members';
+import { Supporters } from '@/components/people/supporters';
 
-const TABS = ['members', 'committee', 'requests'] as const;
+const TABS = ['members', 'committee', 'supporters', 'requests'] as const;
 const P = t.committee;
 export default function People() {
-  const s = useSession(); const [tab, setTab] = useTab<(typeof TABS)[number]>('members', TABS);
-  if (!s.canAny('users.manage', 'report.read')) return <PageTitle title={P.title} sub="You do not have permission to view this page." />;
+  const s = useSession(); const staff = s.canAny('users.manage', 'report.read'); const supporters = s.canAny('donor.read', 'sponsorship.record');
+  const [tab, setTab] = useTab<(typeof TABS)[number]>(staff ? 'members' : 'supporters', TABS);
+  if (!staff && !supporters) return <PageTitle title={P.title} sub="You do not have permission to view this page." />;
+  const shown = !staff && tab !== 'supporters' ? 'supporters' : tab;
   return (
     <>
       <PageTitle title={P.title} sub={P.sub} />
-      <Tabs value={tab} onChange={setTab} items={[{ id: 'members', label: P.members }, { id: 'committee', label: P.committee }, ...(s.can('users.manage') ? [{ id: 'requests' as const, label: P.requests }] : [])]} />
-      {tab === 'members' ? (s.can('users.manage') ? <ManageMembers /> : <Members />) : tab === 'committee' ? <History /> : <Requests />}
+      <Tabs value={shown} onChange={setTab} items={[...(staff ? [{ id: 'members' as const, label: P.members }, { id: 'committee' as const, label: P.committee }] : []), ...(supporters ? [{ id: 'supporters' as const, label: P.supporters }] : []), ...(s.can('users.manage') ? [{ id: 'requests' as const, label: P.requests }] : [])]} />
+      {shown === 'members' ? (s.can('users.manage') ? <ManageMembers /> : <Members />) : shown === 'committee' ? <History /> : shown === 'supporters' ? <Supporters /> : <Requests />}
     </>
   );
 }
 
 function Members() {
-  const [showAll, setShowAll] = useState(false);
   const s = useSession(); const admin = s.can('users.manage'); const me = s.session?.user.id;
   const q = useQuery({ queryKey: ['members-dir', s.org?.id], queryFn: data.memberDirectory });
   const [dlg, setDlg] = useState<{ kind: 'persona' | 'status' | 'primary'; id: string; value?: string } | null>(null);
@@ -35,8 +37,7 @@ function Members() {
   const iAmPrimary = (q.data ?? []).some((m) => m.user_id === me && m.is_primary_treasurer);
   return (
     <>
-      <label className="mb-3 flex items-center justify-end gap-2 text-xs text-muted"><input type="checkbox" className="h-4 w-4" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{P.showInactive}</label>
-      <ul className="grid gap-2">{(q.data ?? []).filter((m) => showAll || m.status === 'active').map((m) => (
+      <ul className="grid gap-2">{(q.data ?? []).filter((m) => m.status === 'active').map((m) => (
         <li key={m.user_id}><Card className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{m.full_name}</div><div className="text-xs text-muted">{m.designation ?? ''}</div></div>
           {m.is_primary_treasurer && <Pill tone="good">{P.primary}</Pill>}<Pill>{P.personaLabels[m.persona] ?? m.persona}</Pill>{m.status !== 'active' && <Pill tone="bad">{P.inactive}</Pill>}

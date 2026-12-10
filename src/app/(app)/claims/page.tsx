@@ -1,17 +1,10 @@
 'use client';
-import { useTab } from '@/lib/queries';
-import { t } from '@/lib/i18n';
-import { PageTitle, Tabs } from '@/components/ui';
-import { CLAIM_TABS, ClaimsPanel } from '@/components/claims-panel';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-/** Kept so old links work; the same lists now live under Expenses. */
+/** Kept so old links work; reimbursements and direct payments are bills in Spending now. */
 export default function Claims() {
-  const [tab, setTab] = useTab<(typeof CLAIM_TABS)[number]>('reimbursements', CLAIM_TABS);
-  return (
-    <>
-      <PageTitle title={t.claims.title} sub={t.claims.sub} />
-      <Tabs value={tab} onChange={setTab} items={[{ id: 'reimbursements', label: t.claims.reimbursements }, { id: 'd2v', label: t.claims.d2v }]} />
-      <ClaimsPanel tab={tab} />
-    </>
-  );
+  const r = useRouter();
+  useEffect(() => { r.replace('/expenses/?filter=review'); }, [r]);
+  return null;
 }

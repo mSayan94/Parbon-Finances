@@ -9,6 +9,9 @@ import { useLookup, useStatusLabel } from '@/lib/queries';
 import { Back, Card, CardTitle, ErrorBox, PageTitle, Pill, Skeleton, Stat, StatusPill } from '@/components/ui';
 import { Button, DateInput, Field, Modal as ReasonlessModal, ReasonDialog, Select, TextInput, useAction, useToast } from '@/components/form';
 import { AddProofDialog, PayDialog } from '@/components/expense-dialogs';
+import { D2v, Reimbursements } from '@/components/claims-panel';
+import { MoneyInput } from '@/components/form';
+import { parseAmount, useToday } from '@/lib/queries';
 import type { Attachment } from '@/lib/data/expenses';
 
 /** Fix the bill date or category of a paid expense. Nothing is deleted; the database records the reason. */
@@ -31,9 +34,10 @@ function Detail() {
   const s = useSession(); const m = s.money; const label = useStatusLabel(); const toast = useToast();
   const vendors = useLookup('vendors'); const cats = useLookup('expenseCategories'); const modes = useLookup('modes'); const members = useLookup('members');
   const events = useLookup('events'); const funds = useLookup('funds'); const stages = useLookup('stages');
-  const [dlg, setDlg] = useState<null | 'correct' | 'approve' | 'reject' | 'pay' | 'bill' | { proofFor: string }>(null);
+  const [dlg, setDlg] = useState<null | 'correct' | 'approve' | 'reject' | 'pay' | 'bill' | 'instalment' | { proofFor: string }>(null);
   const q = useQuery({ queryKey: ['expense', s.org?.id, id], queryFn: () => data.expense(id), enabled: !!id });
   const pays = useQuery({ queryKey: ['paymentproofs', s.org?.id, id, q.data?.payments.length], queryFn: () => data.paymentAttachments(q.data!.payments.map((p) => p.id)), enabled: !!q.data });
+  const claims = useQuery({ queryKey: ['reimbursements', s.org?.id, s.year?.id, id], queryFn: () => data.reimbursementsOf(id), enabled: !!id });
   const approve = useAction((comment?: string) => data.approve(id, comment), 'Approved');
   const reject = useAction((reason: string) => data.reject(id, reason), 'Rejected');
   if (!id) return <ErrorBox error={new Error('No expense chosen')} />;
@@ -44,21 +48,28 @@ function Detail() {
   const bills = attachments.filter((a) => !a.removed_at && a.expense_id === e.id);
   const mine = e.requested_by === s.session?.user.id;
   const canDecide = e.status === 'submitted' && s.pending.some((p) => p.kind === 'expense' && p.subject_id === e.id) && !mine;
-  const canPay = s.can('expense.pay') && ['approved', 'paid'].includes(e.status) && due > 0;
+  const isClaim = e.expense_kind === 'reimbursement';
+  const claimed = (claims.data ?? []).filter((c) => !['rejected', 'cancelled'].includes(c.status)).reduce((a, c) => a + Number(c.amount), 0);
+  const canClaimMore = isClaim && s.can('expense.submit') && !['rejected', 'cancelled'].includes(e.status) && claimed < Number(e.bill_amount) && (mine || e.created_for === s.session?.user.id || s.can('obo.submit'));
+  // A reimbursement is paid through its claim, so the plain payment button is only for ordinary vendor bills.
+  const canPay = s.can('expense.pay') && !isClaim && ['approved', 'paid'].includes(e.status) && due > 0;
   const open = async (a: Attachment) => { try { window.open(await proofUrl(a.storage_path), '_blank', 'noopener'); } catch (x) { toast(x instanceof Error ? x.message : 'Could not open', 'bad'); } };
 
   return (
     <>
-      <Back href="/expenses/" label="Expenses" />
+      <Back href="/expenses/" label="Spending" />
       <PageTitle title={e.description} sub={`${e.doc_no} · ${vendors.name(e.vendor_id)} · ${cats.name(e.category_id)}`} right={<StatusPill status={e.status} label={label(e.status)} />} />
-      <div className="mb-4 grid grid-cols-3 gap-3"><Stat label="Bill" value={m.full(e.bill_amount)} /><Stat label="Paid" value={m.full(paid)} tone="good" /><Stat label="Due" value={m.full(Math.max(due, 0))} tone={due > 0 ? 'warn' : undefined} /></div>
+      <div className="mb-4 grid grid-cols-3 gap-3"><Stat label="Bill" value={m.full(e.bill_amount)} /><Stat label="Paid" value={m.full(paid)} tone="good" /><Stat label="Left to pay" value={m.full(Math.max(due, 0))} tone={due > 0 ? 'warn' : undefined} /></div>
       {e.decision_reason && <p className="mb-4 rounded-2xl bg-badbg p-3 text-sm text-bad">Reason: {e.decision_reason}</p>}
       <div className="mb-4 flex flex-wrap gap-2">
         {canDecide && <><Button onClick={() => setDlg('approve')}>Approve</Button><Button tone="danger" onClick={() => setDlg('reject')}>Reject</Button></>}
         {e.status === 'submitted' && mine && <p className="self-center text-sm text-muted">You submitted this, so someone else must approve it.</p>}
-        {canPay && <Button onClick={() => setDlg('pay')}>Record payment</Button>}
+        {canPay && <Button onClick={() => setDlg('pay')}>Add payment</Button>}
+        {canClaimMore && <Button tone={e.status === 'submitted' ? 'quiet' : 'primary'} onClick={() => setDlg('instalment')}>Add reimbursement instalment</Button>}
         {s.can('expense.pay') && e.status === 'paid' && <Button tone="quiet" onClick={() => setDlg('correct')}>Correct bill date or category</Button>}
       </div>
+      {isClaim && <div className="mb-4"><div className="mb-2 flex items-baseline justify-between gap-2"><h2 className="text-sm font-semibold text-muted">Reimbursement claims</h2><span className="text-xs text-muted">Claimed {m.full(claimed)} of {m.full(e.bill_amount)} · can still claim {m.full(Math.max(Number(e.bill_amount) - claimed, 0))}</span></div><Reimbursements expenseId={e.id} /></div>}
+      {e.expense_kind === 'd2v' && <div className="mb-4"><D2v expenseId={e.id} /></div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card><CardTitle>Details</CardTitle>
           <dl className="grid grid-cols-2 gap-y-2 text-sm"><dt className="text-muted">Bill date</dt><dd>{e.bill_date}</dd><dt className="text-muted">Invoice</dt><dd>{e.invoice_no}</dd>
@@ -94,9 +105,25 @@ function Detail() {
       {dlg === 'reject' && <ReasonDialog title="Reject this expense" confirm="Reject" onClose={() => setDlg(null)} onSubmit={(r) => reject.mutateAsync(r)} />}
       {dlg === 'correct' && <CorrectDialog id={e.id} date={e.bill_date} category={e.category_id} onClose={() => setDlg(null)} />}
       {dlg === 'pay' && <PayDialog expenseId={e.id} due={due} hasBill={bills.length > 0} onClose={() => setDlg(null)} />}
+      {dlg === 'instalment' && <InstalmentDialog e={e} left={Number(e.bill_amount) - claimed} onClose={() => setDlg(null)} />}
       {dlg === 'bill' && <AddProofDialog expenseId={e.id} onClose={() => setDlg(null)} />}
       {typeof dlg === 'object' && dlg && 'proofFor' in dlg && <AddProofDialog paymentId={dlg.proofFor} title="Add payment proof" onClose={() => setDlg(null)} />}
     </>
+  );
+}
+
+/** The next instalment of a reimbursement, against the same bill. The bill and its proof are already on file. */
+function InstalmentDialog({ e, left, onClose }: { e: { id: string; year_id: string; category_id: string; vendor_id: string | null; description: string; bill_amount: number; created_for?: string | null }; left: number; onClose: () => void }) {
+  const s = useSession(); const today = useToday(); const [amount, setAmount] = useState(''); const [note, setNote] = useState(''); const a = parseAmount(amount);
+  const over = a !== null && a > left;
+  const act = useAction(() => data.submitReimbursement({ yearId: e.year_id, parentExpenseId: e.id, categoryId: e.category_id, vendorId: e.vendor_id, description: e.description, billAmount: Number(e.bill_amount), claimAmount: a!, paidOn: today, createdFor: e.created_for && e.created_for !== s.session?.user.id ? e.created_for : null, proof: null, notes: note.trim() || undefined }), 'Instalment submitted');
+  return (
+    <ReasonlessModal title="Add reimbursement instalment" onClose={onClose}>
+      <p className="mb-3 text-sm text-muted">You can still claim {s.money.full(Math.max(left, 0))} on this bill.</p>
+      <div className="grid gap-3"><Field label="Amount for this instalment" error={over ? `More than the ${s.money.full(left)} still to claim` : undefined}><MoneyInput value={amount} onChange={(ev) => setAmount(ev.target.value)} /></Field>
+        <Field label="Note (optional)"><TextInput value={note} onChange={(ev) => setNote(ev.target.value)} /></Field></div>
+      <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={onClose}>Cancel</Button><Button disabled={a === null || over || act.isPending} onClick={() => act.mutate(undefined, { onSuccess: onClose })}>Submit instalment</Button></div>
+    </ReasonlessModal>
   );
 }
 

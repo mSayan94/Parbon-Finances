@@ -9,13 +9,13 @@ import { Card, Empty, Pill, SearchBox, Skeleton, StatusPill } from './ui';
 import { Button, Field, Modal, Select, TextArea, TextInput, useAction } from './form';
 
 /** Donor directory: search, edit, hide, and each donor's history across years. Contact details are visible only to people who can read donors. */
-export function DonorDirectory() {
+export function DonorDirectory({ adding, onAddDone }: { adding?: boolean; onAddDone?: () => void } = {}) {
   const s = useSession(); const donors = useLookup('donors'); const cats = useLookup('donorCategories'); const [q, setQ] = useState(''); const [edit, setEdit] = useState<Donor | 'new' | null>(null); const [hist, setHist] = useState<Donor | null>(null);
   const needle = q.trim().toLowerCase();
   const rows = donors.rows.filter((d) => !needle || [d.full_name, d.block, d.flat, d.phone, d.email].join(' ').toLowerCase().includes(needle));
   return (
     <>
-      <div className="mb-3 flex gap-2"><SearchBox value={q} onChange={setQ} placeholder="Search donors" />{s.can('donor.write') && <Button onClick={() => setEdit('new')}>New donor</Button>}</div>
+      <div className="mb-3 flex gap-2"><SearchBox value={q} onChange={setQ} placeholder="Search donors" /></div>
       {donors.loading ? <Skeleton className="h-40" /> : rows.length === 0 ? <Empty title="No donors found" /> : (
         <Card className="divide-y divide-line !p-0">{rows.map((d) => (
           <div key={d.id} className="flex items-center justify-between gap-3 p-4">
@@ -23,12 +23,12 @@ export function DonorDirectory() {
               <div className="truncate text-xs text-muted">{[d.block && `Block ${d.block}`, d.flat && `Flat ${d.flat}`, d.phone].filter(Boolean).join(' · ') || 'No details'}</div></button>
             <div className="flex items-center gap-2">{d.donor_category_id && <Pill>{cats.name(d.donor_category_id)}</Pill>}{s.can('donor.write') && <button className="text-sm font-semibold text-primary" onClick={() => setEdit(d)}>Edit</button>}</div>
           </div>))}</Card>)}
-      {edit && <DonorDialog donor={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+      {(edit || adding) && <DonorDialog donor={edit === 'new' || !edit ? null : edit} onClose={() => { setEdit(null); onAddDone?.(); }} />}
       {hist && <DonorHistory donor={hist} onClose={() => setHist(null)} />}
     </>
   );
 }
-function DonorDialog({ donor, onClose }: { donor: Donor | null; onClose: () => void }) {
+export function DonorDialog({ donor, onClose }: { donor: Donor | null; onClose: () => void }) {
   const cats = useLookup('donorCategories');
   const [f, setF] = useState({ full_name: donor?.full_name ?? '', block: donor?.block ?? '', flat: donor?.flat ?? '', phone: donor?.phone ?? '', email: donor?.email ?? '', cat: donor?.donor_category_id ?? '', active: donor?.is_active ?? true });
   const act = useAction(async () => { await data.saveDonor({ id: donor?.id, full_name: f.full_name.trim(), block: f.block || null, flat: f.flat || null, phone: f.phone || null, email: f.email || null, donor_category_id: f.cat || null, is_active: f.active }); }, 'Donor saved');
@@ -62,18 +62,27 @@ function DonorHistory({ donor, onClose }: { donor: Donor; onClose: () => void })
 }
 
 type Entity = 'vendor' | 'sponsor';
-/** Vendors and sponsors: list, add, edit, hide. */
-export function EntityManager({ kind, onClose }: { kind: Entity; onClose: () => void }) {
-  const vendors = useLookup('vendors'); const sponsors = useLookup('sponsors'); const [edit, setEdit] = useState<Vendor | Sponsor | 'new' | null>(null);
+/** Vendors and sponsors, as a list inside a page: add (from outside, with `adding`), edit, hide. */
+export function EntityList({ kind, adding, onAddDone }: { kind: Entity; adding?: boolean; onAddDone?: () => void }) {
+  const vendors = useLookup('vendors'); const sponsors = useLookup('sponsors'); const [edit, setEdit] = useState<Vendor | Sponsor | null>(null);
   const rows = (kind === 'vendor' ? vendors.rows : sponsors.rows) as unknown as (Vendor & Sponsor)[];
-  const title = kind === 'vendor' ? 'Vendors' : 'Sponsors'; const sorted = useMemo(() => [...rows].sort((a, b) => a.name.localeCompare(b.name)), [rows]);
+  const sorted = useMemo(() => [...rows].sort((a, b) => a.name.localeCompare(b.name)), [rows]);
   return (
-    <Modal title={title} onClose={onClose} wide>
-      <div className="mb-3 flex justify-end"><Button onClick={() => setEdit('new')}>Add</Button></div>
+    <>
       {sorted.length === 0 ? <p className="text-sm text-muted">None yet.</p> : <ul className="divide-y divide-line">{sorted.map((r) => (
         <li key={r.id} className="flex items-center justify-between py-2.5"><div className="min-w-0"><div className={`truncate font-medium ${r.is_active ? '' : 'text-muted line-through'}`}>{r.name}</div><div className="truncate text-xs text-muted">{[r.contact_name, r.phone, r.email].filter(Boolean).join(' · ')}</div></div>
           <button className="text-sm font-semibold text-primary" onClick={() => setEdit(r)}>Edit</button></li>))}</ul>}
-      {edit && <EntityDialog kind={kind} row={edit === 'new' ? null : (edit as Vendor & Sponsor)} onClose={() => setEdit(null)} />}
+      {(edit || adding) && <EntityDialog kind={kind} row={edit as (Vendor & Sponsor) | null} onClose={() => { setEdit(null); onAddDone?.(); }} />}
+    </>
+  );
+}
+/** Vendors and sponsors in a pop-up: list, add, edit, hide. */
+export function EntityManager({ kind, onClose, startAdd }: { kind: Entity; onClose: () => void; startAdd?: boolean }) {
+  const [adding, setAdding] = useState(!!startAdd);
+  return (
+    <Modal title={kind === 'vendor' ? 'Vendors' : 'Sponsors'} onClose={onClose} wide>
+      <div className="mb-3 flex justify-end"><Button onClick={() => setAdding(true)}>Add</Button></div>
+      <EntityList kind={kind} adding={adding} onAddDone={() => setAdding(false)} />
     </Modal>
   );
 }
