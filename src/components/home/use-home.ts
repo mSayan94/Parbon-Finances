@@ -71,7 +71,6 @@ export function useHome(active = true) {
     const fl = flags.data ?? [];
     const flagKinds = new Map<string, number>(); fl.forEach((x) => flagKinds.set(x.flag, (flagKinds.get(x.flag) ?? 0) + 1));
     flagKinds.forEach((n, k) => alerts.push({ id: `flag-${k}`, tone: 'warn', text: `${n} expense${n > 1 ? 's' : ''}: ${k.replace(/_/g, ' ')}.`, href: '/expenses/' }));
-    if ((unrec.data ?? []).length > 0) alerts.push({ id: 'unrec', tone: 'info', text: `${(unrec.data ?? []).length} ledger entries are not matched to a bank statement.`, href: '/money/?tab=bank' });
     const cur = (yoy.data ?? []).find((r) => r.year_id === y);
     const prevRows = (yoy.data ?? []).filter((r) => cur && r.start_date < cur.start_date).sort((a, b) => b.start_date.localeCompare(a.start_date));
     const prev = prevRows[0];
@@ -83,8 +82,6 @@ export function useHome(active = true) {
     if (pays.length) attention.push({ id: 'pay', tone: 'warn', text: `${pays.length} bill${pays.length > 1 ? 's' : ''} still to pay`, amount: due, href: '/expenses/' });
     const mr = missing.data ?? [];
     if (mr.length) attention.push({ id: 'mr', tone: 'bad', text: `${mr.length} payment${mr.length > 1 ? 's' : ''} without a bill`, amount: mr.reduce((a, r) => a + Number(r.paid), 0), href: '/expenses/' });
-    if (open.length) attention.push({ id: 'adv', tone: 'info', text: `${open.length} advance${open.length > 1 ? 's' : ''} not settled`, amount: open.reduce((a, r) => a + Number(r.remaining), 0), href: '/money/?tab=advances' });
-    if ((unrec.data ?? []).length) attention.push({ id: 'rec', tone: 'info', text: `${(unrec.data ?? []).length} entries to reconcile`, href: '/money/?tab=bank' });
     if (pledgeDue + sponsorDue > 0) attention.push({ id: 'out', tone: 'info', text: 'Promised money still to collect', amount: pledgeDue + sponsorDue, href: '/receipts/?tab=promises' });
 
     // One feed: money in, money out, and moves between accounts (a move is never income or spending).

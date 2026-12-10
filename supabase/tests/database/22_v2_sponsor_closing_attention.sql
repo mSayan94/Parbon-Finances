@@ -11,8 +11,11 @@ select t.as_user(:'vol1');
 insert into public.sponsors (name, contact_name) values ('Direct Sweets', 'D. Owner');
 select t.as_owner();
 select id as sp1 from public.sponsors where name = 'Direct Sweets' \gset
+select t.as_owner();
+insert into public.events (year_id, name) values (:'y', 'Test event 22');
+select id as tev from public.events where name = 'Test event 22' \gset
 select t.as_user(:'vol1');
-select public.create_sponsorship(:'y', :'sp1', 10000) as s1 \gset
+select public.create_sponsorship(:'y', :'sp1', 10000, null, :'tev') as s1 \gset
 select public.record_vendor_sponsorship(:'s1', 4000, date '2026-03-05', :'v1', null, 'TXN-1', 'paid the tent vendor') as svp1 \gset
 select t.throws(format($$select public.record_vendor_sponsorship(%L, 100, date '2026-03-05', %L, null, null, null, gen_random_uuid())$$, :'s1', :'v1'), 'only the Treasurer', 'a volunteer cannot link an expense');
 select t.as_owner();

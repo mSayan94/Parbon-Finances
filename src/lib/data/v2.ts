@@ -33,9 +33,13 @@ export const v2 = {
   async finaliseEvent(eventId: string, reason?: string) { ok(await supabase.rpc('finalise_event', { p_event_id: eventId, p_reason: reason ?? null })); },
   async notificationPrefs(): Promise<NotificationPref[]> { return ok(await supabase.from('notification_preferences').select('kind,enabled')) as NotificationPref[]; },
   async setNotificationPref(kind: string, enabled: boolean) { ok(await supabase.rpc('set_notification_preference', { p_kind: kind, p_enabled: enabled })); },
-  async recordVendorSponsorship(a: { sponsorshipId: string; amount: number; paidOn: string; vendorId?: string | null; vendorName?: string; txnRef?: string; notes?: string }) {
-    return ok(await supabase.rpc('record_vendor_sponsorship', { p_sponsorship_id: a.sponsorshipId, p_amount: a.amount, p_paid_on: a.paidOn, p_vendor_id: a.vendorId ?? null,
-      p_vendor_name: a.vendorName ?? null, p_txn_ref: a.txnRef ?? null, p_notes: a.notes ?? null })) as string;
+  /** How the vendor was paid, on an ordinary bill or reimbursement. */
+  async setExpensePaymentMode(expenseId: string, modeId: string) { ok(await supabase.rpc('set_expense_payment_mode', { p_expense_id: expenseId, p_mode_id: modeId })); },
+  /** A sponsor paid the vendor for a bill. One call: the sponsor's promise for the event (or a new one), the bill as approved and paid, and the sponsor-funded payment. Bank and cash do not move. */
+  async recordSponsorPaidExpense(a: { yearId: string; sponsorId: string; eventId: string; categoryId: string; vendorId: string; description: string; amount: number; paidOn: string; invoiceNo?: string; billDate?: string; txnRef?: string; unplannedReason?: string; billProof: unknown }) {
+    return ok(await supabase.rpc('record_sponsor_paid_expense', { p_year_id: a.yearId, p_sponsor_id: a.sponsorId, p_event_id: a.eventId, p_category_id: a.categoryId, p_vendor_id: a.vendorId, p_description: a.description,
+      p_amount: a.amount, p_paid_on: a.paidOn, p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null, p_txn_ref: a.txnRef || null, p_is_unplanned: !!a.unplannedReason, p_unplanned_reason: a.unplannedReason || null,
+      p_bill_proof: a.billProof })) as unknown as { expense_id: string; sponsorship_id: string; payment_id: string; new_promise: boolean };
   },
   // ---- donation validation and cash handover
   async pendingDonations(yearId: string) {
@@ -85,7 +89,7 @@ export const v2 = {
   async myAccessRequests() { return (ok(await supabase.rpc('my_access_requests')) ?? []) as { id: string; organisation_id: string; org_name: string; status: string; decision_reason: string | null; created_at: string }[]; },
   async requestAccess(orgId: string, fullName: string, note?: string) { return ok(await supabase.rpc('request_organisation_access', { p_org_id: orgId, p_full_name: fullName, p_note: note || null })) as string; },
   async saveExpenseCategory(a: { id?: string; name: string; active: boolean; sort: number }) { return ok(await supabase.rpc('save_expense_category', { p_id: a.id ?? null, p_name: a.name, p_is_active: a.active, p_sort_order: a.sort })) as string; },
-  async createCommitment(a: { yearId: string; donorId: string; committed: number; categoryId?: string | null; eventId?: string | null; purpose?: string; restricted?: boolean; restrictionNote?: string; solicitorName?: string }) {
+  async createCommitment(a: { yearId: string; donorId: string; committed: number; categoryId?: string | null; eventId: string; purpose?: string; restricted?: boolean; restrictionNote?: string; solicitorName?: string }) {
     return ok(await supabase.rpc('create_commitment', { p_year_id: a.yearId, p_donor_id: a.donorId, p_committed: a.committed, p_category_id: a.categoryId ?? null, p_event_id: a.eventId ?? null, p_purpose: a.purpose || null, p_is_restricted: !!a.restricted, p_restriction_note: a.restricted ? a.restrictionNote || null : null, p_solicitor_name: a.solicitorName?.trim() || null })) as string;
   },
   async overrideD2vAmount(id: string, amount: number, reason: string) { ok(await supabase.rpc('override_d2v_amount', { p_expense_id: id, p_new_amount: amount, p_reason: reason })); },

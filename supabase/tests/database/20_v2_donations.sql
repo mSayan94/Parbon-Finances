@@ -74,9 +74,12 @@ select t.lives(format($$select public.record_donation(%L,%L,500,%L,date '2026-03
 select t.as_owner();
 
 -- Several commitments for one donor and year.
+select t.as_owner();
+insert into public.events (year_id, name) values (:'y', 'Test event 20');
+select id as tev from public.events where name = 'Test event 20' \gset
 select t.as_user(:'vol1');
-select public.create_commitment(:'y', :'d_chitra', 3000, null, null, null, 'Bhog') as c1 \gset
-select public.create_commitment(:'y', :'d_chitra', 2000, null, null, null, 'Lighting') as c2 \gset
+select public.create_commitment(:'y', :'d_chitra', 3000, null, :'tev', null, 'Bhog') as c1 \gset
+select public.create_commitment(:'y', :'d_chitra', 2000, null, :'tev', null, 'Lighting') as c2 \gset
 select t.as_owner();
 select t.is((select count(*)::int from public.pledges where donor_id = :'d_chitra' and purpose in ('Bhog', 'Lighting')), 2, 'one donor can have two commitments');
 select t.is((select status from public.v_pledge_status where pledge_id = :'c1'), 'pending', 'each starts as pending collection');

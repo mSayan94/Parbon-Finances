@@ -35,8 +35,13 @@ export const receipts = {
   async setPledge(yearId: string, donorId: string, committed: number, categoryId?: string | null) {
     return ok(await supabase.rpc('set_pledge', { p_year_id: yearId, p_donor_id: donorId, p_committed: committed, p_category_id: categoryId || null })) as string;
   },
-  async createSponsorship(a: { yearId: string; sponsorId: string; committed: number; packageId?: string | null; eventId?: string | null; benefits?: string }) {
+  async createSponsorship(a: { yearId: string; sponsorId: string; committed: number; packageId?: string | null; eventId: string; benefits?: string }) {
     return ok(await supabase.rpc('create_sponsorship', { p_year_id: a.yearId, p_sponsor_id: a.sponsorId, p_committed: a.committed, p_package_id: a.packageId || null, p_event_id: a.eventId || null, p_benefits: a.benefits || null })) as string;
+  },
+  /** Money from a sponsor for an event: reduces the open promise for that event, or records the amount as a new promise and pays it in full. */
+  async receiveFromSponsor(a: { yearId: string; sponsorId: string; eventId: string; amount: number; modeId: string; receivedOn: string; txnRef?: string; notes?: string; proof: Proof | null }) {
+    return ok(await supabase.rpc('receive_from_sponsor', { p_year_id: a.yearId, p_sponsor_id: a.sponsorId, p_event_id: a.eventId, p_amount: a.amount, p_mode_id: a.modeId, p_received_on: a.receivedOn,
+      p_txn_ref: a.txnRef || null, p_notes: a.notes || null, p_proof: a.proof })) as unknown as { sponsorship_id: string; payment_id: string; new_promise: boolean };
   },
   async recordSponsorPayment(a: { sponsorshipId: string; amount: number; modeId: string; receivedOn: string; txnRef?: string; notes?: string; proof: Proof | null }) {
     return ok(await supabase.rpc('record_sponsorship_payment', { p_sponsorship_id: a.sponsorshipId, p_amount: a.amount, p_mode_id: a.modeId, p_received_on: a.receivedOn,

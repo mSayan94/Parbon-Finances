@@ -17,11 +17,11 @@ import { HeaderArt } from './header-art';
 import { FinanceProvider, useFinance } from './finance';
 import { ThemePicker, ThemeToggle } from './theme-toggle';
 import { ViewAsBanner } from './view-as';
-import { QuickLog, type LogType } from './quick-log';
+import { QuickLog, type LogPreset, type LogType } from './quick-log';
 import { Guide } from './guide';
 import { NAV } from './nav';
 
-interface ShellApi { openLog: (type?: LogType) => void; openGuide: () => void; openMenu: () => void }
+interface ShellApi { openLog: (type?: LogType, preset?: LogPreset) => void; openGuide: () => void; openMenu: () => void }
 const Ctx = createContext<ShellApi>({ openLog: () => {}, openGuide: () => {}, openMenu: () => {} });
 export const useShell = () => useContext(Ctx);
 
@@ -218,8 +218,8 @@ function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 
 export function Shell({ children }: { children: ReactNode }) {
   const s = useSession(); const path = usePathname(); const phone = usePhoneFrame();
-  const [sheet, setSheet] = useState<null | 'log' | 'guide' | 'menu'>(null); const [logType, setLogType] = useState<LogType | undefined>();
-  const api = useMemo<ShellApi>(() => ({ openLog: (ty) => { setLogType(ty); setSheet('log'); }, openGuide: () => setSheet('guide'), openMenu: () => setSheet('menu') }), []);
+  const [sheet, setSheet] = useState<null | 'log' | 'guide' | 'menu'>(null); const [logType, setLogType] = useState<LogType | undefined>(); const [logPreset, setLogPreset] = useState<LogPreset | undefined>();
+  const api = useMemo<ShellApi>(() => ({ openLog: (ty, preset) => { setLogType(ty); setLogPreset(preset); setSheet('log'); }, openGuide: () => setSheet('guide'), openMenu: () => setSheet('menu') }), []);
   const isTab = TABS.some((x) => onTab(path, x.href));
   return (
     <Ctx.Provider value={api}>
@@ -237,7 +237,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <main key={path} className="route-in relative min-w-0 flex-1 px-4 py-5 pb-44 sm:px-7 lg:px-12 lg:pb-24 2xl:px-16">{children}</main>
             </div>
             <div className={clsx(phone ? 'contents' : 'lg:hidden')}><BottomNav phone={phone} api={api} /></div>
-            <QuickLog open={sheet === 'log'} initial={logType} onClose={() => setSheet(null)} />
+            <QuickLog open={sheet === 'log'} initial={logType} preset={logPreset} onClose={() => setSheet(null)} />
             <Guide open={sheet === 'guide'} onClose={() => setSheet(null)} />
             <MenuSheet open={sheet === 'menu'} onClose={() => setSheet(null)} />
           </div>

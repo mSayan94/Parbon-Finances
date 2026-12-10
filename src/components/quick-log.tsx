@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { data } from '@/lib/data';
 import { uploadProof } from '@/lib/data/proof';
@@ -12,15 +12,17 @@ import { emptyProof, ProofPicker, type ProofChoice } from './proof';
 import { useToast } from './form';
 
 export type LogType = 'receive' | 'expense' | 'pledge';
+/** Fills the sheet in when it is opened from a list: who the money is from, and which sponsor, donor or event. */
+export interface LogPreset { bySponsor?: boolean; who?: 'donor' | 'sponsor'; donorId?: string; sponsorId?: string; eventId?: string }
 
 /** The guided entry sheet. Every list in it comes from the database; saving goes through the same functions as the full forms. */
-export function QuickLog(p: { open: boolean; initial?: LogType; onClose: () => void }) {
+export function QuickLog(p: { open: boolean; initial?: LogType; preset?: LogPreset; onClose: () => void }) {
   // Nothing is fetched until the sheet is first opened, so ordinary screens stay light.
   const [seen, setSeen] = useState(false); useEffect(() => { if (p.open) setSeen(true); }, [p.open]);
   return seen ? <QuickLogSheet {...p} /> : null;
 }
 
-function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: LogType; onClose: () => void }) {
+function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; initial?: LogType; preset?: LogPreset; onClose: () => void }) {
   const s = useSession(); const m = s.money; const persona = usePersona(); const toast = useToast(); const qc = useQueryClient(); const today = useToday();
   const contrib = persona === 'contributor';
   // Direct vendor payment is open to anyone holding the permission. A volunteer's expense always names the vendor; the Treasurer reimburses a volunteer unless the switch says the vendor was paid directly. A volunteer never pays another volunteer.
@@ -35,10 +37,12 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
 
   const modes = useLookup('modes'); const accounts = useLookup('accounts'); const cats = useLookup('expenseCategories'); const vendors = useLookup('vendors');
   const events = useLookup('events'); const donors = useLookup('donors'); const sponsors = useLookup('sponsors'); const kinds = useLookup('proofKinds'); const rules = useProofRules();
-  const blank = { amount: '', title: '', vendor: '', newVendor: '', invoice: '', event: '', category: '', unplanned: false, reason: '', donor: '', sponsor: '', mode: '', txn: '', who: 'donor' as 'donor' | 'sponsor', restricted: false, restrictionNote: '', solicitor: '', d2v: false, payee: '' };
+  const blank = { amount: '', title: '', billDate: '', vendor: '', newVendor: '', invoice: '', event: '', category: '', unplanned: false, reason: '', donor: '', sponsor: '', mode: '', txn: '', who: 'donor' as 'donor' | 'sponsor', restricted: false, restrictionNote: '', solicitor: '', d2v: false, payee: '', newSponsor: '', rdate: '', donorCat: '', bySponsor: false };
   const [f, setF] = useState(blank); const [proof, setProof] = useState<ProofChoice>(emptyProof); const [err, setErr] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) => setF((x) => ({ ...x, [k]: v }));
   useEffect(() => { if (!open) { const t = setTimeout(() => { setF(blank); setProof(emptyProof); setErr({}); setBusy(false); }, 300); return () => clearTimeout(t); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
+
+  useEffect(() => { if (open && preset) setF((x) => ({ ...x, bySponsor: preset.bySponsor ?? x.bySponsor, who: preset.who ?? x.who, donor: preset.donorId ?? x.donor, sponsor: preset.sponsorId ?? x.sponsor, event: preset.eventId ?? x.event })); }, [open, preset]);
 
   const step = typeof s.settings['quicklog.step'] === 'number' ? (s.settings['quicklog.step'] as number) : null;
   const chips = Array.isArray(s.settings['quicklog.chips']) ? (s.settings['quicklog.chips'] as number[]) : [];
@@ -47,7 +51,36 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
   const mode = modes.byId.get(f.mode || (modes.rows.find((x) => x.is_active)?.id ?? ''));
   const modeId = f.mode || mode?.id || '';
   const account = accounts.name(mode?.default_account_id);
-  const yearEvents = events.rows.filter((e) => e.year_id === s.year?.id);
+  const yearEvents = events.rows.filter((e) => e.year_id === s.year?.id && e.status !== 'closed');
+  const needsEvent = (type === 'receive' && f.who === 'sponsor') || type === 'pledge' || (type === 'expense' && f.bySponsor);
+  // A promise is always against an event. When there is only one open event it is chosen for you.
+  useEffect(() => { if (open && needsEvent && !f.event && yearEvents.length === 1) setF((x) => ({ ...x, event: yearEvents[0]?.id ?? '' })); }, [open, needsEvent, f.event, yearEvents.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cats2 = useLookup('donorCategories');
+  const canSponsor = s.can('sponsorship.record');
+  // A bill a sponsor paid straight to the vendor is an ordinary bill for approval; the sponsor's payment is recorded on it.
+  const reimb = isTreasurer && !f.d2v && !f.bySponsor;
+  const spStatus = useQuery({ queryKey: ['spstatus', s.org?.id, s.year?.id], queryFn: () => data.sponsorshipStatus(s.year!.id), enabled: open && !!s.year && ((type === 'receive' && f.who === 'sponsor') || (type === 'expense' && f.bySponsor)) });
+  const pledgeRows = useQuery({ queryKey: ['pledges', s.org?.id, s.year?.id], queryFn: () => data.pledges(s.year!.id), enabled: open && !!s.year && type === 'receive' && f.who === 'donor' && !!f.donor });
+  const donorDue = (pledgeRows.data ?? []).filter((p) => p.donor_id === f.donor).reduce((a, p) => ({ promised: a.promised + Number(p.committed_amount), received: a.received + Number(p.received), due: a.due + Math.max(Number(p.balance_due), 0) }), { promised: 0, received: 0, due: 0 });
+  const hasDonorPromise = (pledgeRows.data ?? []).some((p) => p.donor_id === f.donor);
+  const openPromise = (spStatus.data ?? []).filter((x) => x.sponsor_id === f.sponsor && x.event_id === f.event && Number(x.outstanding) > 0 && x.status !== 'cancelled')[0];
+  const activeSponsors = sponsors.rows.filter((d) => d.is_active);
+  const typingSponsor = !!f.newSponsor || activeSponsors.length === 0;
+  /** The sponsor chosen from the list, or one added from the typed name (an existing name is reused, not duplicated). */
+  const resolveSponsor = async () => {
+    if (f.sponsor && !f.newSponsor) return f.sponsor;
+    const name = f.newSponsor.trim(); const same = sponsors.rows.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());
+    if (same) return same.id;
+    const v = await data.saveSponsor({ name }); void qc.invalidateQueries({ queryKey: ['lookup'] }); return v!.id;
+  };
+  const billDate = f.billDate || today;
+  const [dups, setDups] = useState<{ doc_no: string; bill_date: string; status: string }[]>([]);
+  useEffect(() => {
+    const a = parseAmount(f.amount); const v = f.vendor;
+    if (type !== 'expense' || !v || a === null) { setDups([]); return; }
+    const tm = setTimeout(() => { data.findDuplicates(v, a, billDate, f.invoice).then(setDups).catch(() => setDups([])); }, 400);
+    return () => clearTimeout(tm);
+  }, [type, f.vendor, f.amount, f.invoice, billDate]);
   const kindId = proof.kindId || kinds.rows.find((k) => k.is_active)?.id || '';
 
   const fail = (e: Record<string, string>) => { setErr(e); return Object.keys(e).length > 0; };
@@ -57,38 +90,62 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
     setBusy(true);
     try {
       if (type === 'expense') {
-        const toVendor = !isTreasurer || f.d2v; if (!f.title.trim()) e.title = 'Say what it is for'; if (toVendor && !f.vendor && !f.newVendor.trim()) e.vendor = 'Choose or add a vendor'; if (!toVendor && !f.payee) e.payee = 'Choose who is being reimbursed'; if (f.d2v && !f.mode && !modeId) e.mode = 'Choose how it was paid'; if (!f.category) e.category = 'Choose a category';
+        const toVendor = !isTreasurer || f.d2v || f.bySponsor; if (f.bySponsor) { if (typingSponsor ? !f.newSponsor.trim() : !f.sponsor) e.sponsor = 'Choose a sponsor, or type the name of a new one'; if (!f.event) e.event = 'Choose the event this is for'; } if (!f.title.trim()) e.title = 'Say what it is for'; if (toVendor && !f.vendor && !f.newVendor.trim()) e.vendor = 'Choose or add a vendor'; if (!toVendor && !f.payee) e.payee = 'Choose who is being reimbursed'; if (f.d2v && !f.mode) e.mode = 'Choose the payment mode'; if (!f.category) e.category = 'Choose a category';
         if (!f.invoice.trim()) e.invoice = 'Enter the bill number'; if (f.unplanned && !f.reason.trim()) e.reason = 'Say why it was not planned'; if (!proof.file) e.proof = 'Add the bill (photo or file)';
         if (fail(e)) { setBusy(false); return; }
         let vendorId: string | null = f.vendor;
-        if (isTreasurer && !f.d2v) vendorId = null;
+        if (reimb) vendorId = null;
         else if (!vendorId) { const v = await data.saveVendor({ name: f.newVendor.trim() }); vendorId = v!.id; void qc.invalidateQueries({ queryKey: ['lookup'] }); }
         const up = await uploadProof(proof.file!, kindId, s.session!.user.id, rules);
-        if (isTreasurer || f.d2v) {
-          const common = { yearId: s.year!.id, categoryId: f.category, description: f.title.trim(), invoiceNo: f.invoice.trim(), billDate: today, eventId: f.event || null, unplannedReason: f.unplanned ? f.reason.trim() : undefined };
-          if (f.d2v) await data.recordD2v({ ...common, vendorId: vendorId!, billAmount: amount!, payAmount: amount!, modeId, paidOn: today, billProof: up, paymentProof: up });
-          else await data.submitReimbursement({ ...common, vendorId: null, createdFor: f.payee === s.session!.user.id ? null : f.payee, billAmount: amount!, claimAmount: amount!, paidOn: today, proof: up });
+        if (!f.bySponsor && (isTreasurer || f.d2v)) {
+          const common = { yearId: s.year!.id, categoryId: f.category, description: f.title.trim(), invoiceNo: f.invoice.trim(), billDate, eventId: f.event || null, unplannedReason: f.unplanned ? f.reason.trim() : undefined };
+          if (f.d2v) await data.recordD2v({ ...common, vendorId: vendorId!, billAmount: amount!, payAmount: amount!, modeId: f.mode, paidOn: today, billProof: up, paymentProof: up });
+          else { const r = await data.submitReimbursement({ ...common, vendorId: null, createdFor: f.payee === s.session!.user.id ? null : f.payee, billAmount: amount!, claimAmount: amount!, paidOn: today, proof: up }) as { expense_id?: string } | null; if (f.mode && r?.expense_id) await data.setExpensePaymentMode(r.expense_id, f.mode); }
           toast(`${m.full(amount)} ${f.d2v ? 'paid to the vendor, waiting for verification' : 'reimbursement submitted'}`, 'good'); void qc.invalidateQueries(); onClose(); return;
         }
-        const id = await data.submitExpense({ yearId: s.year!.id, categoryId: f.category, vendorId: vendorId!, description: f.title.trim(), amount: amount!, invoiceNo: f.invoice.trim(), billDate: today });
+        if (f.bySponsor) {
+          const r = await data.recordSponsorPaidExpense({ yearId: s.year!.id, sponsorId: await resolveSponsor(), eventId: f.event, categoryId: f.category, vendorId: vendorId!, description: f.title.trim(), amount: amount!, paidOn: billDate, invoiceNo: f.invoice.trim(), billDate, unplannedReason: f.unplanned ? f.reason.trim() : undefined, billProof: up });
+          toast(`${m.full(amount)} recorded as paid by the sponsor${r.new_promise ? ', and as their promise' : ', deducted from their promise'}`, 'good'); void qc.invalidateQueries(); onClose(); return;
+        }
+        const id = await data.submitExpense({ yearId: s.year!.id, categoryId: f.category, vendorId: vendorId!, description: f.title.trim(), amount: amount!, invoiceNo: f.invoice.trim(), billDate });
         await data.attachProof({ kindId, path: up.storage_path, fileName: up.file_name, mime: up.mime, size: up.size_bytes, sha: up.sha256, expenseId: id });
+        if (f.mode) await data.setExpensePaymentMode(id, f.mode);
         await data.classify({ expenseId: id, planned: !f.unplanned, reason: f.unplanned ? f.reason.trim() : undefined, eventId: f.event || undefined, emergency: false });
         toast(`${m.full(amount)} expense submitted`, 'good', { undo: async () => { try { await data.cancel(id, 'Undone straight after submitting'); toast('Expense cancelled'); void qc.invalidateQueries(); } catch (x) { toast(x instanceof Error ? x.message : 'Could not undo', 'bad'); } } });
       } else if (type === 'receive') {
-        if (!f.donor) e.donor = 'Choose a donor'; if (!modeId) e.mode = 'Choose how it was paid'; if (mode?.requires_txn_ref && !f.txn.trim()) e.txn = 'This payment type needs a reference'; if (!proof.file) e.proof = 'Add the proof (photo or file)';
+        if (f.who === 'sponsor') { if (typingSponsor ? !f.newSponsor.trim() : !f.sponsor) e.sponsor = 'Choose a sponsor, or type the name of a new one'; if (!f.event) e.event = 'Choose the event this is for'; } else if (!f.donor) e.donor = 'Choose a donor';
+        if (!modeId) e.mode = 'Choose how it was paid'; if (mode?.requires_txn_ref && !f.txn.trim()) e.txn = 'This payment type needs a reference'; if (!proof.file) e.proof = 'Add the proof (photo or file)';
         if (fail(e)) { setBusy(false); return; }
-        const up = await uploadProof(proof.file!, kindId, s.session!.user.id, rules);
-        const id = await data.recordDonation({ yearId: s.year!.id, donorId: f.donor, amount: amount!, modeId, receivedOn: today, txnRef: f.txn, notes: f.title, proof: up });
-        toast(`${m.full(amount)} received`, 'good', s.can('donation.void') ? { undo: async () => { try { await data.voidDonation(id, 'Undone straight after recording'); toast('Donation voided'); void qc.invalidateQueries(); } catch (x) { toast(x instanceof Error ? x.message : 'Could not undo', 'bad'); } } } : undefined);
+        const up = await uploadProof(proof.file!, kindId, s.session!.user.id, rules); const on = f.rdate || today;
+        if (f.who === 'sponsor') {
+          const sid = await resolveSponsor();
+          const r = await data.receiveFromSponsor({ yearId: s.year!.id, sponsorId: sid, eventId: f.event, amount: amount!, modeId, receivedOn: on, txnRef: f.txn, notes: f.title, proof: up });
+          toast(`${m.full(amount)} received${r.new_promise ? ', recorded as the promise and paid in full' : ', deducted from the promise'}`, 'good');
+        } else {
+          const id = await data.recordDonation({ yearId: s.year!.id, donorId: f.donor, amount: amount!, modeId, receivedOn: on, txnRef: f.txn, categoryId: f.donorCat || null, notes: f.title, proof: up });
+          toast(`${m.full(amount)} received`, 'good', s.can('donation.void') ? { undo: async () => { try { await data.voidDonation(id, 'Undone straight after recording'); toast('Donation voided'); void qc.invalidateQueries(); } catch (x) { toast(x instanceof Error ? x.message : 'Could not undo', 'bad'); } } } : undefined);
+        }
       } else {
-        if (f.who === 'donor' && f.restricted && !f.restrictionNote.trim()) e.restrictionNote = 'Say what the money is restricted to'; if (f.who === 'donor' && !f.donor) e.donor = 'Choose a donor'; if (f.who === 'sponsor' && !f.sponsor) e.sponsor = 'Choose a sponsor';
+        if (!f.event) e.event = 'Choose the event this promise is for';
+        if (f.who === 'donor' && f.restricted && !f.restrictionNote.trim()) e.restrictionNote = 'Say what the money is restricted to'; if (f.who === 'donor' && !f.donor) e.donor = 'Choose a donor'; if (f.who === 'sponsor' && (typingSponsor ? !f.newSponsor.trim() : !f.sponsor)) e.sponsor = 'Choose a sponsor, or type the name of a new one';
         if (fail(e)) { setBusy(false); return; }
-        if (f.who === 'donor' && (f.restricted || f.solicitor.trim())) await data.createCommitment({ yearId: s.year!.id, donorId: f.donor, committed: amount!, restricted: f.restricted, restrictionNote: f.restrictionNote.trim(), solicitorName: f.solicitor }); else if (f.who === 'donor') await data.setPledge(s.year!.id, f.donor, amount!); else await data.createSponsorship({ yearId: s.year!.id, sponsorId: f.sponsor, committed: amount!, eventId: f.event || null });
+        if (f.who === 'donor') await data.createCommitment({ yearId: s.year!.id, donorId: f.donor, committed: amount!, eventId: f.event, restricted: f.restricted, restrictionNote: f.restrictionNote.trim(), solicitorName: f.solicitor }); else await data.createSponsorship({ yearId: s.year!.id, sponsorId: await resolveSponsor(), committed: amount!, eventId: f.event });
         toast(`${m.full(amount)} promised`);
       }
       void qc.invalidateQueries(); onClose();
     } catch (x) { toast(x instanceof Error ? x.message : 'Something went wrong', 'bad'); setBusy(false); }
   };
+
+  const sponsorPicker = <>
+    {typingSponsor
+      ? <OField label="New sponsor name" required value={f.newSponsor} onChange={(v) => { set('newSponsor', v); set('sponsor', ''); }} error={err.sponsor} />
+      : <OSelect label="Sponsor" required placeholder="Choose a sponsor" value={f.sponsor} onChange={(v) => set('sponsor', v)} error={err.sponsor} options={activeSponsors.map((d) => ({ value: d.id, label: d.name }))} />}
+    {activeSponsors.length > 0 && <button type="button" className="-mt-2 justify-self-start text-xs font-semibold text-primary" onClick={() => { if (f.newSponsor) set('newSponsor', ''); else { set('newSponsor', ' '); set('sponsor', ''); } }}>{f.newSponsor ? 'Choose a sponsor from the list' : 'Sponsor not in the list? Add one'}</button>}
+  </>;
+  const eventPicker = <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Event <span className="text-bad">*</span></span>
+    <div className="flex flex-wrap gap-1.5">{yearEvents.map((e) => <Chip key={e.id} on={f.event === e.id} onClick={() => set('event', e.id)}>{e.name}</Chip>)}</div>
+    {yearEvents.length === 0 && <p className="text-xs text-muted">There is no open event. Ask the Treasurer to add one first.</p>}
+    {err.event && <p role="alert" className="text-xs text-bad">{err.event}</p>}</div>;
 
   const caption = type === 'expense' ? 'Bill amount' : type === 'receive' ? 'Amount received' : 'Amount promised';
   return (
@@ -115,13 +172,21 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
 
           {type === 'expense' && <>
             <OField label="What is it for?" required value={f.title} onChange={(v) => set('title', v)} error={err.title} />
-            {canD2v && <div className="flex items-center justify-between gap-3 rounded-2xl bg-alt p-3"><span className="text-sm font-medium">Paid directly to the vendor/external payee/third party payee</span><Switch checked={f.d2v} onChange={(v) => set('d2v', v)} label="Paid directly to the vendor/external payee/third party payee" /></div>}
-            {isTreasurer && !f.d2v ? <OSelect label="Reimburse to" required placeholder="Choose a volunteer" value={f.payee} onChange={(v) => set('payee', v)} error={err.payee} options={people.rows.map((p) => ({ value: p.id, label: p.full_name }))} />
+            {canD2v && <div className="flex items-center justify-between gap-3 rounded-2xl bg-alt p-3"><span className="text-sm font-medium">Paid directly to the vendor/external payee/third party payee</span><Switch checked={f.d2v} onChange={(v) => { set('d2v', v); if (v) set('bySponsor', false); }} label="Paid directly to the vendor/external payee/third party payee" /></div>}
+            {canSponsor && <div className="flex items-center justify-between gap-3 rounded-2xl bg-alt p-3"><span className="text-sm font-medium">A sponsor paid the vendor directly</span><Switch checked={f.bySponsor} onChange={(v) => { set('bySponsor', v); if (v) set('d2v', false); }} label="A sponsor paid the vendor directly" /></div>}
+            {f.bySponsor && <>{sponsorPicker}{eventPicker}
+              {f.sponsor && !f.newSponsor && f.event && (openPromise
+                ? <p className="rounded-2xl bg-alt p-3 text-sm">Promised {m.full(openPromise.committed_amount)} · received {m.full(openPromise.received)} · <strong>outstanding {m.full(openPromise.outstanding)}</strong>. This bill is deducted from it. It is approved at once, and no money passes through our bank or cash.</p>
+                : <p className="rounded-2xl bg-alt p-3 text-xs text-muted">No open promise for this event. The bill amount is recorded as the sponsor's promise and counted as paid. The bill is approved at once, and no money passes through our bank or cash.</p>)}</>}
+            {reimb ? <OSelect label="Reimburse to" required placeholder="Choose a volunteer" value={f.payee} onChange={(v) => set('payee', v)} error={err.payee} options={people.rows.map((p) => ({ value: p.id, label: p.full_name }))} />
               : f.newVendor || !vendors.rows.some((v) => v.is_active) ? <OField label="New vendor/payee name" required value={f.newVendor} onChange={(v) => { set('newVendor', v); set('vendor', ''); }} error={err.vendor} />
               : <OSelect label="Vendor or shop" required placeholder="Choose" value={f.vendor} onChange={(v) => set('vendor', v)} error={err.vendor} options={vendors.rows.filter((v) => v.is_active).map((v) => ({ value: v.id, label: v.name }))} />}
-            {s.can('vendor.write') && !(isTreasurer && !f.d2v) && <button type="button" className="-mt-2 justify-self-start text-xs font-semibold text-primary" onClick={() => { if (f.newVendor) set('newVendor', ''); else { set('newVendor', ' '); set('vendor', ''); } }}>{f.newVendor ? 'Choose an existing vendor/payee' : 'Add Vendor/Payee'}</button>}
+            {s.can('vendor.write') && !reimb && <button type="button" className="-mt-2 justify-self-start text-xs font-semibold text-primary" onClick={() => { if (f.newVendor) set('newVendor', ''); else { set('newVendor', ' '); set('vendor', ''); } }}>{f.newVendor ? 'Choose an existing vendor/payee' : 'Add Vendor/Payee'}</button>}
+            {!f.bySponsor && <OSelect label="Payment mode" required={f.d2v} placeholder={f.d2v ? 'Choose' : 'Not chosen'} value={f.mode} onChange={(v) => set('mode', v)} error={err.mode} options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} />}
             <OField label="Bill or invoice number" required value={f.invoice} onChange={(v) => set('invoice', v)} error={err.invoice} />
-            {yearEvents.length > 0 && <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Event</span><div className="flex flex-wrap gap-1.5"><Chip on={f.event === ''} onClick={() => set('event', '')}>None</Chip>{yearEvents.map((e) => <Chip key={e.id} on={f.event === e.id} onClick={() => set('event', e.id)}>{e.name}</Chip>)}</div></div>}
+            <OField label="Bill date" type="date" value={billDate} onChange={(v) => set('billDate', v)} />
+            {dups.length > 0 && <div role="alert" className="rounded-2xl bg-warnbg p-3 text-sm text-warn">Possible duplicate of {dups.map((d) => `${d.doc_no} (${d.bill_date})`).join(', ')}. You can still submit; it will be flagged.</div>}
+            {!f.bySponsor && yearEvents.length > 0 && <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Event</span><div className="flex flex-wrap gap-1.5"><Chip on={f.event === ''} onClick={() => set('event', '')}>None</Chip>{yearEvents.map((e) => <Chip key={e.id} on={f.event === e.id} onClick={() => set('event', e.id)}>{e.name}</Chip>)}</div></div>}
             <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Category <span className="text-bad">*</span></span>
               <div className="flex flex-wrap gap-1.5">{cats.rows.filter((c) => c.is_active).map((c) => <Chip key={c.id} on={f.category === c.id} onClick={() => set('category', c.id)}>{c.name}</Chip>)}</div>
               {err.category && <p role="alert" className="text-xs text-bad">{err.category}</p>}</div>
@@ -135,20 +200,30 @@ function QuickLogSheet({ open, initial, onClose }: { open: boolean; initial?: Lo
           </>}
 
           {type === 'receive' && <>
-            <OSelect label="Donor" required placeholder="Choose a donor" value={f.donor} onChange={(v) => set('donor', v)} error={err.donor} options={donors.rows.filter((d) => d.is_active).map((d) => ({ value: d.id, label: d.full_name + (d.block || d.flat ? ` (${[d.block, d.flat].filter(Boolean).join('-')})` : '') }))} />
+            {canSponsor && <Segmented block label="Received from" value={f.who} onChange={(v) => { set('who', v); setErr({}); }} items={[{ id: 'donor', label: 'Donor' }, { id: 'sponsor', label: 'Sponsor' }]} />}
+            {f.who === 'donor' ? <>
+              <OSelect label="Donor" required placeholder="Choose a donor" value={f.donor} onChange={(v) => set('donor', v)} error={err.donor} options={donors.rows.filter((d) => d.is_active).map((d) => ({ value: d.id, label: d.full_name + (d.block || d.flat ? ` (${[d.block, d.flat].filter(Boolean).join('-')})` : '') }))} />
+              {f.donor && hasDonorPromise && <p className="rounded-2xl bg-alt p-3 text-sm">Promised {m.full(donorDue.promised)} · received {m.full(donorDue.received)} · <strong>still due {m.full(donorDue.due)}</strong></p>}
+            </> : <>{sponsorPicker}{eventPicker}
+              {f.sponsor && !f.newSponsor && f.event && (openPromise
+                ? <p className="rounded-2xl bg-alt p-3 text-sm">Promised {m.full(openPromise.committed_amount)} · received {m.full(openPromise.received)} · <strong>outstanding {m.full(openPromise.outstanding)}</strong>. This payment is deducted from it.</p>
+                : <p className="rounded-2xl bg-alt p-3 text-xs text-muted">No open promise for this event. The amount received is recorded as the promise and paid in full, so nothing is left outstanding.</p>)}
+              {(f.newSponsor || (typingSponsor && !f.sponsor)) && f.event && <p className="rounded-2xl bg-alt p-3 text-xs text-muted">A new sponsor has no promise yet. The amount received is recorded as the promise and paid in full, so nothing is left outstanding.</p>}</>}
             <OSelect label="Paid by" required value={modeId} onChange={(v) => set('mode', v)} error={err.mode} options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} />
             {account && <p className="-mt-2 flex items-center gap-1.5 px-1 text-xs text-muted"><Icon name="account_balance" size={16} />Goes into {account}</p>}
             <OField label={`Reference${mode?.requires_txn_ref ? '' : ' (optional)'}`} required={!!mode?.requires_txn_ref} value={f.txn} onChange={(v) => set('txn', v)} error={err.txn} />
+            <OField label="Date received" type="date" value={f.rdate || today} onChange={(v) => set('rdate', v)} />
+            {f.who === 'donor' && <OSelect label="Donor category (optional)" placeholder="Keep current" value={f.donorCat} onChange={(v) => set('donorCat', v)} options={cats2.rows.filter((c) => c.is_active).map((c) => ({ value: c.id, label: c.name }))} />}
             <OField label="Note (optional)" value={f.title} onChange={(v) => set('title', v)} />
             <div><ProofPicker value={proof} onChange={setProof} required label="Proof" />{err.proof && <p role="alert" className="mt-1 text-xs text-bad">{err.proof}</p>}</div>
           </>}
 
           {type === 'pledge' && <>
-            <Segmented block label="Who promised" value={f.who} onChange={(v) => set('who', v)} items={[{ id: 'donor', label: 'Donor' }, ...(s.can('sponsorship.record') ? [{ id: 'sponsor' as const, label: 'Sponsor' }] : [])]} />
+            <Segmented block label="Who promised" value={f.who} onChange={(v) => { set('who', v); setErr({}); }} items={[{ id: 'donor', label: 'Donor' }, ...(canSponsor ? [{ id: 'sponsor' as const, label: 'Sponsor' }] : [])]} />
             {f.who === 'donor'
               ? <OSelect label="Donor" required placeholder="Choose a donor" value={f.donor} onChange={(v) => set('donor', v)} error={err.donor} options={donors.rows.filter((d) => d.is_active).map((d) => ({ value: d.id, label: d.full_name }))} />
-              : <><OSelect label="Sponsor" required placeholder="Choose a sponsor" value={f.sponsor} onChange={(v) => set('sponsor', v)} error={err.sponsor} options={sponsors.rows.filter((d) => d.is_active).map((d) => ({ value: d.id, label: d.name }))} />
-                {yearEvents.length > 0 && <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Event</span><div className="flex flex-wrap gap-1.5"><Chip on={f.event === ''} onClick={() => set('event', '')}>None</Chip>{yearEvents.map((e) => <Chip key={e.id} on={f.event === e.id} onClick={() => set('event', e.id)}>{e.name}</Chip>)}</div></div>}</>}
+              : sponsorPicker}
+            {eventPicker}
             {f.who === 'donor' && <>
               <OField label="Collected by (optional)" value={f.solicitor} onChange={(v) => set('solicitor', v)} />
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-alt p-3"><span className="text-sm font-medium">Restricted to a purpose</span><Switch checked={f.restricted} onChange={(v) => set('restricted', v)} label="Restricted to a purpose" /></div>

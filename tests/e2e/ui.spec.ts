@@ -58,10 +58,10 @@ test('quick log: an expense uploads the bill, submits, attaches and classifies i
   await page.getByRole('button', { name: 'Undo' }).click(); await expect.poll(() => calls.some((c) => c.fn === 'cancel_expense')).toBe(true);
 });
 
-test('quick log: a promise needs no proof and is saved through set_pledge', async ({ page }) => {
+test('quick log: a promise needs no proof, is against the open event, and is saved through create_commitment', async ({ page }) => {
   const calls: Call[] = []; await mock(page, FULL, calls); await page.goto('/home/'); await page.getByRole('button', { name: 'Receive', exact: true }).click(); const dlg = page.getByRole('dialog');
   await dlg.getByRole('radio', { name: 'Pledge' }).click(); await dlg.getByLabel('Amount promised').fill('700'); await dlg.getByRole('button', { name: 'Donor' }).click(); await dlg.getByRole('option', { name: 'Donor One' }).click();
-  await dlg.getByRole('button', { name: 'Record promise' }).click(); await expect.poll(() => calls.find((c) => c.fn === 'set_pledge')?.body.p_committed).toBe(700);
+  await dlg.getByRole('button', { name: 'Record promise' }).click(); await expect.poll(() => calls.find((c) => c.fn === 'create_commitment')?.body.p_committed).toBe(700); expect(calls.find((c) => c.fn === 'create_commitment')?.body.p_event_id).toBe('ev1');
 });
 
 test('quick log sheet closes with Escape and the beginner guide shows the organisation\'s own figures', async ({ page }) => {

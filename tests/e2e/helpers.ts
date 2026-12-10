@@ -18,8 +18,9 @@ export const FIXTURE: Record<string, unknown> = {
   donors: [{ id: 'd1', full_name: 'Donor One', block: 'B', flat: '1', phone: null, email: null, donor_category_id: null, is_active: true }],
   donor_categories: [], proof_kinds: [{ id: 'k1', name: 'Screenshot', is_active: true, sort_order: 1 }],
   expense_categories: [{ id: 'c1', name: 'Category One', is_active: true, sort_order: 1 }], vendors: [{ id: 'v1', name: 'Vendor One', phone: null, is_active: true }],
-  events: [], funds: [], sponsors: [], payment_stages: [{ id: 's1', name: 'Stage One', is_active: true, sort_order: 1 }], funded_by_types: [{ id: 'f1', name: 'Fund One', is_donor_funded: false, is_active: true, sort_order: 1 }],
+  events: [{ id: 'ev1', year_id: 'y1', name: 'Event One', event_type_id: null, description: null, starts_on: '2030-03-01', ends_on: '2030-03-02', status: 'active' }], funds: [], sponsors: [{ id: 'sn1', name: 'Sponsor One', contact_name: null, phone: null, email: null, notes: null, is_active: true }], payment_stages: [{ id: 's1', name: 'Stage One', is_active: true, sort_order: 1 }], funded_by_types: [{ id: 'f1', name: 'Fund One', is_donor_funded: false, is_active: true, sort_order: 1 }],
   profiles: [{ id: USER_ID, full_name: 'Tester', email: 'tester@example.test', status: 'active' }, { id: 'u2', full_name: 'Other Person', email: 'o@example.test', status: 'active' }],
+  v_sponsorship_status: [{ sponsorship_id: 'ss1', year_id: 'y1', sponsor_id: 'sn1', event_id: 'ev1', committed_amount: 10000, received: 4000, paid_to_us: 4000, paid_to_vendors: 0, outstanding: 6000, status: 'partial' }],
   v_pledge_status: [{ pledge_id: 'p1', year_id: 'y1', donor_id: 'd1', committed_amount: 1000, via_accounts: 400, via_donor_payment: 0, received: 400, balance_due: 600, status: 'part_paid' }],
   donation_payments: [{ id: 'dp1', doc_no: 'DON-1', amount: 400, received_on: '2030-02-01', status: 'verified', txn_ref: null, notes: null, mode_id: 'm1', pledge_id: 'p1', void_reason: null, pledges: { donor_id: 'd1' } }],
   expenses: [
@@ -60,7 +61,7 @@ export async function mock(page: Page, perms: string[], calls: Call[] = [], uplo
     const u = route.request().url(); uploads.push(u);
     return json(route, u.includes('/object/sign/') ? { signedURL: '/object/sign/proofs/x?token=t' } : { Key: 'proofs/x' });
   });
-  const WRITES = new Set(['record_donation', 'approve_expense', 'reject_expense', 'void_donation', 'set_pledge']);
+  const WRITES = new Set(['record_donation', 'approve_expense', 'reject_expense', 'void_donation', 'set_pledge', 'create_commitment', 'receive_from_sponsor', 'record_sponsor_paid_expense', 'set_expense_payment_mode']);
   await page.route('**/rest/v1/**', async (route) => {
     const url = new URL(route.request().url()); const name = url.pathname.split('/rest/v1/')[1] ?? '';
     if (opts.fail?.includes(name)) return json(route, { message: 'Test: the server is unreachable' }, 500);
@@ -72,7 +73,7 @@ export async function mock(page: Page, perms: string[], calls: Call[] = [], uplo
       return json(route, RPC[fn] ?? null);
     }
     const accept = route.request().headers()['accept'] ?? ''; const rows = (FIXTURE[name] as unknown[]) ?? [];
-    if (route.request().method() !== 'GET') return json(route, null, 201);
+    if (route.request().method() !== 'GET') return json(route, accept.includes('vnd.pgrst.object') ? { id: `new-${name}` } : null, 201);
     return json(route, accept.includes('vnd.pgrst.object') ? (rows[0] ?? null) : rows);
   });
 }

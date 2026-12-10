@@ -2,24 +2,22 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { data } from '@/lib/data';
-import { uploadProof } from '@/lib/data/proof';
 import { useSession } from '@/lib/session';
-import { parseAmount, useLookup, useProofRules, useToday } from '@/lib/queries';
+import { parseAmount, useLookup, useToday } from '@/lib/queries';
 import { t } from '@/lib/i18n';
 import { Card, Empty, ErrorBox, Pill, Skeleton } from '@/components/ui';
-import { Button, DateInput, Field, Modal, MoneyInput, ReasonDialog, Select, TextInput, useAction, useToast } from '@/components/form';
-import { emptyProof, ProofPicker, type ProofChoice } from '@/components/proof';
+import { Button, Field, Modal, MoneyInput, ReasonDialog, Select, TextInput, useAction } from '@/components/form';
+import { useShell } from '@/components/shell';
 
 export const CLAIM_TABS = ['reimbursements', 'd2v'] as const;
 export type ClaimTab = (typeof CLAIM_TABS)[number];
 /** The reimbursement list or the direct-vendor-payment list, with its own create button. Used by Expenses and by the older Claims route. */
 export function ClaimsPanel({ tab }: { tab: ClaimTab }) {
-  const s = useSession(); const [form, setForm] = useState(false);
+  const s = useSession(); const shell = useShell();
   return (
     <>
-      {tab === 'reimbursements' && s.can('expense.submit') && <div className="mb-3 flex justify-end"><Button onClick={() => setForm(true)}>{t.claims.newReimb}</Button></div>}
+      {tab === 'reimbursements' && s.can('expense.submit') && <div className="mb-3 flex justify-end"><Button onClick={() => shell.openLog('expense')}>{t.claims.newReimb}</Button></div>}
       {tab === 'reimbursements' ? <Reimbursements /> : <D2v />}
-      {form && <ClaimForm kind="reimbursement" onClose={() => setForm(false)} />}
     </>
   );
 }
@@ -78,46 +76,5 @@ function D2v() {
       {fix && <Modal title={t.resubmit.title} onClose={() => setFix(null)}><div className="grid gap-3"><Field label={t.claims.description}><TextInput value={fix.description} onChange={(e) => setFix({ ...fix, description: e.target.value })} /></Field><Field label={t.claims.amountBill}><MoneyInput value={fix.amount} onChange={(e) => setFix({ ...fix, amount: e.target.value })} /></Field></div>
         <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={() => setFix(null)}>Cancel</Button><Button disabled={parseAmount(fix.amount) === null || !fix.description.trim() || resub.isPending} onClick={() => resub.mutate({ id: fix.id, description: fix.description.trim(), amount: parseAmount(fix.amount)!, categoryId: fix.categoryId, vendorId: fix.vendorId }, { onSuccess: () => setFix(null) })}>{t.resubmit.button}</Button></div></Modal>}
     </>
-  );
-}
-
-function ClaimForm({ kind, onClose }: { kind: 'reimbursement' | 'd2v'; onClose: () => void }) {
-  const s = useSession(); const toast = useToast(); const today = useToday(); const rules = useProofRules(); const kinds = useLookup('proofKinds');
-  const cats = useLookup('expenseCategories'); const vendors = useLookup('vendors'); const modes = useLookup('modes'); const events = useLookup('events');
-  const [f, setF] = useState({ category: '', vendor: '', description: '', bill: '', paid: '', invoice: '', date: '', mode: '', ref: '', event: '', unplanned: '', why: '' });
-  const [bill, setBill] = useState<ProofChoice>(emptyProof); const [pay, setPay] = useState<ProofChoice>(emptyProof); const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const first = kinds.rows.find((k) => k.is_active)?.id ?? '';
-  const up = async (p: ProofChoice) => (p.file ? uploadProof(p.file, p.kindId || first, s.session!.user.id, rules) : null);
-  const go = async () => {
-    const billAmt = parseAmount(f.bill); const paidAmt = parseAmount(f.paid || f.bill);
-    if (!f.category || !f.vendor || !f.description.trim() || billAmt === null || paidAmt === null) { toast('Fill in the category, vendor, what it was for and the amounts', 'bad'); return; }
-    setBusy(true);
-    try {
-      const billProof = await up(bill);
-      if (kind === 'reimbursement') await data.submitReimbursement({ yearId: s.year!.id, categoryId: f.category, vendorId: f.vendor, description: f.description.trim(), billAmount: billAmt, claimAmount: paidAmt, invoiceNo: f.invoice, billDate: f.date || undefined, paidOn: f.date || today, eventId: f.event || null, unplannedReason: f.unplanned, proof: billProof });
-      else { if (!f.mode) { toast('Choose the payment mode', 'bad'); setBusy(false); return; }
-        await data.recordD2v({ yearId: s.year!.id, categoryId: f.category, vendorId: f.vendor, description: f.description.trim(), billAmount: billAmt, payAmount: paidAmt, modeId: f.mode, paidOn: f.date || today, invoiceNo: f.invoice, billDate: f.date || undefined, txnRef: f.ref, eventId: f.event || null, billProof, paymentProof: await up(pay), justification: f.why }); }
-      toast(t.claims.saved); void s; onClose();
-    } catch (e) { toast(e instanceof Error ? e.message : 'Failed', 'bad'); setBusy(false); }
-  };
-  return (
-    <Modal title={kind === 'd2v' ? t.claims.newD2v : t.claims.newReimb} onClose={onClose} wide>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t.claims.category}><Select value={f.category} onChange={set('category')} placeholder="Choose" options={cats.rows.filter((c) => c.is_active).map((c) => ({ value: c.id, label: c.name }))} /></Field>
-        <Field label={t.claims.vendor}><Select value={f.vendor} onChange={set('vendor')} placeholder="Choose" options={vendors.rows.filter((v) => v.is_active).map((v) => ({ value: v.id, label: v.name }))} /></Field>
-        <div className="sm:col-span-2"><Field label={t.claims.description}><TextInput value={f.description} onChange={set('description')} /></Field></div>
-        <Field label={t.claims.amountBill}><MoneyInput value={f.bill} onChange={set('bill')} /></Field>
-        <Field label={kind === 'd2v' ? t.claims.paidOn : t.claims.amountClaim}>{kind === 'd2v' ? <DateInput value={f.date || today} onChange={set('date')} /> : <MoneyInput value={f.paid} onChange={set('paid')} />}</Field>
-        {kind === 'd2v' && <><Field label={t.claims.amountClaim}><MoneyInput value={f.paid} onChange={set('paid')} /></Field>
-          <Field label={t.claims.mode}><Select value={f.mode} onChange={set('mode')} placeholder="Choose" options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} /></Field>
-          <Field label={t.claims.ref}><TextInput value={f.ref} onChange={set('ref')} /></Field></>}
-        <Field label={t.claims.invoice}><TextInput value={f.invoice} onChange={set('invoice')} /></Field>
-        <Field label="Event"><Select value={f.event} onChange={set('event')} placeholder="None" options={events.rows.filter((e) => e.year_id === s.year?.id).map((e) => ({ value: e.id, label: e.name }))} /></Field>
-        {kind === 'reimbursement' && <Field label={t.claims.unplanned}><TextInput value={f.unplanned} onChange={set('unplanned')} /></Field>}
-      </div>
-      <div className="mt-3 grid gap-3"><ProofPicker value={bill} onChange={setBill} label="Bill" />{kind === 'd2v' && <><ProofPicker value={pay} onChange={setPay} label="Payment proof" /><Field label={t.claims.justification}><TextInput value={f.why} onChange={set('why')} /></Field></>}</div>
-      <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={onClose}>Cancel</Button><Button disabled={busy} onClick={go}>{busy ? '…' : 'Save'}</Button></div>
-    </Modal>
   );
 }

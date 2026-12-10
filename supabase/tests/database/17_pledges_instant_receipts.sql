@@ -57,8 +57,11 @@ select t.as_user(:'vol1');
 insert into public.sponsors (name) values ('Direct Sweets');
 select t.as_owner();
 select id as spr from public.sponsors where name = 'Direct Sweets' \gset
+select t.as_owner();
+insert into public.events (year_id, name) values (:'y', 'Test event 17');
+select id as tev from public.events where name = 'Test event 17' \gset
 select t.as_user(:'vol1');
-select public.create_sponsorship(:'y', :'spr', 10000) as sps \gset
+select public.create_sponsorship(:'y', :'spr', 10000, null, :'tev') as sps \gset
 select public.record_sponsorship_payment(:'sps', 1000, :'m_cash', date '2026-03-05') as sp1 \gset
 select public.submit_expense(:'y', :'c_banq', :'v1', 'Catering paid by the sponsor', 3000, null, date '2026-03-06') as ex2 \gset
 select t.as_user(:'adm'); select public.approve_expense(:'ex2');

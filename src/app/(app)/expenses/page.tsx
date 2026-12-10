@@ -10,11 +10,12 @@ import { Card, Empty, ErrorBox, PageTitle, Pill, SearchBox, Skeleton, Stat, Stat
 import { useTab } from '@/lib/queries';
 import { t } from '@/lib/i18n';
 import { ClaimsPanel } from '@/components/claims-panel';
+import { useShell } from '@/components/shell';
 
 const FILTERS = ['all', 'draft', 'submitted', 'approved', 'paid', 'rejected', 'cancelled'] as const;
 
 function ExpenseList() {
-  const s = useSession();
+  const s = useSession(); const shell = useShell();
   const m = s.money;
   const label = useStatusLabel();
   const y = s.year!.id;
@@ -42,7 +43,7 @@ function ExpenseList() {
 
   return (
     <>
-      <PageTitle title="Expenses" sub={s.year?.label} right={<div className="flex gap-2">{s.can('vendor.write') && <button onClick={() => setVendorsOpen(true)} className="rounded-2xl bg-alt px-4 py-2.5 text-sm font-semibold">Vendors</button>}{s.can('expense.submit') && <Link href="/expenses/new/" className="rounded-2xl bg-primary px-4 py-2.5 text-sm font-semibold text-onprimary shadow-[var(--glow)]">New expense</Link>}</div>} />
+      <PageTitle title="Expenses" sub={s.year?.label} right={<div className="flex gap-2">{s.can('vendor.write') && <button onClick={() => setVendorsOpen(true)} className="rounded-2xl bg-alt px-4 py-2.5 text-sm font-semibold">Vendors</button>}{s.can('expense.submit') && <button onClick={() => shell.openLog('expense')} className="rounded-2xl bg-primary px-4 py-2.5 text-sm font-semibold text-onprimary shadow-[var(--glow)]">New expense</button>}</div>} />
       <div className="mb-4 grid grid-cols-3 gap-3">
         <Stat label="Bills" value={String(live.length)} />
         <Stat label="Total billed" value={m.full(total)} />

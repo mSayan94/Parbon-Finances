@@ -4,8 +4,6 @@ import Link from 'next/link';
 import { t } from '@/lib/i18n';
 import { MyActivityCard } from '@/components/home/my-activity';
 import clsx from 'clsx';
-import { useQueryClient } from '@tanstack/react-query';
-import { data } from '@/lib/data';
 import { usePersona } from '@/lib/persona';
 import { shareNodeAsImage } from '@/lib/share';
 import { useToday } from '@/lib/queries';
@@ -14,7 +12,7 @@ import { useShell } from '@/components/shell';
 import { Icon, Linear } from '@/components/m3';
 import { useToast } from '@/components/form';
 import { StatusPill } from '@/components/ui';
-import { ActivityList, AlertList, AttentionList, HealthBox, KpiCard } from '@/components/home/sections';
+import { ActivityList, HealthBox, KpiCard } from '@/components/home/sections';
 import { useStatusLabel } from '@/lib/queries';
 import { PersonaBand } from '@/components/home/persona-band';
 
@@ -26,8 +24,8 @@ const Panel = ({ title, sub, right, children, flush, className }: { title: strin
 );
 
 export default function Home() {
-  const f = useFinance(); const s = f.s; const m = s.money; const persona = usePersona(); const shell = useShell(); const toast = useToast(); const qc = useQueryClient(); const label = useStatusLabel();
-  const [busy, setBusy] = useState<string | null>(null); const capture = useRef<HTMLDivElement>(null); const [sharing, setSharing] = useState(false); const today = useToday();
+  const f = useFinance(); const s = f.s; const m = s.money; const persona = usePersona(); const shell = useShell(); const toast = useToast(); const label = useStatusLabel();
+  const capture = useRef<HTMLDivElement>(null); const [sharing, setSharing] = useState(false); const today = useToday();
   if (!s.can('totals.read')) return <div className="rounded-[28px] border border-line bg-surface p-6"><h2 className="text-lg font-medium">{s.orgName}</h2><p className="text-sm text-muted">Your entries for this year.</p><MyActivityCard /><div className="mt-4 flex flex-wrap gap-2"><Link href="/activity/" className="m3-state rounded-ctl bg-primary px-4 py-2 text-sm font-medium text-onprimary">{t.nav.activity}</Link>{s.canAny('expense.submit', 'expense.d2v_submit') && <Link href="/expenses/?tab=reimbursements" className="m3-state rounded-ctl border border-line px-4 py-2 text-sm font-medium">{t.nav.claims}</Link>}</div></div>;
   if (!f.totals.data) return <div className="grid gap-4"><div className="sk h-40" /><div className="sk h-32" /><div className="sk h-48" /></div>;
 
@@ -40,9 +38,7 @@ export default function Home() {
   const mine = (f.raw.advances.data ?? []).filter((a) => a.holder_id === uid);
   const adv = mine.reduce((a, r) => ({ given: a.given + Number(r.issued), spent: a.spent + Number(r.spent) + Number(r.returned), left: a.left + Number(r.remaining) }), { given: 0, spent: 0, left: 0 });
   const myBills = (f.raw.exps.data ?? []).filter((e) => e.requested_by === uid).slice(0, 5);
-  const waiting = (f.raw.exps.data ?? []).filter((e) => e.status === 'submitted' && e.requested_by !== uid && s.pending.some((p) => p.subject_id === e.id)).slice(0, 3);
-  const hasAtt = persona === 'manager' && (f.attention.length > 0 || waiting.length > 0); const sideBySide = (persona === 'manager' && f.alerts.length > 0) || (persona === 'contributor' && myBills.length > 0);
-  const approve = async (id: string) => { setBusy(id); try { await data.approve(id); toast('Approved'); void qc.invalidateQueries(); } catch (e) { toast(e instanceof Error ? e.message : 'Failed', 'bad'); } setBusy(null); };
+  const sideBySide = (persona === 'contributor' && myBills.length > 0);
 
   const share = async () => {
     if (!capture.current) return; setSharing(true);
@@ -69,34 +65,20 @@ export default function Home() {
           {s.can('expense.submit') && <button type="button" onClick={() => shell.openLog('expense')} className="m3-state flex h-10 items-center justify-center gap-1.5 rounded-ctl bg-primary text-xs font-medium text-onprimary"><Icon name="receipt_long" size={18} />Submit a bill</button>}
         </section>)}
 
-      {persona === 'manager' && (f.attention.length > 0 || waiting.length > 0) && (
-        <Panel className="xl:col-span-4!" title="Needs your attention" sub="Decisions and follow-ups waiting for you">
-          {waiting.length > 0 && <div className="mb-3 grid gap-2.5">{waiting.map((e) => (
-            <div key={e.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-alt p-3">
-              <Link href={`/expenses/view/?id=${e.id}`} className="min-w-0"><div className="truncate text-sm font-semibold">{e.description}</div><div className="text-xs text-muted">{e.doc_no} · {e.bill_date}</div></Link>
-              <div className="flex shrink-0 items-center gap-2"><span className="num text-sm">{m.full(e.bill_amount)}</span>
-                <button type="button" disabled={busy === e.id} onClick={() => approve(e.id)} className="m3-state inline-flex h-10 items-center rounded-ctl bg-primary px-4 text-xs font-medium text-onprimary">{busy === e.id ? '…' : 'Approve'}</button></div></div>))}</div>}
-          <AttentionList items={f.attention.filter((a) => a.id !== 'appr' || waiting.length === 0)} fmt={m.full} />
-        </Panel>)}
-
-      <div className={`grid gap-4 md:grid-cols-3 ${hasAtt ? "xl:col-span-8!" : ""}`} aria-label="Key figures">
+      <div className="grid gap-4 md:grid-cols-3" aria-label="Key figures">
         <KpiCard icon="volunteer_activism" tone="pcont" label="Income received" value={m.whole(f.collected)} chip={delta === null ? undefined : `${delta > 0 ? '+' : ''}${delta}% vs ${prev?.year_label}`} foot="Donations and sponsorships received" href="/ledger/" />
         <KpiCard icon="receipt_long" tone="tcont" label="Total spent" value={m.whole(f.spent)} chip={unpPct === null ? undefined : `${unpPct}% unplanned`} chipTone="bad" foot={`Planned ${m.whole(f.plannedSum)} • Unplanned ${m.whole(f.unplannedSum)}`} href="/ledger/" />
         <KpiCard icon="pie_chart" tone="scont" label="Event budget left" value={m.whole(left)} chip={cap > 0 ? `${usedPct}% used` : undefined} chipTone="primary" bar={cap > 0 ? { pct: usedPct, label: 'Event budget used' } : undefined} foot={cap > 0 ? `Of ${m.whole(cap)} planned` : 'No budget set yet'} href="/events/" />
       </div>
 
       <section className="grid gap-3 rounded-[28px] border border-line bg-alt p-4 sm:p-5">
-        <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Fund health in four lines</h2>
+        <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Still to collect and still to pay</h2>
           <button type="button" onClick={shell.openGuide} className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"><Icon name="info" size={16} />What do these mean?</button></div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <HealthBox label="Actual money held" value={m.whole(f.cash)} note="Bank and cash in hand" tone="" />
-          <HealthBox label="Net surplus" value={`${f.net < 0 ? '−' : '+'}${m.whole(Math.abs(f.net))}`} note="Received minus spent" tone={f.net < 0 ? 'text-bad' : 'text-primary'} />
+        <div className="grid grid-cols-2 gap-3">
           <HealthBox label="Expected promises" value={m.whole(f.pledgeDue + f.sponsorDue)} note="Promised, not yet received" tone="text-warn" />
           <HealthBox label="Unpaid bills" value={m.whole(f.due)} note="Vendor dues to clear" tone="text-bad" />
         </div>
       </section>
-
-      {persona === 'manager' && f.alerts.length > 0 && <Panel className="xl:col-span-6!" title={`Alerts (${f.alerts.length})`} sub="Based on your own budgets and records"><AlertList items={f.alerts} /></Panel>}
 
       {persona === 'contributor' && myBills.length > 0 && (
         <Panel className="xl:col-span-6!" title="My submitted bills" flush>

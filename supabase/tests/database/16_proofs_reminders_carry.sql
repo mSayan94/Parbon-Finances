@@ -33,8 +33,11 @@ select t.as_user(:'vol1');
 insert into public.sponsors (name) values ('Proof Sweets');
 select t.as_owner();
 select id as sp1 from public.sponsors \gset
+select t.as_owner();
+insert into public.events (year_id, name) values (:'y', 'Test event 16');
+select id as tev from public.events where name = 'Test event 16' \gset
 select t.as_user(:'vol1');
-select public.create_sponsorship(:'y', :'sp1', 9000, null, null, null) as s1 \gset
+select public.create_sponsorship(:'y', :'sp1', 9000, null, :'tev', null) as s1 \gset
 select t.throws(format($$select public.record_sponsorship_payment(%L, 3000, %L, date '2026-03-10', 'UTR-P1')$$, :'s1', :'m_bank'), 'proof is required', 'a sponsorship payment cannot be recorded without proof');
 select public.record_sponsorship_payment(:'s1', 3000, :'m_bank', date '2026-03-10', 'UTR-P1', null, t.proof(:'k_shot', 'sp1')) as sp_pay \gset
 select t.as_owner();
