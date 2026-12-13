@@ -36,8 +36,7 @@ select t.is((select count(*)::int from public.organisation_memberships where org
 
 -- Events.
 select t.as_user(:'tre');
-insert into public.event_types (name) values ('Main festival');
-insert into public.events (year_id, event_type_id, name, starts_on, ends_on) select :'y', id, 'Opening ceremony', date '2026-10-01', date '2026-10-02' from public.event_types;
+insert into public.events (year_id, name, starts_on, ends_on) values (:'y', 'Opening ceremony', date '2026-10-01', date '2026-10-02');
 select t.is((select count(*)::int from public.events), 1, 'a treasurer creates an event');
 select t.throws($$insert into public.events (year_id, name, starts_on, ends_on) values ((select id from public.puja_years limit 1), 'Bad dates', date '2026-10-05', date '2026-10-01')$$, 'check', 'an event cannot end before it starts');
 select t.as_owner();

@@ -49,6 +49,10 @@ export const expenses = {
       attachments: ok(att) as unknown as Attachment[], classification: ok(cl) as unknown as Classification | null,
       plan: ok(plan) as unknown as { steps: PlanStep[]; sequential: boolean } | null };
   },
+  /** The bill and proof files kept on one expense, for the person deciding on it. */
+  async expenseProofs(expenseId: string) {
+    return ok(await supabase.from('attachments').select('id,storage_path,file_name,mime').eq('expense_id', expenseId).is('removed_at', null).order('uploaded_at')) as unknown as { id: string; storage_path: string; file_name: string; mime: string }[];
+  },
   async paymentAttachments(paymentIds: string[]) {
     if (!paymentIds.length) return [] as Attachment[];
     return ok(await supabase.from('attachments').select('*').in('expense_payment_id', paymentIds)) as unknown as Attachment[];
@@ -58,7 +62,7 @@ export const expenses = {
   },
   async submitExpense(a: { yearId: string; categoryId: string; vendorId: string; description: string; amount: number; invoiceNo: string; billDate: string; notes?: string }) {
     return ok(await supabase.rpc('submit_expense', { p_year_id: a.yearId, p_category_id: a.categoryId, p_vendor_id: a.vendorId, p_description: a.description, p_bill_amount: a.amount,
-      p_invoice_no: a.invoiceNo, p_bill_date: a.billDate, p_notes: a.notes || null })) as string;
+      p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate, p_notes: a.notes || null })) as string;
   },
   async classify(a: { expenseId: string; planned: boolean; reason?: string; eventId?: string | null; fundId?: string | null; emergency?: boolean }) {
     ok(await supabase.rpc('classify_expense', { p_expense_id: a.expenseId, p_planned: a.planned, p_reason: a.reason || null, p_event_id: a.eventId || null, p_fund_id: a.fundId || null, p_emergency: !!a.emergency }));

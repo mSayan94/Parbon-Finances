@@ -85,7 +85,7 @@ select public.pay_expense(:'e1', 1200, :'m_upi', :'st_full', :'f_bank', date '20
 select t.as_owner();
 select t.is((select status from public.expenses where id = :'e1'), 'paid', 'paid once payments reach the bill');
 select t.is((select balance from public.v_account_balances where account_id = :'a_bank'), 98000.00, 'bank balance after both parts');
-select t.is((select spent from public.v_budget_vs_actual where year_id = :'y' and category_id = :'c_idol'), 2000.00, 'budget "spent" follows payments');
+select t.is((select actual from public.v_budget_position where year_id = :'y' and category_id = :'c_idol'), 2000.00, 'budget "spent" follows payments');
 
 -- Void a payment: reversal entry, status steps back.
 select t.as_user(:'tre');
@@ -111,7 +111,7 @@ select t.is((select count(*)::int from public.ledger_entries where source_id = :
 select t.is((select balance from public.v_account_balances where account_id = :'a_pass'), 0.00, 'the pass-through account nets to zero');
 select t.is((select balance from public.v_account_balances where account_id = :'a_bank'), 99200.00, 'bank balance unchanged by a donor-funded payment');
 select t.is((select received from public.v_pledge_status where donor_id = :'d_chitra'), 1600.00, 'the donor-funded amount (1500) counts toward what the donor gave, on top of the 100 paid to us');
-select t.is((select spent from public.v_budget_vs_actual where year_id = :'y' and category_id = :'c_banq'), 1500.00, 'and counts against the category budget');
+select t.is((select actual from public.v_budget_position where year_id = :'y' and category_id = :'c_banq'), 1500.00, 'and counts against the category budget');
 
 -- Unbudgeted categories are blocked unless the setting allows them (then flagged).
 select t.as_owner();

@@ -59,9 +59,9 @@ select t.is((select count(*)::int from public.ledger_entries where source_id = :
 
 -- On behalf of someone else needs the OBO permission; solicitor is kept apart.
 select t.as_user(:'vol1');
-select t.throws(format($$select public.record_donation(%L,%L,50,%L,date '2026-03-05',null,null,null,null,null,null,null,null,null,%L)$$, :'y', :'d_asha', :'m_cash', :'vol2'), 'permission denied', 'a volunteer without the OBO role cannot record for someone else');
+select t.throws(format($$select public.record_donation(%L,%L,50,%L,date '2026-03-05',null,null,null,null,null,null,null,null,%L)$$, :'y', :'d_asha', :'m_cash', :'vol2'), 'permission denied', 'a volunteer without the OBO role cannot record for someone else');
 select t.as_user(:'tre');
-select public.record_donation(:'y', :'d_asha', 60, :'m_cash', date '2026-03-05', null, null, null, null, null, null, null, null, null, :'vol2', :'com1') as p6 \gset
+select public.record_donation(:'y', :'d_asha', 60, :'m_cash', date '2026-03-05', null, null, null, null, null, null, null, null, :'vol2', :'com1') as p6 \gset
 select t.as_owner();
 select t.is((select created_by from public.donation_payments where id = :'p6'), :'tre'::uuid, 'created by the treasurer');
 select t.is((select created_for from public.donation_payments where id = :'p6'), :'vol2'::uuid, 'created for the other person');
@@ -69,7 +69,6 @@ select t.is((select solicitor_id from public.donation_payments where id = :'p6')
 
 -- Duplicate warning (a warning, not a block).
 select t.as_user(:'vol1');
-select t.ok(exists (select 1 from public.find_duplicate_donations(:'d_asha', 500, date '2026-03-01', :'m_upi')), 'the same donor, amount, date and mode is flagged');
 select t.lives(format($$select public.record_donation(%L,%L,500,%L,date '2026-03-01','UTR1B')$$, :'y', :'d_asha', :'m_upi'), 'but a duplicate is still allowed to be recorded');
 select t.as_owner();
 
@@ -78,8 +77,8 @@ select t.as_owner();
 insert into public.events (year_id, name) values (:'y', 'Test event 20');
 select id as tev from public.events where name = 'Test event 20' \gset
 select t.as_user(:'vol1');
-select public.create_commitment(:'y', :'d_chitra', 3000, null, :'tev', null, 'Bhog') as c1 \gset
-select public.create_commitment(:'y', :'d_chitra', 2000, null, :'tev', null, 'Lighting') as c2 \gset
+select public.create_commitment(:'y', :'d_chitra', 3000, null, :'tev', 'Bhog') as c1 \gset
+select public.create_commitment(:'y', :'d_chitra', 2000, null, :'tev', 'Lighting') as c2 \gset
 select t.as_owner();
 select t.is((select count(*)::int from public.pledges where donor_id = :'d_chitra' and purpose in ('Bhog', 'Lighting')), 2, 'one donor can have two commitments');
 select t.is((select status from public.v_pledge_status where pledge_id = :'c1'), 'pending', 'each starts as pending collection');

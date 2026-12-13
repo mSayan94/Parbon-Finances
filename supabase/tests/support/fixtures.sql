@@ -57,8 +57,8 @@ select id as f_donor from public.funded_by_types where is_donor_funded limit 1 \
 
 -- Budget lines, set the way the app would (as the treasurer).
 select t.as_user('00000000-0000-0000-0000-000000000031');
-select public.set_budget_line(:'y', :'c_idol', 40000) is not null;
-select public.set_budget_line(:'y', :'c_banq', 60000) is not null;
+select app.set_planned_amount(:'y', :'c_idol', 40000);
+select app.set_planned_amount(:'y', :'c_banq', 60000);
 select t.as_owner();
 -- Opening balance: 100000 in the bank.
 select t.as_user('00000000-0000-0000-0000-000000000051');

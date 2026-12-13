@@ -99,7 +99,7 @@ test('a sponsor who paid the vendor is recorded on the expense, approved at once
   await dlg.getByRole('button', { name: 'Sponsor', exact: false }).first().click(); await dlg.getByRole('option', { name: 'Sponsor One' }).click();
   await expect(dlg.getByText('This bill is deducted from it')).toBeVisible(); // the open event is chosen for you
   await dlg.getByLabel('What is it for?').fill('Tent'); await dlg.getByLabel('Bill amount').fill('3000'); await dlg.getByLabel('Bill or invoice number').fill('INV-7');
-  await dlg.getByRole('button', { name: 'Vendor or shop' }).click(); await dlg.getByRole('option', { name: 'Vendor One' }).click(); await dlg.getByRole('button', { name: 'Category One' }).click();
+  await dlg.getByRole('button', { name: 'Vendor or shop' }).click(); await dlg.getByRole('option', { name: 'Vendor One' }).click(); await dlg.getByRole('button', { name: 'Event One' }).click(); await dlg.getByRole('button', { name: 'Decor' }).click(); await dlg.getByRole('button', { name: 'Flowers' }).click();
   await dlg.locator('input[type=file]').setInputFiles({ name: 'bill.png', mimeType: 'image/png', buffer: PNG });
   await dlg.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => calls.find((c) => c.fn === 'record_sponsor_paid_expense')?.body.p_amount).toBe(3000);
@@ -110,7 +110,7 @@ test('a sponsor who paid the vendor is recorded on the expense, approved at once
 
 const fillBill = async (dlg: import('@playwright/test').Locator) => {
   await dlg.getByLabel('What is it for?').fill('Flowers'); await dlg.getByLabel('Bill amount').fill('100'); await dlg.getByLabel('Bill or invoice number').fill('F-1');
-  await dlg.getByRole('button', { name: 'Vendor or shop' }).click(); await dlg.getByRole('option', { name: 'Vendor One' }).click(); await dlg.getByRole('button', { name: 'Category One' }).click();
+  await dlg.getByRole('button', { name: 'Vendor or shop' }).click(); await dlg.getByRole('option', { name: 'Vendor One' }).click(); await dlg.getByRole('button', { name: 'Event One' }).click(); await dlg.getByRole('button', { name: 'Decor' }).click(); await dlg.getByRole('button', { name: 'Flowers' }).click();
   await dlg.locator('input[type=file]').setInputFiles({ name: 'bill.png', mimeType: 'image/png', buffer: PNG });
 };
 
@@ -128,7 +128,7 @@ test('a volunteer who paid from committee funds: the payment mode is required an
 test('a volunteer who paid with their own money files a reimbursement request in their own name, naming the vendor', async ({ page }) => {
   const calls: Call[] = []; await mock(page, ['totals.read', 'expense.submit', 'proof.upload'], calls); await page.goto('/expenses/'); await page.getByRole('button', { name: '+ Record expense' }).click(); const dlg = page.getByRole('dialog', { name: 'Quick financial log' });
   await expect(dlg.getByRole('button', { name: 'Submit Expense' })).toBeVisible();
-  await dlg.locator('label', { hasText: /My own money/ }).click(); await expect(dlg.getByRole('button', { name: 'Submit Reimbursement request' })).toBeVisible();
+  await dlg.locator('label', { hasText: /My own money/ }).click(); await expect(dlg.getByRole('button', { name: 'Submit Re-imbursement Request' })).toBeVisible();
   await fillBill(dlg); await dlg.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => calls.some((c) => c.fn === 'submit_reimbursement')).toBe(true);
   const c = calls.find((x) => x.fn === 'submit_reimbursement')!.body; expect(c.p_created_for).toBeNull(); expect(c.p_vendor_id).toBe('v1'); expect(c.p_claim_amount).toBe(100); expect(c.p_bill_amount).toBe(100);

@@ -5,18 +5,35 @@ import { data } from '@/lib/data';
 import { useSession } from '@/lib/session';
 import { parseAmount, useLookup, useToday } from '@/lib/queries';
 import { t } from '@/lib/i18n';
+import { proofUrl } from '@/lib/data/proof';
 import { Card, Empty, ErrorBox, Pill, Skeleton } from '@/components/ui';
 import { Button, Field, Modal, MoneyInput, ReasonDialog, Select, TextInput, useAction } from '@/components/form';
 
+/** Decide on a claim: who is paid, how much, and the bill itself. Nothing moves until the person clicks Approve and Settle. */
+function SettleDialog({ claim, onClose, onSettle, busy }: { claim: { id: string; expenseId: string; payee: string; amount: number }; onClose: () => void; onSettle: (modeId: string) => void; busy: boolean }) {
+  const s = useSession(); const m = s.money; const modes = useLookup('modes'); const [mode, setMode] = useState('');
+  const proofs = useQuery({ queryKey: ['claimproofs', claim.expenseId], queryFn: async () => { const rows = await data.expenseProofs(claim.expenseId); return Promise.all(rows.map(async (a) => ({ ...a, url: await proofUrl(a.storage_path).catch(() => '') }))); } });
+  return (
+    <Modal title="Approve and Settle" onClose={onClose}>
+      <dl className="mb-3 grid gap-1 text-sm"><div className="flex justify-between"><dt className="text-muted">Pay to</dt><dd className="font-semibold">{claim.payee}</dd></div><div className="flex justify-between"><dt className="text-muted">Amount</dt><dd className="num font-semibold">{m.full(claim.amount)}</dd></div></dl>
+      <div className="mb-3 grid gap-2">{proofs.isLoading ? <Skeleton className="h-24" /> : (proofs.data ?? []).length === 0 ? <p className="text-xs text-muted">No bill image attached.</p> : (proofs.data ?? []).map((a) => a.mime.startsWith('image/') && a.url
+        ? <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={`Bill: ${a.file_name}`} className="max-h-64 w-full rounded-2xl border border-line object-contain" /></a>
+        : <a key={a.id} href={a.url || undefined} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary underline">{a.file_name}</a>)}</div>
+      <p className="mb-3 text-xs text-muted">Settling posts the claim as an expense and takes it from the account of the payment mode you choose. Do this after you have paid {claim.payee}.</p>
+      <Field label={t.claims.mode}><Select placeholder="Choose" value={mode} onChange={(e) => setMode(e.target.value)} options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} /></Field>
+      <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={onClose}>Cancel</Button><Button disabled={!mode || busy} onClick={() => onSettle(mode)}>Approve and Settle</Button></div>
+    </Modal>
+  );
+}
+
 /** Claims on one bill, or (without `expenseId`) all claims of the year. */
 export function Reimbursements({ expenseId }: { expenseId?: string } = {}) {
-  const s = useSession(); const m = s.money; const members = useLookup('members'); const modes = useLookup('modes'); const [dlg, setDlg] = useState<{ id: string; mode: 'return' | 'reject' } | null>(null); const [pay, setPay] = useState<string | null>(null); const [fix, setFix] = useState<{ id: string; amount: string } | null>(null);
+  const s = useSession(); const m = s.money; const members = useLookup('members'); const modes = useLookup('modes'); const [dlg, setDlg] = useState<{ id: string; mode: 'return' | 'reject' } | null>(null); const [fix, setFix] = useState<{ id: string; amount: string } | null>(null);
   const today = useToday(); const resub = useAction(({ id, amount }: { id: string; amount: number }) => data.resubmitReimbursement({ id, amount, paidOn: today }), t.resubmit.done);
   const q = useQuery({ queryKey: ['reimbursements', s.org?.id, s.year?.id, expenseId ?? 'all'], queryFn: () => (expenseId ? data.reimbursementsOf(expenseId) : data.reimbursements(s.year!.id)), enabled: !!s.year });
-  const [settle, setSettle] = useState<string | null>(null);
-  const approve = useAction(({ id, modeId }: { id: string; modeId: string }) => data.approveReimbursementAndPay(id, modeId), 'Approved and settled');
+  const [settle, setSettle] = useState<{ id: string; expenseId: string; payee: string; amount: number } | null>(null);
+  const approve = useAction(({ id, modeId }: { id: string; modeId: string }) => data.approveReimbursementAndPay(id, modeId), 'Settled');
   const act = useAction(({ id, mode, reason }: { id: string; mode: 'return' | 'reject'; reason: string }) => (mode === 'return' ? data.returnReimbursement(id, reason) : data.rejectReimbursement(id, reason)), t.claims.done);
-  const paid = useAction(({ id, modeId }: { id: string; modeId: string }) => data.markReimbursementPaid(id, modeId), t.claims.done);
   if (q.isLoading) return <Skeleton className="h-24" />; if (q.error) return <ErrorBox error={q.error} />;
   const rows = q.data ?? []; if (rows.length === 0) return expenseId ? null : <Empty title={t.claims.none} />;
   const approver = s.can('expense.approve'); const payer = s.can('expense.pay');
@@ -28,15 +45,13 @@ export function Reimbursements({ expenseId }: { expenseId?: string } = {}) {
             {r.returned_reason && <p className="mt-1 text-xs text-bad">{r.returned_reason}</p>}</div>
           <div className="text-right"><span className="num block text-lg">{m.full(r.amount)}</span><Pill tone={r.status === 'paid' ? 'good' : r.status === 'rejected' || r.status === 'cancelled' ? 'bad' : 'warn'}>{r.status.replace('_', ' ')}</Pill></div></div>
           <div className="mt-3 flex flex-wrap gap-2">
-            {approver && r.status === 'pending_approval' && <><Button disabled={approve.isPending} onClick={() => setSettle(r.id)}>Approve and settle</Button>
-              <Button tone="quiet" onClick={() => setDlg({ id: r.id, mode: 'return' })}>{t.claims.return}</Button><Button tone="danger" onClick={() => setDlg({ id: r.id, mode: 'reject' })}>{t.claims.reject}</Button></>}
-            {r.status === 'returned' && r.created_for === s.session?.user.id && <Button onClick={() => setFix({ id: r.id, amount: String(r.amount) })}>{t.resubmit.button}</Button>}
-            {payer && r.status === 'pending_disbursement' && <Button onClick={() => setPay(r.id)}>Record reimbursement paid</Button>}</div></Card></li>))}</ul>
+            {approver && payer && ['pending_approval', 'pending_disbursement'].includes(r.status) && <Button disabled={approve.isPending} onClick={() => setSettle({ id: r.id, expenseId: r.expense_id, payee: members.name(r.created_for), amount: Number(r.amount) })}>Approve and Settle</Button>}
+            {approver && r.status === 'pending_approval' && <><Button tone="quiet" onClick={() => setDlg({ id: r.id, mode: 'return' })}>{t.claims.return}</Button><Button tone="danger" onClick={() => setDlg({ id: r.id, mode: 'reject' })}>{t.claims.reject}</Button></>}
+            {r.status === 'returned' && r.created_for === s.session?.user.id && <Button onClick={() => setFix({ id: r.id, amount: String(r.amount) })}>{t.resubmit.button}</Button>}</div></Card></li>))}</ul>
       {dlg && <ReasonDialog title={dlg.mode === 'return' ? t.claims.returnTitle : t.claims.rejectTitle} confirm={dlg.mode === 'return' ? t.claims.return : t.claims.reject} onClose={() => setDlg(null)} onSubmit={(reason) => act.mutateAsync({ id: dlg.id, mode: dlg.mode, reason })} />}
       {fix && <Modal title={t.resubmit.title} onClose={() => setFix(null)}><Field label={t.claims.amountClaim}><MoneyInput value={fix.amount} onChange={(e) => setFix({ ...fix, amount: e.target.value })} /></Field>
         <div className="mt-4 flex justify-end gap-2"><Button tone="quiet" onClick={() => setFix(null)}>Cancel</Button><Button disabled={parseAmount(fix.amount) === null || resub.isPending} onClick={() => resub.mutate({ id: fix.id, amount: parseAmount(fix.amount)! }, { onSuccess: () => setFix(null) })}>{t.resubmit.button}</Button></div></Modal>}
-      {settle && <Modal title="Approve and settle" onClose={() => setSettle(null)}><p className="mb-3 text-sm text-muted">Approving settles the claim now: it is posted as an expense and taken from the account of the payment mode you choose.</p><Field label={t.claims.mode}><Select placeholder="Choose" onChange={(e) => { if (e.target.value) { approve.mutate({ id: settle, modeId: e.target.value }, { onSuccess: () => setSettle(null) }); } }} options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} /></Field></Modal>}
-      {pay && <Modal title={t.claims.markPaid} onClose={() => setPay(null)}><Field label={t.claims.mode}><Select placeholder="Choose" onChange={(e) => { if (e.target.value) { paid.mutate({ id: pay, modeId: e.target.value }, { onSuccess: () => setPay(null) }); } }} options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} /></Field></Modal>}
+      {settle && <SettleDialog claim={settle} onClose={() => setSettle(null)} onSettle={(modeId) => approve.mutate({ id: settle.id, modeId }, { onSuccess: () => setSettle(null) })} busy={approve.isPending} />}
     </>
   );
 }

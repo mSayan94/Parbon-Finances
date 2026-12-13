@@ -16,8 +16,6 @@ export interface D2vExpense { id: string; doc_no: string; description: string; b
 export interface Member { user_id: string; full_name: string; persona: string; is_primary_treasurer: boolean; designation: string | null; status: string }
 export interface CommitteeRow { id: string; person_name: string; designation: string; persona: string; is_primary_treasurer: boolean; started_on: string; ended_on: string | null; change_note: string | null }
 export interface AccessRequest { id: string; email: string; full_name: string; note: string | null; status: string; created_at: string }
-export interface ActivityBudget { id: string; event_id: string; activity_id: string; suggested_amount: number | null; approved_budget: number; status: string; revision: number; revision_reason: string | null }
-export interface Activity { id: string; name: string; is_active: boolean; sort_order: number }
 export interface FlagRow { [k: string]: unknown }
 
 /** v2.0 reads and writes. Every write is an RPC; the database checks permission and workflow state. */
@@ -59,12 +57,16 @@ export const v2 = {
     return ok(await supabase.from('expense_reimbursements').select('id,expense_id,amount,paid_to_vendor_on,status,created_for,returned_reason,decision_reason,expenses(doc_no,description,bill_amount)').eq('year_id', yearId).order('created_at', { ascending: false })) as unknown as Reimbursement[];
   },
   /** The reimbursement claims made against one bill (a bill can have several, paid in instalments). */
+  /** Totals only: a category's approved budget (null when none), what has been paid and what is still waiting. */
+  async categoryBudget(yearId: string, categoryId: string) {
+    return ok(await supabase.rpc('category_budget_summary', { p_year_id: yearId, p_category_id: categoryId })) as { budget: number | null; paid: number; pending: number };
+  },
   async reimbursementsOf(expenseId: string) {
     return ok(await supabase.from('expense_reimbursements').select('id,expense_id,amount,paid_to_vendor_on,status,created_for,returned_reason,decision_reason,expenses(doc_no,description,bill_amount)').eq('expense_id', expenseId).order('created_at')) as unknown as Reimbursement[];
   },
   async submitReimbursement(a: { yearId: string; parentExpenseId?: string | null; categoryId: string; vendorId: string | null; createdFor?: string | null; description: string; billAmount: number; claimAmount: number; invoiceNo?: string; billDate?: string; paidOn?: string; eventId?: string | null; activityId?: string | null; unplannedReason?: string; proof: unknown | null; notes?: string }) {
     return ok(await supabase.rpc('submit_reimbursement', { p_year_id: a.yearId, p_category_id: a.categoryId, p_vendor_id: a.vendorId, p_created_for: a.createdFor ?? null, p_description: a.description, p_bill_amount: a.billAmount, p_claim_amount: a.claimAmount,
-      p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null, p_paid_to_vendor_on: a.paidOn || null, p_event_id: a.eventId || null, p_activity_id: a.activityId || null,
+      p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null, p_paid_to_vendor_on: a.paidOn || null, p_event_id: a.eventId || null,
       p_parent_expense_id: a.parentExpenseId || null, p_is_unplanned: !!a.unplannedReason, p_unplanned_reason: a.unplannedReason || null, p_proof: a.proof, p_notes: a.notes || null })) as unknown;
   },
   /** The Treasurer approves a claim and it is settled in the same step: posted as an expense and taken from the payment mode's account. */
@@ -78,7 +80,7 @@ export const v2 = {
   },
   async recordD2v(a: { yearId: string; categoryId: string; vendorId: string; description: string; billAmount: number; payAmount: number; modeId: string; paidOn: string; invoiceNo?: string; billDate?: string; txnRef?: string; eventId?: string | null; activityId?: string | null; billProof: unknown | null; paymentProof: unknown | null; justification?: string; unplannedReason?: string }) {
     return ok(await supabase.rpc('record_d2v_expense', { p_year_id: a.yearId, p_category_id: a.categoryId, p_vendor_id: a.vendorId, p_description: a.description, p_bill_amount: a.billAmount, p_pay_amount: a.payAmount,
-      p_mode_id: a.modeId, p_paid_on: a.paidOn, p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null, p_txn_ref: a.txnRef || null, p_event_id: a.eventId || null, p_activity_id: a.activityId || null,
+      p_mode_id: a.modeId, p_paid_on: a.paidOn, p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null, p_txn_ref: a.txnRef || null, p_event_id: a.eventId || null,
       p_is_unplanned: !!a.unplannedReason, p_unplanned_reason: a.unplannedReason || null, p_bill_proof: a.billProof, p_payment_proof: a.paymentProof, p_no_evidence_justification: a.justification || null })) as string;
   },
   async verifyD2v(id: string, comment?: string) { return ok(await supabase.rpc('verify_d2v_expense', { p_expense_id: id, p_comment: comment || null })) as string; },
@@ -94,7 +96,6 @@ export const v2 = {
   async joinableOrgs() { return (ok(await supabase.rpc('list_joinable_organisations')) ?? []) as { id: string; name: string; slug: string }[]; },
   async myAccessRequests() { return (ok(await supabase.rpc('my_access_requests')) ?? []) as { id: string; organisation_id: string; org_name: string; status: string; decision_reason: string | null; created_at: string }[]; },
   async requestAccess(orgId: string, fullName: string, note?: string) { return ok(await supabase.rpc('request_organisation_access', { p_org_id: orgId, p_full_name: fullName, p_note: note || null })) as string; },
-  async saveExpenseCategory(a: { id?: string; name: string; active: boolean; sort: number }) { return ok(await supabase.rpc('save_expense_category', { p_id: a.id ?? null, p_name: a.name, p_is_active: a.active, p_sort_order: a.sort })) as string; },
   async createCommitment(a: { yearId: string; donorId: string; committed: number; categoryId?: string | null; eventId: string; purpose?: string; restricted?: boolean; restrictionNote?: string; solicitorName?: string }) {
     return ok(await supabase.rpc('create_commitment', { p_year_id: a.yearId, p_donor_id: a.donorId, p_committed: a.committed, p_category_id: a.categoryId ?? null, p_event_id: a.eventId ?? null, p_purpose: a.purpose || null, p_is_restricted: !!a.restricted, p_restriction_note: a.restricted ? a.restrictionNote || null : null, p_solicitor_name: a.solicitorName?.trim() || null })) as string;
   },
@@ -103,17 +104,11 @@ export const v2 = {
     ok(await supabase.rpc('correct_expense_post_payment', { p_expense_id: a.id, p_new_bill_date: a.billDate || null, p_new_category_id: a.categoryId || null, p_payment_id: a.paymentId || null, p_new_mode_id: a.modeId || null, p_reason: a.reason }));
   },
   async activateEvent(id: string) { ok(await supabase.rpc('activate_event', { p_event_id: id })); },
-  async saveEventV2(a: { id?: string; yearId?: string; typeId?: string | null; name: string; description?: string; startsOn?: string; endsOn?: string }) {
-    return ok(await supabase.rpc('save_event_v2', { p_id: a.id ?? null, p_year_id: a.yearId ?? null, p_event_type_id: a.typeId ?? null, p_name: a.name, p_description: a.description || null, p_starts_on: a.startsOn || null, p_ends_on: a.endsOn || null })) as string;
+  async saveEventV2(a: { id?: string; yearId?: string; name: string; description?: string; startsOn?: string; endsOn?: string }) {
+    return ok(await supabase.rpc('save_event_v2', { p_id: a.id ?? null, p_year_id: a.yearId ?? null, p_name: a.name, p_description: a.description || null, p_starts_on: a.startsOn || null, p_ends_on: a.endsOn || null })) as string;
   },
   async reimbursementLiability() { return ok(await supabase.from('v_reimbursement_liability').select('*')) as unknown as Record<string, unknown>[]; },
   async flagsAll(yearId: string) { return ok(await supabase.from('v_flags').select('*').eq('year_id', yearId)) as unknown as FlagRow[]; },
-  async activities() { return ok(await supabase.from('activities').select('id,name,is_active,sort_order').order('sort_order')) as unknown as Activity[]; },
-  async activityBudgets(eventId: string) {
-    return ok(await supabase.from('event_activity_budgets').select('id,event_id,activity_id,suggested_amount,approved_budget,status,revision,revision_reason').eq('event_id', eventId).eq('is_current', true)) as unknown as ActivityBudget[];
-  },
-  async suggestActivityBudget(eventId: string, activityId: string, amount: number, notes?: string) { return ok(await supabase.rpc('suggest_activity_budget', { p_event_id: eventId, p_activity_id: activityId, p_amount: amount, p_notes: notes || null })) as string; },
-  async publishActivityBudget(eventId: string, activityId: string, amount: number, reason?: string) { return ok(await supabase.rpc('publish_activity_budget', { p_event_id: eventId, p_activity_id: activityId, p_amount: amount, p_reason: reason || null })) as string; },
   async resubmitExpense(a: { id: string; description: string; amount: number; categoryId: string; vendorId?: string | null; invoiceNo?: string; billDate?: string }) {
     ok(await supabase.rpc('resubmit_expense', { p_expense_id: a.id, p_description: a.description, p_bill_amount: a.amount, p_category_id: a.categoryId, p_vendor_id: a.vendorId ?? null, p_invoice_no: a.invoiceNo || null, p_bill_date: a.billDate || null }));
   },

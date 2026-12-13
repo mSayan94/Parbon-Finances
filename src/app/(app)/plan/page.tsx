@@ -12,7 +12,7 @@ export default function Plan() {
   const s = useSession(); const [tab, setTab] = useTab<(typeof TABS)[number]>('budget', TABS);
   return (
     <>
-      <PageTitle title="Plan" sub={s.year?.label} />
+      <PageTitle title="Budget" sub={s.year?.label} />
       <Tabs value={tab} onChange={setTab} items={[{ id: 'budget', label: 'Budget' }, { id: 'events', label: 'Events' }, { id: 'funds', label: 'Funds' }, { id: 'year', label: 'Year' }]} />
       {tab === 'budget' && <Budget />}{tab === 'events' && <Events />}{tab === 'funds' && <Funds />}{tab === 'year' && <Years />}
     </>

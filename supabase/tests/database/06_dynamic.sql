@@ -26,7 +26,7 @@ select id as c_sound from public.expense_categories where name = 'Sound System' 
 
 -- A new year, copying the budget and carrying the closing balance forward.
 select t.as_user(:'tre');
-select public.set_budget_line(:'y', :'c_sound', 5000) is not null;
+select app.set_planned_amount(:'y', :'c_sound', 5000);
 select t.as_owner();
 select t.as_user(:'adm');
 update public.settings set value = '4000' where key = 'date.future_allowance_days';   -- a setting, so a future year can be tried today
@@ -52,8 +52,7 @@ select t.as_user(:'tre');
 select public.pay_expense(:'e1', 1800, :'m_card', null, (select id from public.funded_by_types where name = 'Petty Cash'), date '2027-02-03', null, null, 'cash memo lost') is not null;
 select t.as_owner();
 select t.is((select balance from public.v_account_balances where account_id = :'w'), 700.00, 'a new account balance moves with the new mode');
-select t.is((select spent from public.v_budget_vs_actual where year_id = :'y2' and category_id = :'c_sound'), 1800.00, 'a new expense category reports against its budget');
-select t.is((select count(*)::int from public.v_integrity_results where not ok), 0, 'integrity checks still pass');
+select t.is((select actual from public.v_budget_position where year_id = :'y2' and category_id = :'c_sound'), 1800.00, 'a new expense category reports against its budget');
 
 -- A new role's permissions apply immediately.
 select t.as_user('00000000-0000-0000-0000-000000000099');

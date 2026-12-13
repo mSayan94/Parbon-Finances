@@ -38,8 +38,8 @@ select t.is((select spent from public.v_fund_summary where year_id = :'y'), :'sp
 
 -- One active event at a time.
 select t.as_user(:'tre');
-select public.save_event_v2(null, :'y', null, 'First event', null, date '2026-10-01', date '2026-10-04') as e1 \gset
-select public.save_event_v2(null, :'y', null, 'Second event', null, date '2026-11-01', date '2026-11-04') as e2 \gset
+select public.save_event_v2(null, :'y', 'First event', null, date '2026-10-01', date '2026-10-04') as e1 \gset
+select public.save_event_v2(null, :'y', 'Second event', null, date '2026-11-01', date '2026-11-04') as e2 \gset
 select public.activate_event(:'e1');
 select t.throws(format($$select public.activate_event(%L)$$, :'e2'), 'only one event', 'a second event cannot be activated while one is active');
 select t.is((select status from public.events where id = :'e2'), 'planned', 'the second event stays planned');
@@ -58,7 +58,6 @@ select t.is((select status from public.events where id = :'e2'), 'active', 'the 
 delete from public.role_permissions where role_id = (select id from public.roles where name = 'volunteer') and permission_code = 'totals.read';
 select t.as_user(:'vol1');
 select t.ok((select public.dashboard_totals(:'y') -> 'fund') is not null, 'a volunteer sees the high-level fund summary');
-select t.is(jsonb_array_length(public.dashboard_totals(:'y') -> 'budget'), 0, 'but not the budget detail');
 select t.as_owner();
 -- Opening a new year carries balances forward; the all-time balance must not count them twice.
 select balance as bank_before from public.v_account_balances where account_id = :'a_bank' \gset

@@ -28,9 +28,11 @@ test('validation: a volunteer without the verify permission sees no donations to
 });
 
 test('claims: an approver sees a reimbursement waiting and can approve it', async ({ page }) => {
-  const calls: Call[] = []; await mock(page, ALL, calls, [], { expenseKind: 'reimbursement' }); await page.goto('/expenses/view/?id=e1');
-  await expect(page.getByText('Claim by Other Person')).toBeVisible(); await page.getByRole('button', { name: 'Approve and settle' }).click();
-  await page.getByRole('dialog').locator('select').selectOption('m1');
+  const calls: Call[] = []; await mock(page, [...ALL, 'expense.pay'], calls, [], { expenseKind: 'reimbursement' }); await page.goto('/expenses/view/?id=e1');
+  await expect(page.getByText('Claim by Other Person')).toBeVisible(); await page.getByRole('button', { name: 'Approve and Settle' }).click();
+  const dlg = page.getByRole('dialog'); await expect(dlg.getByText('Other Person', { exact: true })).toBeVisible();
+  await dlg.locator('select').selectOption('m1'); await page.waitForTimeout(300); expect(calls.some((c) => c.fn === 'approve_reimbursement_and_pay')).toBe(false); // choosing the mode moves no money
+  await dlg.getByRole('button', { name: 'Approve and Settle' }).click();
   await expect.poll(() => calls.some((c) => c.fn === 'approve_reimbursement_and_pay')).toBe(true);
   expect(calls.find((c) => c.fn === 'approve_reimbursement_and_pay')!.body.p_mode_id).toBe('m1'); expect(calls.some((c) => c.fn === 'approve_reimbursement')).toBe(false);
 });
@@ -77,7 +79,7 @@ test('a volunteer with only the expense permission can log a bill a sponsor paid
 test('how-was-it-paid cards: nothing is chosen at first, the choice sets the button, and a volunteer sees different words from the Treasurer', async ({ page }) => {
   await mock(page, ['totals.read', 'expense.submit', 'proof.upload']); await page.goto('/home/'); await page.getByRole('button', { name: 'Log bill', exact: true }).click();
   const d = page.getByRole('dialog'); await expect(d.getByRole('radio', { name: /My own money/ })).not.toBeChecked(); await expect(d.getByRole('button', { name: 'Submit Expense' })).toBeVisible();
-  await d.locator('label', { hasText: /My own money/ }).click(); await expect(d.getByRole('button', { name: 'Submit Reimbursement request' })).toBeVisible(); await expect(d.getByText('Claim it back')).toBeVisible();
+  await d.locator('label', { hasText: /My own money/ }).click(); await expect(d.getByRole('button', { name: 'Submit Re-imbursement Request' })).toBeVisible(); await expect(d.getByText('Claim it back')).toBeVisible();
   await d.locator('label', { hasText: /Committee funds/ }).click(); await expect(d.getByRole('button', { name: 'Submit Expense' })).toBeVisible();
   await d.locator('label', { hasText: /Paid by sponsor/ }).click(); await expect(d.getByRole('button', { name: 'Submit for approval' })).toBeVisible();
 });
@@ -125,4 +127,66 @@ test('pledge is role driven: a volunteer sees it only when a role gives donor.wr
   await expect(page.getByRole('button', { name: 'Pledge', exact: true })).toHaveCount(0);
   await mock(page, ['totals.read', 'expense.submit', 'donation.record', 'donor.write']); await page.goto('/home/');
   await expect(page.getByRole('button', { name: 'Pledge', exact: true })).toBeVisible();
+});
+
+test('expense form: choosing a category shows its budget, what is paid, and a yellow note for what is waiting, totals only', async ({ page }) => {
+  await mock(page, ['totals.read', 'expense.submit', 'proof.upload']); await page.goto('/expenses/'); await page.getByRole('button', { name: '+ Record expense' }).click();
+  const d = page.getByRole('dialog'); await expect(d.getByTestId('budget-card')).toHaveCount(0);
+  await d.getByRole('button', { name: 'Event One' }).click(); await d.getByRole('button', { name: 'Decor' }).click(); await d.getByRole('button', { name: 'Flowers' }).click();
+  const c = d.getByTestId('budget-card'); await expect(c.getByText('Total Budget')).toBeVisible(); await expect(c.getByText('Already Paid')).toBeVisible(); await expect(c.getByText('Remaining')).toBeVisible();
+  await expect(c.getByText(/10,000/).first()).toBeVisible(); await expect(c.getByRole('note')).toContainText(/2,000.*pending approval.*consult your treasurer/);
+});
+
+test('budget screen (draft): three figures in one row, spend hidden, the Admin edits, deletes and finalises', async ({ page }) => {
+  const calls: Call[] = []; await mock(page, ['totals.read', 'money.read_all', 'budget.manage'], calls); await page.goto('/plan/');
+  await expect(page.getByRole('heading', { name: 'Budget', exact: true })).toBeVisible();
+  for (const l of ['Total Pledged', 'Actual Spent', 'Remaining (vs Spent)']) await expect(page.getByText(l, { exact: true })).toBeVisible();
+  const boxes = await Promise.all(['Total Pledged', 'Actual Spent', 'Remaining (vs Spent)'].map((l) => page.getByText(l, { exact: true }).boundingBox()));
+  expect(new Set(boxes.map((b) => Math.round(b!.y))).size).toBe(1);
+  await expect(page.getByText('Draft', { exact: true }).first()).toBeVisible(); await expect(page.getByText('Committed:', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Decor', { exact: true })).toBeVisible(); await expect(page.getByText('Flowers', { exact: true })).toBeVisible(); await expect(page.getByText('Miscellaneous', { exact: true })).toBeVisible();
+  await page.getByTitle('Edit planned amount').first().click(); await page.getByLabel('Planned amount').fill('12000'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => calls.some((c) => c.fn === 'budget_save_line')).toBe(true);
+  const b = calls.find((c) => c.fn === 'budget_save_line')!.body; expect(b.p_line_id).toBe('c2'); expect(b.p_amount).toBe(12000); expect(b.p_group_id).toBe('g1');
+  await page.getByRole('button', { name: 'Delete Flowers' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => calls.find((c) => c.fn === 'budget_delete_line')?.body.p_line_id).toBe('c2');
+  await page.getByRole('button', { name: 'Delete Decor' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => calls.find((c) => c.fn === 'budget_delete_group')?.body.p_group_id).toBe('g1');
+  await page.getByRole('button', { name: 'Finalise budget' }).click(); await page.getByRole('button', { name: 'Confirm and finalise' }).click();
+  await expect.poll(() => calls.find((c) => c.fn === 'budget_finalise')?.body.p_event_id).toBe('ev1');
+});
+
+test('budget screen (finalised): spend shows, nothing can be added or deleted, names and amounts can still change', async ({ page }) => {
+  const calls: Call[] = []; await mock(page, ['totals.read', 'money.read_all', 'budget.manage'], calls, [], { finalisedBudget: true }); await page.goto('/plan/');
+  await expect(page.getByText('Finalised', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Committed:', { exact: true }).first()).toBeVisible(); await expect(page.getByText('Pending:', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete Flowers' })).toHaveCount(0); await expect(page.getByRole('button', { name: 'Delete Decor' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add category' })).toHaveCount(0); await expect(page.getByRole('button', { name: 'Add parent category' })).toHaveCount(0); await expect(page.getByRole('button', { name: 'Finalise budget' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rename Decor' }).click(); await page.getByRole('textbox', { name: 'Name' }).fill('Decoration'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => calls.find((c) => c.fn === 'budget_save_group')?.body.p_name).toBe('Decoration');
+  await page.getByTitle('Edit planned amount').first().click(); await page.getByLabel('Planned amount').fill('11000'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => calls.find((c) => c.fn === 'budget_save_line')?.body.p_amount).toBe(11000);
+});
+
+test('budget screen: someone who cannot manage budgets can read it but not edit it', async ({ page }) => {
+  await mock(page, ['totals.read', 'money.read_all']); await page.goto('/plan/');
+  await expect(page.getByText('Flowers', { exact: true })).toBeVisible(); await expect(page.getByLabel('Planned amount')).toHaveCount(0); await expect(page.getByRole('button', { name: 'Add category' })).toHaveCount(0); await expect(page.getByRole('button', { name: 'Finalise budget' })).toHaveCount(0);
+});
+
+test('budget screen: old expenses can be reviewed and moved onto the event\'s categories', async ({ page }) => {
+  const calls: Call[] = []; await mock(page, ['totals.read', 'money.read_all', 'budget.manage'], calls); await page.goto('/plan/');
+  await page.getByRole('button', { name: 'Move old expenses into this budget' }).click();
+  await expect(page.getByText('Now on Category One · no event yet')).toBeVisible(); await expect(page.getByLabel('Category for EXP-1')).toHaveValue('c2');
+  await page.getByLabel('Reason for moving (recorded in the audit log)').fill('Tidy up'); await page.getByRole('button', { name: 'Move 1 expense' }).click();
+  await expect.poll(() => calls.find((c) => c.fn === 'budget_reclassify_expenses')?.body.p_reason).toBe('Tidy up');
+  expect(calls.find((c) => c.fn === 'budget_reclassify_expenses')!.body.p_event_id).toBe('ev1');
+  expect((calls.find((c) => c.fn === 'budget_reclassify_expenses')!.body.p_moves as { category_id: string }[])[0].category_id).toBe('c2');
+});
+
+test('expense form: the event comes first, then a parent group and a child category; the miscellaneous line stands alone', async ({ page }) => {
+  await mock(page, ['totals.read', 'expense.submit', 'proof.upload']); await page.goto('/expenses/'); await page.getByRole('button', { name: '+ Record expense' }).click();
+  const d = page.getByRole('dialog'); await expect(d.getByRole('button', { name: 'Event One' })).toBeVisible();
+  await d.getByRole('button', { name: 'Decor' }).click(); await expect(d.getByRole('button', { name: 'Flowers' })).toBeVisible(); await expect(d.getByRole('button', { name: 'Category One' })).toHaveCount(0);
+  await d.getByRole('button', { name: 'Flowers' }).click(); await expect(d.getByTestId('budget-card').getByRole('heading', { name: 'Decor › Flowers' })).toBeVisible();
+  await d.getByRole('button', { name: 'Miscellaneous' }).click(); await expect(d.getByRole('button', { name: 'Flowers' })).toHaveCount(0);
 });

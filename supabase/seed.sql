@@ -125,6 +125,7 @@ insert into public.settings (key, value, description, is_public) values
   ('number.grouping', '"en-IN"',                    'Digit grouping', true),
   ('approval.threshold',      '2000',  'Expenses above this amount need approval', false),
   ('approval.required_count', '1',     'Approvers needed above the threshold', false),
+  ('budget.misc_name', '"Miscellaneous"', 'Name of the standalone line every event budget has for what no group covers', false),
   ('d2v.volunteer_needs_verification', '0', 'A volunteer''s payment from committee funds waits for verification (1) or is posted at once (0)', false),
   ('amount.min',      '1',        'Smallest amount accepted', false),
   ('amount.max',      '10000000', 'Largest amount accepted', false),

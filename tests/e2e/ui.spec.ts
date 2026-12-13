@@ -48,7 +48,7 @@ test('quick log: a volunteer expense paid from committee funds is a direct vendo
   await dlg.locator('label', { hasText: /Committee funds/ }).click();
   await dlg.getByRole('button', { name: /^Add \$500/ }).click(); await dlg.getByRole('button', { name: /^Add \$500/ }).click(); await expect(dlg.getByLabel('Bill amount')).toHaveValue('1000'); // the + step comes from settings
   await dlg.getByLabel(/What is it for/).fill('Lights'); await dlg.getByRole('button', { name: 'Vendor or shop' }).click(); await dlg.getByRole('option', { name: 'Vendor One' }).click(); await dlg.getByLabel(/Bill or invoice number/).fill('INV-9');
-  await dlg.getByRole('button', { name: 'Category One' }).click();
+  await dlg.getByRole('button', { name: 'Event One' }).click(); await dlg.getByRole('button', { name: 'Decor' }).click(); await dlg.getByRole('button', { name: 'Flowers' }).click();
   await dlg.getByRole('switch', { name: 'Unplanned expense' }).click(); await expect(dlg.getByLabel(/Why was it not planned/)).toBeVisible();
   await dlg.getByRole('button', { name: 'Save', exact: true }).click(); await expect(dlg.getByText('Say why it was not planned')).toBeVisible(); expect(calls.some((c) => c.fn === 'submit_expense')).toBe(false); // nothing sent while incomplete
   await dlg.getByLabel(/Why was it not planned/).fill('Storm'); await dlg.locator('input[type=file]').setInputFiles({ name: 'bill.png', mimeType: 'image/png', buffer: PNG });

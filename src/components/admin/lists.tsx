@@ -12,12 +12,10 @@ type FieldDef = { key: string; label: string; kind: 'text' | 'bool' | 'money' | 
 const LISTS: { table: LookupTable; label: string; perm: string; fields: FieldDef[] }[] = [
   { table: 'payment_modes', label: 'Payment modes', perm: 'lookups.manage', fields: [{ key: 'requires_proof', label: 'Proof required', kind: 'bool' }, { key: 'requires_txn_ref', label: 'Reference required', kind: 'bool' }, { key: 'default_account_id', label: 'Goes into account', kind: 'account' }] },
   { table: 'accounts', label: 'Accounts', perm: 'lookups.manage', fields: [{ key: 'type', label: 'Type', kind: 'select', options: ['bank', 'cash', 'pass_through'] }] },
-  { table: 'expense_categories', label: 'Expense categories', perm: 'lookups.manage', fields: [] },
   { table: 'donor_categories', label: 'Donor categories', perm: 'lookups.manage', fields: [{ key: 'color', label: 'Colour (e.g. #4F46E5)', kind: 'text' }] },
   { table: 'payment_stages', label: 'Payment stages', perm: 'lookups.manage', fields: [] },
   { table: 'funded_by_types', label: 'Funded by', perm: 'lookups.manage', fields: [{ key: 'is_donor_funded', label: 'Paid directly by a donor', kind: 'bool' }] },
   { table: 'proof_kinds', label: 'Proof types', perm: 'lookups.manage', fields: [] },
-  { table: 'event_types', label: 'Event types', perm: 'event.manage', fields: [] },
   { table: 'sponsorship_packages', label: 'Sponsor packages', perm: 'sponsorship.record', fields: [{ key: 'default_amount', label: 'Usual amount', kind: 'money' }, { key: 'benefits', label: 'Benefits', kind: 'text' }] },
 ];
 
@@ -25,7 +23,7 @@ export function Lists() {
   const s = useSession(); const allowed = LISTS.filter((l) => s.can(l.perm)); const [sel, setSel] = useState<LookupTable>(allowed[0]?.table ?? 'payment_modes'); const [edit, setEdit] = useState<Record<string, unknown> | 'new' | null>(null);
   const def = LISTS.find((l) => l.table === sel)!; const org = s.org!.id;
   const rows = useQuery({ queryKey: ['adminlist', org, sel], queryFn: () => data.adminList(sel) });
-  const accounts = useLookup('accounts'); const toggle = useAction((r: Record<string, unknown>) => sel === 'expense_categories' ? data.saveExpenseCategory({ id: String(r.id), name: String(r.name), active: !r.is_active, sort: Number(r.sort_order ?? 0) }).then(() => undefined) : data.saveLookup(sel, { id: r.id, is_active: !r.is_active }), 'Updated');
+  const accounts = useLookup('accounts'); const toggle = useAction((r: Record<string, unknown>) => data.saveLookup(sel, { id: r.id, is_active: !r.is_active }), 'Updated');
   if (allowed.length === 0) return <p className="text-sm text-muted">You cannot edit lists.</p>;
   return (
     <>
@@ -42,7 +40,7 @@ export function Lists() {
 function ListDialog({ table, def, row, nextOrder, onClose }: { table: LookupTable; def: (typeof LISTS)[number]; row: Record<string, unknown> | null; nextOrder: number; onClose: () => void }) {
   const accounts = useLookup('accounts'); const [v, setV] = useState<Record<string, unknown>>({ ...(row ?? { is_active: true, sort_order: nextOrder }) });
   const set = (k: string, x: unknown) => setV((o) => ({ ...o, [k]: x }));
-  const act = useAction(() => table === 'expense_categories' ? data.saveExpenseCategory({ id: row ? String(row.id) : undefined, name: String(v.name ?? '').trim(), active: v.is_active !== false, sort: Number(v.sort_order ?? 0) }).then(() => undefined) : data.saveLookup(table, { ...v, name: String(v.name ?? '').trim() }), 'Saved');
+  const act = useAction(() => data.saveLookup(table, { ...v, name: String(v.name ?? '').trim() }), 'Saved');
   const needsType = table === 'accounts' && !v.type;
   return (
     <Modal title={row ? 'Edit' : 'Add'} onClose={onClose}>

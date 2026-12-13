@@ -103,7 +103,7 @@ Abbreviations: "Treasurer persona" = persona `admin_treasurer`. "perm" = permiss
 47. Visibility: a person sees donations they created, were named on, or collected; people with `money.read_all` or `volunteer.activity_read` see all. [DB 038 RLS]
 48. UI Quick Log "Receive" requires a proof file for every mode, including Cash; the Receipts form also requires a file. So in the UI cash proof is effectively mandatory although the DB and the docs say it is optional for Cash. [UI] FLAG
 49. Donor details are minimal: name, block, flat, optional phone/email; no ID numbers. `donors_identity_uq` prevents duplicate identities. Donor info visibility: `donor.read` / `donor.info_read`. [DB 004, 020; docs A4]
-50. Donor categories, payment modes, accounts, proof kinds, expense categories, event types, sponsor packages are admin-managed lists (soft deactivate, never delete). [DB 003, 010; UI Admin > Lists]
+50. Donor categories, payment modes, accounts, proof kinds, sponsor packages (an event's expense categories live in its Budget) are admin-managed lists (soft deactivate, never delete). [DB 003, 010; UI Admin > Lists]
 
 ## 3. Cash handover
 
@@ -1161,7 +1161,6 @@ Permission to see each list (a list button appears only if the person holds that
 | Payment stages | payment_stages | lookups.manage | none |
 | Funded by | funded_by_types | lookups.manage | "Paid directly by a donor" (checkbox) |
 | Proof types | proof_kinds | lookups.manage | none |
-| Event types | event_types | event.manage | none |
 | Sponsor packages | sponsorship_packages | sponsorship.record | "Usual amount" (money input, `parseAmount`; empty saves null), "Benefits" (text) |
 
 Behaviour common to every list:

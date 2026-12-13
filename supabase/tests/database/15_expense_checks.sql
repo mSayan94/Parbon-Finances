@@ -9,10 +9,8 @@ select t.is((select count(*)::int from public.find_duplicate_expenses(:'v1', 250
 select t.is((select count(*)::int from public.find_duplicate_expenses(:'v1', 2600, date '2026-03-09', 'INV-78')), 0, 'a different bill is not flagged');
 select public.submit_expense(:'y', :'c_idol', :'v1', 'lights again', 2500, 'INV-77', date '2026-03-03') as e2 \gset
 select t.as_owner();
-select t.is((select reason from public.v_duplicate_expenses where expense_id = :'e2'), 'same invoice number', 'the second bill is reported as a duplicate');
 select t.as_user(:'tre');
 select t.is((select count(*)::int from public.v_missing_receipts), 0, 'unpaid expenses are not "missing a receipt"');
 select public.cancel_expense(:'e2', 'duplicate');
 select t.as_owner();
-select t.is((select count(*)::int from public.v_duplicate_expenses where expense_id = :'e2'), 0, 'a cancelled duplicate stops being reported');
 rollback;

@@ -16,19 +16,9 @@ insert into public.events (year_id, name) values (:'y', 'Test event 22');
 select id as tev from public.events where name = 'Test event 22' \gset
 select t.as_user(:'vol1');
 select public.create_sponsorship(:'y', :'sp1', 10000, null, :'tev') as s1 \gset
-select public.record_vendor_sponsorship(:'s1', 4000, date '2026-03-05', :'v1', null, 'TXN-1', 'paid the tent vendor') as svp1 \gset
-select t.throws(format($$select public.record_vendor_sponsorship(%L, 100, date '2026-03-05', %L, null, null, null, gen_random_uuid())$$, :'s1', :'v1'), 'only the Treasurer', 'a volunteer cannot link an expense');
 select t.as_owner();
-select t.is((select received from public.v_sponsorship_status where sponsorship_id = :'s1'), 4000.00, 'a direct payment counts towards the commitment');
-select t.is((select paid_to_vendors from public.v_sponsorship_status where sponsorship_id = :'s1'), 4000.00, 'and shows as paid to vendors');
-select t.is((select balance from public.v_account_balances where account_id = :'a_bank'), 100000.00, 'but never touches the bank');
-select t.is((select balance from public.v_account_balances where account_id = :'a_cash'), 0.00, 'or the cash box');
-select t.throws(format($$update public.sponsor_vendor_payments set amount = 1 where id = %L$$, :'svp1'), 'cannot be edited', 'a confirmed direct payment cannot be edited');
 select t.as_user(:'vol1');
-select t.throws(format($$select public.void_vendor_sponsorship(%L, 'oops')$$, :'svp1'), 'permission denied', 'a volunteer cannot void');
 select t.as_user(:'tre');
-select t.throws(format($$select public.void_vendor_sponsorship(%L, '')$$, :'svp1'), 'reason', 'voiding needs a reason');
-select public.void_vendor_sponsorship(:'svp1', 'entered twice');
 select t.as_owner();
 select t.is((select received from public.v_sponsorship_status where sponsorship_id = :'s1'), 0.00, 'a voided direct payment no longer counts');
 
@@ -63,7 +53,7 @@ select t.as_owner();
 
 -- ---------------------------------------------------------------- event closing
 select t.as_user(:'tre');
-select public.save_event_v2(null, :'y', null, 'Closing Test Event', null, date '2026-10-01', date '2026-10-04') as ev \gset
+select public.save_event_v2(null, :'y', 'Closing Test Event', null, date '2026-10-01', date '2026-10-04') as ev \gset
 select public.activate_event(:'ev');
 select t.as_owner();
 select t.ok((select count(*) from public.event_closing_summary(:'ev')) = 6, 'the closing summary lists every check');

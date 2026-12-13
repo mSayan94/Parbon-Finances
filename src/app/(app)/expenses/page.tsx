@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { data } from '@/lib/data';
 import { useSession } from '@/lib/session';
-import { useLookup, useStatusLabel } from '@/lib/queries';
+import { catPath, useLookup, useStatusLabel } from '@/lib/queries';
 import { EntityManager } from '@/components/directory';
 import { Card, Empty, ErrorBox, PageTitle, Pill, SearchBox, Skeleton, Stat, StatusPill } from '@/components/ui';
 import { useShell } from '@/components/shell';
@@ -38,7 +38,7 @@ function ExpenseList() {
   const needle = q.trim().toLowerCase();
   const matches = (e: { status: string; id: string }) => filter === 'all' || (filter === 'review' && WAITING.includes(e.status)) || (filter === 'paid' && e.status === 'paid') || (filter === 'topay' && e.status === 'approved' && Number(dueBy.get(e.id)?.due ?? 0) > 0);
   const rows = (list.data ?? []).filter((e) => matches(e)
-    && (!needle || [e.doc_no, e.description, vendors.name(e.vendor_id), cats.name(e.category_id), e.invoice_no ?? ''].join(' ').toLowerCase().includes(needle)));
+    && (!needle || [e.doc_no, e.description, vendors.name(e.vendor_id), catPath(cats, e.category_id), e.invoice_no ?? ''].join(' ').toLowerCase().includes(needle)));
   const live = (list.data ?? []).filter((e) => !['rejected', 'cancelled', 'draft'].includes(e.status));
   const total = live.reduce((a, e) => a + Number(e.bill_amount), 0);
   const due = live.reduce((a, e) => a + Number(dueBy.get(e.id)?.due ?? 0), 0);
@@ -66,7 +66,7 @@ function ExpenseList() {
               <Link key={e.id} href={`/expenses/view/?id=${e.id}`} className="flex items-center justify-between gap-3 p-4">
                 <div className="min-w-0">
                   <div className="truncate font-semibold">{e.description}</div>
-                  <div className="truncate text-xs text-muted">{e.doc_no} · {vendors.name(e.vendor_id)} · {cats.name(e.category_id)} · {e.bill_date}</div>
+                  <div className="truncate text-xs text-muted">{e.doc_no} · {vendors.name(e.vendor_id)} · {catPath(cats, e.category_id)} · {e.bill_date}</div>
                   <div className="mt-1 flex flex-wrap gap-1">{e.expense_kind === 'reimbursement' && <Pill>Reimbursement</Pill>}{e.expense_kind === 'd2v' && e.d2v_paid_on && <Pill>Paid from committee funds</Pill>}{e.paid_by_sponsor_id && <Pill>Paid by sponsor</Pill>}{e.unbudgeted && <Pill tone="warn">Not budgeted</Pill>}{fl.map((f) => <Pill key={f} tone="bad">{f.replace(/_/g, ' ')}</Pill>)}</div>
                 </div>
                 <div className="text-right">

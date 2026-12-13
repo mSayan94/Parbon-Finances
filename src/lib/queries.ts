@@ -6,7 +6,7 @@ import { useSession } from './session';
 
 const L = {
   modes: data.modes, accounts: data.accounts, expenseCategories: data.expenseCategories, donorCategories: data.donorCategories,
-  stages: data.stages, fundedBy: data.fundedBy, proofKinds: data.proofKinds, eventTypes: data.eventTypes, packages: data.packages,
+  stages: data.stages, fundedBy: data.fundedBy, proofKinds: data.proofKinds, packages: data.packages,
   donors: data.donors, sponsors: data.sponsors, vendors: data.vendors, events: data.events, funds: data.funds, ledgerAccounts: data.ledgerAccounts, members: data.members,
 };
 type LK = keyof typeof L;
@@ -50,4 +50,10 @@ export function useTab<T extends string>(def: T, allowed: readonly T[]): [T, (t:
   const [tab, set] = useState<T>(def);
   useEffect(() => { const t = new URLSearchParams(location.search).get('tab') as T | null; if (t && allowed.includes(t)) set(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   return [tab, set];
+}
+
+/** A category's name; a child shows its group first ("Decor › Flowers"), so an expense reads as tagged to the budget. */
+export function catPath(l: { byId: Map<string, unknown>; name: (id?: string | null) => string }, id?: string | null) {
+  const c = id ? (l.byId.get(id) as { parent_id?: string | null } | undefined) : undefined;
+  return c?.parent_id ? `${l.name(c.parent_id)} › ${l.name(id)}` : l.name(id);
 }

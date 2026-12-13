@@ -8,6 +8,7 @@ import { useSession } from '@/lib/session';
 import { usePersona } from '@/lib/persona';
 import { parseAmount, useLookup, useProofRules, useToday } from '@/lib/queries';
 import { Chip, Icon, OField, OSelect, Segmented, Sheet, Switch } from './m3';
+import { AlertTriangle, Building2 } from 'lucide-react';
 import { PaidByCards, type PaidBy } from './paid-by-cards';
 import { emptyProof, ProofPicker, type ProofChoice } from './proof';
 import { useToast } from './form';
@@ -17,6 +18,31 @@ export type LogType = 'receive' | 'expense' | 'pledge';
 export interface LogPreset { bySponsor?: boolean; who?: 'donor' | 'sponsor'; donorId?: string; sponsorId?: string; eventId?: string }
 
 /** The guided entry sheet. Every list in it comes from the database; saving goes through the same functions as the full forms. */
+/** What the chosen category has: its approved budget, what is paid, and a yellow note for what is still waiting. Totals only. */
+function BudgetCard({ name, sum }: { name: string; sum: { budget: number | null; paid: number; pending: number } }) {
+  const m = useSession().money; const budget = sum.budget === null ? null : Number(sum.budget); const paid = Number(sum.paid); const pending = Number(sum.pending);
+  const left = budget === null ? null : budget - paid; const pct = (n: number) => (budget ? Math.min(100, Math.max(0, (n / budget) * 100)) : 0);
+  return (
+    <div className="grid gap-3.5 rounded-2xl border border-line bg-surface p-4 shadow-sm" data-testid="budget-card">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-alt text-muted"><Building2 size={16} /></span><h3 className="truncate text-sm font-bold">{name}</h3></div>
+        {left !== null && <span className={clsx('shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold', left >= 0 ? 'border-good/30 bg-goodbg text-good' : 'border-bad/30 bg-badbg text-bad')}>{left >= 0 ? `${m.full(left)} left` : `${m.full(-left)} over`}</span>}
+      </div>
+      {budget !== null && budget > 0 && <div className="grid gap-1.5">
+        <div className="flex h-2 w-full overflow-hidden rounded-full bg-alt"><div style={{ width: `${pct(paid)}%` }} className="bg-primary transition-all" /><div style={{ width: `${pct(Math.min(pending, Math.max(budget - paid, 0)))}%` }} className="bg-warn transition-all" /></div>
+        <div className="flex items-center gap-4 text-[11px] text-muted"><span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-primary" />Paid ({Math.round(pct(paid))}%)</span>{pending > 0 && <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-warn" />Pending ({Math.round(pct(pending))}%)</span>}</div>
+      </div>}
+      <div className={clsx('grid divide-x divide-line rounded-xl border border-line bg-alt py-2.5 text-center', budget === null ? 'grid-cols-1' : 'grid-cols-3')}>
+        {budget !== null && <div><p className="text-[11px] font-medium text-muted">Total Budget</p><p className="num mt-0.5 text-sm font-bold">{m.full(budget)}</p></div>}
+        <div><p className="text-[11px] font-medium text-muted">Already Paid</p><p className="num mt-0.5 text-sm font-semibold">{m.full(paid)}</p></div>
+        {left !== null && <div><p className="text-[11px] font-medium text-muted">Remaining</p><p className={clsx('num mt-0.5 text-sm font-bold', left >= 0 ? 'text-good' : 'text-bad')}>{m.full(left)}</p></div>}
+      </div>
+      {pending > 0 && <div role="note" className="flex items-start gap-2.5 rounded-xl border border-warn/40 bg-warnbg p-3 text-xs leading-relaxed text-warn">
+        <AlertTriangle size={16} className="mt-0.5 shrink-0" /><p><span className="font-bold">NOTE:</span> Additional payments of <span className="font-semibold underline underline-offset-2">{m.full(pending)}</span> have already been submitted against {name} and are pending approval. Please consult your treasurer if needed.</p></div>}
+    </div>
+  );
+}
+
 export function QuickLog(p: { open: boolean; initial?: LogType; preset?: LogPreset; onClose: () => void }) {
   // Nothing is fetched until the sheet is first opened, so ordinary screens stay light.
   const [seen, setSeen] = useState(false); useEffect(() => { if (p.open) setSeen(true); }, [p.open]);
@@ -38,7 +64,7 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
 
   const modes = useLookup('modes'); const accounts = useLookup('accounts'); const cats = useLookup('expenseCategories'); const vendors = useLookup('vendors');
   const events = useLookup('events'); const donors = useLookup('donors'); const sponsors = useLookup('sponsors'); const kinds = useLookup('proofKinds'); const rules = useProofRules();
-  const blank = { amount: '', title: '', billDate: '', vendor: '', newVendor: '', invoice: '', event: '', category: '', unplanned: false, reason: '', donor: '', sponsor: '', mode: '', txn: '', who: 'donor' as 'donor' | 'sponsor', restricted: false, restrictionNote: '', solicitor: '', d2v: false, payee: '', newSponsor: '', rdate: '', donorCat: '', bySponsor: false, paidBy: '' as PaidBy };
+  const blank = { amount: '', title: '', billDate: '', vendor: '', newVendor: '', invoice: '', event: '', category: '', unplanned: false, reason: '', donor: '', sponsor: '', mode: '', txn: '', who: 'donor' as 'donor' | 'sponsor', restricted: false, restrictionNote: '', solicitor: '', d2v: false, payee: '', newSponsor: '', rdate: '', donorCat: '', bySponsor: false, paidBy: '' as PaidBy, group: '' };
   const [f, setF] = useState(blank); const [proof, setProof] = useState<ProofChoice>(emptyProof); const [err, setErr] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) => setF((x) => ({ ...x, [k]: v }));
   useEffect(() => { if (!open) { const t = setTimeout(() => { setF(blank); setProof(emptyProof); setErr({}); setBusy(false); }, 300); return () => clearTimeout(t); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
@@ -52,8 +78,15 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
   const mode = modes.byId.get(f.mode || (modes.rows.find((x) => x.is_active)?.id ?? ''));
   const modeId = f.mode || mode?.id || '';
   const account = accounts.name(mode?.default_account_id);
-  const yearEvents = events.rows.filter((e) => e.year_id === s.year?.id && e.status !== 'closed');
-  const needsEvent = (type === 'receive' && f.who === 'sponsor') || type === 'pledge' || (type === 'expense' && f.bySponsor);
+  const yearEvents = events.rows.filter((e) => e.year_id === s.year?.id && !['completed', 'cancelled'].includes(e.status));
+  // An expense is filed on an event's budget: its parent group, then a child category (the miscellaneous line stands alone).
+  const evCats = cats.rows.filter((c) => !!f.event && c.event_id === f.event && c.is_active);
+  const groups = evCats.filter((c) => !c.parent_id && !c.is_misc && evCats.some((k) => k.parent_id === c.id)); const miscCat = evCats.find((c) => c.is_misc);
+  const children = evCats.filter((c) => !!f.group && c.parent_id === f.group);
+  const catLabel = (id: string) => { const c = cats.byId.get(id); const p = c?.parent_id ? cats.byId.get(c.parent_id) : null; return p ? `${p.name} › ${c?.name}` : (c?.name ?? ''); };
+  const pickEvent = (id: string) => { setF((x) => ({ ...x, event: id, group: '', category: '' })); setErr((x) => ({ ...x, event: '', category: '' })); };
+  const pickCategory = (id: string, group: string) => { setF((x) => ({ ...x, category: id, group })); setErr((x) => ({ ...x, category: '' })); };
+  const needsEvent = (type === 'receive' && f.who === 'sponsor') || type === 'pledge' || type === 'expense';
   // A promise is always against an event. When there is only one open event it is chosen for you.
   useEffect(() => { if (open && needsEvent && !f.event && yearEvents.length === 1) setF((x) => ({ ...x, event: yearEvents[0]?.id ?? '' })); }, [open, needsEvent, f.event, yearEvents.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const cats2 = useLookup('donorCategories');
@@ -62,6 +95,7 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
   // A volunteer logs a payment already made to a vendor: with their own money (automatically a reimbursement request; the Treasurer's approval settles it) or from committee funds (posted and deducted at once). A sponsor who paid the vendor is the third case, below. Only the Treasurer can instead reimburse a volunteer for an expense already made.
   const vol = !isTreasurer && s.can('expense.submit'); const own = vol && f.paidBy === 'own'; const d2v = f.paidBy === 'fund';
   const canSponsorBill = s.can('expense.submit');
+  const budgetSum = useQuery({ queryKey: ['catbudget', s.org?.id, s.year?.id, f.category], queryFn: () => data.categoryBudget(s.year!.id, f.category), enabled: open && !!s.year && type === 'expense' && !!f.category });
   const spStatus = useQuery({ queryKey: ['spstatus', s.org?.id, s.year?.id], queryFn: () => data.sponsorshipStatus(s.year!.id), enabled: open && !!s.year && ((type === 'receive' && f.who === 'sponsor') || (type === 'expense' && f.bySponsor)) });
   const pledgeRows = useQuery({ queryKey: ['pledges', s.org?.id, s.year?.id], queryFn: () => data.pledges(s.year!.id), enabled: open && !!s.year && type === 'receive' && f.who === 'donor' && !!f.donor });
   const donorDue = (pledgeRows.data ?? []).filter((p) => p.donor_id === f.donor).reduce((a, p) => ({ promised: a.promised + Number(p.committed_amount), received: a.received + Number(p.received), due: a.due + Math.max(Number(p.balance_due), 0) }), { promised: 0, received: 0, due: 0 });
@@ -93,8 +127,8 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
     setBusy(true);
     try {
       if (type === 'expense') {
-        if (!f.paidBy) e.paidBy = isTreasurer ? 'Choose how this was paid' : 'Choose how this was paid'; if (f.bySponsor) { if (typingSponsor ? !f.newSponsor.trim() : !f.sponsor) e.sponsor = 'Choose a sponsor, or type the name of a new one'; if (!f.event) e.event = 'Choose the event this is for'; } if (!f.title.trim()) e.title = 'Say what it is for'; if (!f.vendor && !f.newVendor.trim()) e.vendor = 'Choose or add a vendor'; if (d2v && !f.mode) e.mode = 'Choose the payment mode'; if (!f.category) e.category = 'Choose a category';
-        if (!f.invoice.trim()) e.invoice = 'Enter the bill number'; if (f.unplanned && !f.reason.trim()) e.reason = 'Say why it was not planned'; if (!proof.file) e.proof = 'Add the bill (photo or file)';
+        if (!f.paidBy) e.paidBy = isTreasurer ? 'Choose how this was paid' : 'Choose how this was paid'; if (f.bySponsor && (typingSponsor ? !f.newSponsor.trim() : !f.sponsor)) e.sponsor = 'Choose a sponsor, or type the name of a new one'; if (!f.event) e.event = 'Choose the event this is for'; if (!f.title.trim()) e.title = 'Say what it is for'; if (!f.vendor && !f.newVendor.trim()) e.vendor = 'Choose or add a vendor'; if (d2v && !f.mode) e.mode = 'Choose the payment mode'; if (!f.category) e.category = 'Choose a category';
+        if (f.unplanned && !f.reason.trim()) e.reason = 'Say why it was not planned'; if (!proof.file) e.proof = 'Add the bill (photo or file)';
         if (fail(e)) { setBusy(false); return; }
         let vendorId: string | null = f.vendor;
         if (!vendorId) { const v = await data.saveVendor({ name: f.newVendor.trim() }); vendorId = v!.id; void qc.invalidateQueries({ queryKey: ['lookup'] }); }
@@ -144,6 +178,10 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
       : <OSelect label="Sponsor" required placeholder="Choose a sponsor" value={f.sponsor} onChange={(v) => set('sponsor', v)} error={err.sponsor} options={activeSponsors.map((d) => ({ value: d.id, label: d.name }))} />}
     {activeSponsors.length > 0 && <button type="button" className="-mt-2 justify-self-start text-xs font-semibold text-primary" onClick={() => { if (f.newSponsor) set('newSponsor', ''); else { set('newSponsor', ' '); set('sponsor', ''); } }}>{f.newSponsor ? 'Choose a sponsor from the list' : 'Sponsor not in the list? Add one'}</button>}
   </>;
+  const expenseEvent = <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Event <span className="text-bad">*</span></span>
+    <div className="flex flex-wrap gap-1.5">{yearEvents.map((e) => <Chip key={e.id} on={f.event === e.id} onClick={() => pickEvent(e.id)}>{e.name}</Chip>)}</div>
+    {yearEvents.length === 0 && <p className="text-xs text-muted">There is no open event. Ask the Treasurer to add one first.</p>}
+    {err.event && <p role="alert" className="text-xs text-bad">{err.event}</p>}</div>;
   const eventPicker = <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Event <span className="text-bad">*</span></span>
     <div className="flex flex-wrap gap-1.5">{yearEvents.map((e) => <Chip key={e.id} on={f.event === e.id} onClick={() => set('event', e.id)}>{e.name}</Chip>)}</div>
     {yearEvents.length === 0 && <p className="text-xs text-muted">There is no open event. Ask the Treasurer to add one first.</p>}
@@ -183,7 +221,8 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
                 { id: 'fund', title: 'Committee funds', description: 'Card, bank, cash' },
                 ...(canSponsorBill ? [{ id: 'sponsor' as const, title: 'Paid by sponsor', description: 'Approver confirms' }] : []),
               ]} />
-            {f.bySponsor && <>{sponsorPicker}{eventPicker}
+            {expenseEvent}
+            {f.bySponsor && <>{sponsorPicker}
               {f.sponsor && !f.newSponsor && f.event && (openPromise
                 ? <p className="rounded-2xl bg-alt p-3 text-sm">Promised {m.full(openPromise.committed_amount)} · received {m.full(openPromise.received)} · <strong>outstanding {m.full(openPromise.outstanding)}</strong>. This bill is deducted from it. {isTreasurer ? 'It is booked at once' : 'It goes to an approver first, then it is booked'}, and no money passes through our bank or cash.</p>
                 : <p className="rounded-2xl bg-alt p-3 text-xs text-muted">No open promise for this event. The bill amount is recorded as the sponsor's promise and counted as paid. {isTreasurer ? 'It is booked at once' : 'It goes to an approver first, then it is booked'}, and no money passes through our bank or cash.</p>)}</>}
@@ -191,13 +230,15 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
               : <OSelect label="Vendor or shop" required placeholder="Choose" value={f.vendor} onChange={(v) => set('vendor', v)} error={err.vendor} options={vendors.rows.filter((v) => v.is_active).map((v) => ({ value: v.id, label: v.name }))} />}
             {s.can('vendor.write') && <button type="button" className="-mt-2 justify-self-start text-xs font-semibold text-primary" onClick={() => { if (f.newVendor) set('newVendor', ''); else { set('newVendor', ' '); set('vendor', ''); } }}>{f.newVendor ? 'Choose an existing vendor/payee' : 'Add Vendor/Payee'}</button>}
             {!f.bySponsor && <OSelect label="Payment mode" required={d2v} placeholder={d2v ? 'Choose' : 'Not chosen'} value={f.mode} onChange={(v) => set('mode', v)} error={err.mode} options={modes.rows.filter((x) => x.is_active).map((x) => ({ value: x.id, label: x.name }))} />}
-            <OField label="Bill or invoice number" required value={f.invoice} onChange={(v) => set('invoice', v)} error={err.invoice} />
+            <OField label="Bill or invoice number (optional)" value={f.invoice} onChange={(v) => set('invoice', v)} />
             <OField label="Bill date" type="date" value={billDate} onChange={(v) => set('billDate', v)} />
             {dups.length > 0 && <div role="alert" className="rounded-2xl bg-warnbg p-3 text-sm text-warn">Possible duplicate of {dups.map((d) => `${d.doc_no} (${d.bill_date})`).join(', ')}. You can still submit; it will be flagged.</div>}
-            {!f.bySponsor && yearEvents.length > 0 && <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Event</span><div className="flex flex-wrap gap-1.5"><Chip on={f.event === ''} onClick={() => set('event', '')}>None</Chip>{yearEvents.map((e) => <Chip key={e.id} on={f.event === e.id} onClick={() => set('event', e.id)}>{e.name}</Chip>)}</div></div>}
             <div className="grid gap-1.5"><span className="text-xs font-medium text-muted">Category <span className="text-bad">*</span></span>
-              <div className="flex flex-wrap gap-1.5">{cats.rows.filter((c) => c.is_active).map((c) => <Chip key={c.id} on={f.category === c.id} onClick={() => set('category', c.id)}>{c.name}</Chip>)}</div>
+              {!f.event ? <p className="text-xs text-muted">Choose the event first.</p> : evCats.length === 0 ? <p className="text-xs text-muted">This event has no budget categories yet. Ask the Admin to add them in Budget.</p> : <>
+                <div className="flex flex-wrap gap-1.5">{groups.map((g) => <Chip key={g.id} on={f.group === g.id} onClick={() => { setF((x) => ({ ...x, group: g.id, category: '' })); }}>{g.name}</Chip>)}{miscCat && <Chip on={f.category === miscCat.id} onClick={() => pickCategory(miscCat.id, '')}>{miscCat.name}</Chip>}</div>
+                {f.group && <div className="flex flex-wrap gap-1.5 border-l-2 border-line pl-3">{children.map((c) => <Chip key={c.id} on={f.category === c.id} onClick={() => pickCategory(c.id, f.group)}>{c.name}</Chip>)}</div>}</>}
               {err.category && <p role="alert" className="text-xs text-bad">{err.category}</p>}</div>
+            {budgetSum.data && <BudgetCard name={catLabel(f.category)} sum={budgetSum.data} />}
             <div className="grid gap-2.5 rounded-2xl border border-line bg-alt p-3.5">
               <div className="flex items-center justify-between gap-3"><div><div className="text-xs font-semibold">Mark as unplanned or unexpected</div>
                 <div className="text-[11px] text-muted">{threshold !== null ? `Bills above ${m.full(threshold)} go to the approval queue.` : 'Unplanned bills are flagged for review.'}</div></div>
@@ -239,7 +280,7 @@ function QuickLogSheet({ open, initial, preset, onClose }: { open: boolean; init
             <p className="rounded-2xl bg-alt p-3 text-xs text-muted">A promise is not money yet. It is counted under what is still to collect until a payment arrives.</p>
           </>}
 
-          <button type="submit" disabled={busy} className="m3-state flex h-12 w-full items-center justify-center gap-2 rounded-ctl bg-primary text-sm font-medium text-onprimary shadow-[var(--shadow)]"><Icon name="check_circle" filled size={18} />{busy ? 'Saving…' : type === 'expense' ? (vol ? (own ? 'Submit Reimbursement request' : f.paidBy === 'sponsor' ? 'Submit for approval' : 'Submit Expense') : 'Record expense') : type === 'receive' ? 'Record receipt' : 'Record promise'}</button>
+          <button type="submit" disabled={busy} className="m3-state flex h-12 w-full items-center justify-center gap-2 rounded-ctl bg-primary text-sm font-medium text-onprimary shadow-[var(--shadow)]"><Icon name="check_circle" filled size={18} />{busy ? 'Saving…' : type === 'expense' ? (vol ? (own ? 'Submit Re-imbursement Request' : f.paidBy === 'sponsor' ? 'Submit for approval' : 'Submit Expense') : 'Record expense') : type === 'receive' ? 'Record receipt' : 'Record promise'}</button>
         </>}
       </form>
     </Sheet>

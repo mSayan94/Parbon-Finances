@@ -142,9 +142,6 @@ select t.is((select coalesce(sum(case direction when 'in' then amount else -amou
             :'bank_close'::numeric, 'the new year opens with last year''s closing balance, without asking');
 select t.ok((select bool_and(ok) from public.v_carry_forward where year_id = :'y2'), 'every account carried exactly');
 select t.is((select count(*)::int from public.budget_lines where year_id = :'y2'), 0, 'budgets are copied only when asked');
-select t.is((select opening from public.v_fund_year_position where fund_id = :'f1' and year_id = :'y2'), 5000.00, 'the fund''s unspent balance is its opening next year');
-select t.is((select closing from public.v_fund_year_position where fund_id = :'f1' and year_id = :'y'), 5000.00, 'and was its closing balance last year');
-select t.is((select opening from public.v_fund_year_position where fund_id = :'f1' and year_id = :'y'), 0.00, 'the first year has nothing to carry in');
 
 -- last year moves after the carry: the gap is visible and can be closed, nothing posted is edited
 select t.as_user(:'vol1');

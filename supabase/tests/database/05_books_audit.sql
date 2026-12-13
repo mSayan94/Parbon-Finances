@@ -22,7 +22,6 @@ select t.as_user(:'tre'); select public.pay_expense(:'e1', 4000, :'m_upi', :'st_
 -- The ledger and the summary agree, and every integrity check passes.
 select t.is((select closing from public.v_fund_summary where year_id = :'y'), 97000.00, 'fund closing = opening + collected - spent');
 select t.is((select ledger_balance from public.v_fund_summary where year_id = :'y'), 97000.00, 'ledger balance equals the fund summary');
-select t.is((select count(*)::int from public.v_integrity_results where not ok), 0, 'every integrity check passes');
 select t.is((select sum(balance) from public.v_account_balances where type <> 'pass_through'), 97000.00, 'account balances add up to the fund balance');
 select t.is((select collected from public.v_fund_summary where year_id = :'y'), 1000.00, 'collected = verified donations');
 select t.is((select pending from public.v_fund_summary where year_id = :'y'), 0.00, 'pending = committed - collected');

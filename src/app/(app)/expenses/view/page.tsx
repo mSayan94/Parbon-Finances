@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { data } from '@/lib/data';
 import { proofUrl } from '@/lib/data/proof';
 import { useSession } from '@/lib/session';
-import { useLookup, useStatusLabel } from '@/lib/queries';
+import { catPath, useLookup, useStatusLabel } from '@/lib/queries';
 import { Back, Card, CardTitle, ErrorBox, PageTitle, Pill, Skeleton, Stat, StatusPill } from '@/components/ui';
 import { Button, DateInput, Field, Modal as ReasonlessModal, ReasonDialog, Select, TextInput, useAction, useToast } from '@/components/form';
 import { AddProofDialog, PayDialog } from '@/components/expense-dialogs';
@@ -58,7 +58,7 @@ function Detail() {
   return (
     <>
       <Back href="/expenses/" label="Spending" />
-      <PageTitle title={e.description} sub={`${e.doc_no} · ${vendors.name(e.vendor_id)} · ${cats.name(e.category_id)}`} right={<StatusPill status={e.status} label={label(e.status)} />} />
+      <PageTitle title={e.description} sub={`${e.doc_no} · ${vendors.name(e.vendor_id)} · ${catPath(cats, e.category_id)}`} right={<StatusPill status={e.status} label={label(e.status)} />} />
       <div className="mb-4 grid grid-cols-3 gap-3"><Stat label="Bill" value={m.full(e.bill_amount)} /><Stat label="Paid" value={m.full(paid)} tone="good" /><Stat label="Left to pay" value={m.full(Math.max(due, 0))} tone={due > 0 ? 'warn' : undefined} /></div>
       {e.decision_reason && <p className="mb-4 rounded-2xl bg-badbg p-3 text-sm text-bad">Reason: {e.decision_reason}</p>}
       <div className="mb-4 flex flex-wrap gap-2">

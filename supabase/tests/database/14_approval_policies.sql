@@ -102,7 +102,6 @@ select t.throws($$update public.expense_approval_plans set steps = '[]'$$, 'snap
 
 -- Budget availability: approved - actual - committed.
 select t.as_user(:'com1');
-select public.approve_budget_line((select id from public.budget_lines where category_id = :'c_idol' and is_current));
 select t.as_owner();
 select t.ok((select approved_budget = 40000 and actual = 0 from public.v_budget_position where category_id = :'c_idol'), 'the approved budget shows with nothing spent');
 select t.ok((select committed > 0 from public.v_budget_position where category_id = :'c_idol'), 'approved but unpaid expenses count as committed');
