@@ -1,0 +1,4 @@
+project_id = "nidhi"
+
+[api]
+schemas = ["public", "graphql_public", "parbon"]

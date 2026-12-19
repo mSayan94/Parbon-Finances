@@ -1,0 +1,35 @@
+{
+  "name": "nidhi",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Nidhi committee finance dashboard",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint src tests config",
+    "test": "vitest run --config config/vitest.config.ts",
+    "test:e2e": "playwright test --config config/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.10",
+    "@supabase/supabase-js": "^2.120.0",
+    "@tanstack/react-query": "^5.108.4",
+    "lucide-react": "^1.86.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.92.0",
+    "zod": "^4.6.7"
+  }
+}

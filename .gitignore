@@ -1,0 +1,33 @@
+# Never commit a password, a token or a local environment file.
+.env
+.env.*
+
+# Per-machine editor/agent settings, which can contain local paths and tokens.
+.claude/settings.local.json
+.vscode/
+
+# Test + tooling noise
+node_modules/
+test-results/
+playwright-report/
+coverage/
+.playwright/
+.DS_Store
+
+# v2: real donor / financial data never goes in git (the frontend repo is public).
+*.xlsx
+*.csv
+import-data/
+docs/private/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Old Apps Script backend, kept only until it is deleted by hand. Its Code.gs carries the spreadsheet's file ID, so it must never be committed.
+apps-script/
+legacy/
+*.gs
+supabase/.temp/

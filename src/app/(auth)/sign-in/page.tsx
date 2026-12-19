@@ -1,0 +1,129 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { supabase } from '@/lib/supabase';
+import { useSession } from '@/lib/session';
+import { Brand, Filigree } from '@/components/brand';
+import { ThemeToggle } from '@/components/theme-toggle';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+
+export default function SignIn() {
+  const s = useSession();
+  const router = useRouter();
+  const [msg, setMsg] = useState('');
+  const [reset, setReset] = useState(false);
+  const [show, setShow] = useState(false);
+  const schema = z.object({
+    email: s.recovery ? z.string().optional() : z.email('Enter a valid email address.'),
+    password:
+      reset && !s.recovery
+        ? z.string().optional()
+        : z
+            .string()
+            .min(s.recovery ? 8 : 1, s.recovery ? 'Use at least 8 characters.' : 'Enter your password.'),
+  });
+  const f = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) });
+  useEffect(() => {
+    if ((s.status === 'in' || s.status === 'locked') && !s.recovery) router.replace('/home/');
+  }, [s.status, s.recovery, router]);
+  const submit = f.handleSubmit(async (v) => {
+    setMsg('');
+    const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
+    const { error } = s.recovery
+      ? await supabase.auth.updateUser({ password: v.password, data: { must_change_password: false } })
+      : reset
+        ? await supabase.auth.resetPasswordForEmail(v.email ?? '', {
+            redirectTo: `${location.origin + base}/sign-in/`,
+          })
+        : await supabase.auth.signInWithPassword({ email: v.email ?? '', password: v.password ?? '' });
+    if (error) setMsg(error.message);
+    else if (s.recovery) location.assign(`${base}/home/`);
+    else if (reset) setMsg('Check your email for a password reset link.');
+  });
+  return (
+    <main className="auth">
+      <div className="signin">
+        <div className="auth-art">
+          <Filigree />
+          <Brand />
+          <div>
+            <h1>
+              Committee
+              <br />
+              finances
+            </h1>
+            <p>Track contributions, expenses and balances in one place.</p>
+          </div>
+        </div>
+        <form onSubmit={submit} noValidate>
+          <ThemeToggle />
+          <h2>{s.recovery ? 'Choose a password' : reset ? 'Reset password' : 'Welcome back'}</h2>
+          <p>
+            {s.recovery
+              ? 'Use at least eight characters.'
+              : reset
+                ? 'Enter the email you use for Parbon.'
+                : 'Sign in to your Parbon account.'}
+          </p>
+          {!s.recovery && (
+            <label>
+              Email address
+              <input
+                type="email"
+                autoComplete="username"
+                placeholder="you@example.com"
+                {...f.register('email')}
+              />
+            </label>
+          )}
+          {(!reset || s.recovery) && (
+            <label>
+              Password
+              <span className="password">
+                <input
+                  type={show ? 'text' : 'password'}
+                  autoComplete={s.recovery ? 'new-password' : 'current-password'}
+                  placeholder="Enter your password"
+                  {...f.register('password')}
+                />
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={show ? 'Hide password' : 'Show password'}
+                  onClick={() => setShow(!show)}
+                >
+                  {show ? <EyeOff /> : <Eye />}
+                </button>
+              </span>
+            </label>
+          )}
+          {(msg || f.formState.errors.email || f.formState.errors.password) && (
+            <span role="alert">
+              {f.formState.errors.email?.message || f.formState.errors.password?.message || msg}
+            </span>
+          )}
+          <button type="submit" className="primary" disabled={f.formState.isSubmitting}>
+            {s.recovery ? 'Save password' : reset ? 'Send reset link' : 'Sign in'}
+            <ArrowRight size={18} />
+          </button>
+          {!s.recovery && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setReset(!reset);
+                setMsg('');
+                f.clearErrors();
+              }}
+            >
+              {reset ? 'Back to sign in' : 'Forgot password?'}
+            </button>
+          )}
+        </form>
+      </div>
+    </main>
+  );
+}
