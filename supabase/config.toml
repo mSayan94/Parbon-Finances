@@ -2,3 +2,7 @@ project_id = "nidhi"
 
 [api]
 schemas = ["public", "graphql_public", "parbon"]
+
+# Evidence files: opened only through this function (private bucket + parbon.get_file_access).
+[functions.file-access]
+verify_jwt = true

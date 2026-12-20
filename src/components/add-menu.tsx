@@ -14,33 +14,27 @@ import {
   Paperclip,
   type LucideIcon,
   ReceiptText,
-  Store,
   UserRound,
   Wallet,
 } from 'lucide-react';
 import { entryWriter, type Mode } from '@/lib/data/entries';
 import { core, type Contact, type Holder, type FinanceEvent, type Profile } from '@/lib/data/home';
-import { money, today, dateLabel } from '@/lib/finance';
+import { money, today } from '@/lib/finance';
 import { entryPresets, type EntryPreset, type Navigate, type Open, type Overlay } from './nav';
 
-const otherActions = [
-  ['Record donation promise', ClipboardList, 'Donation promises'],
-  ['Record sponsorship', Handshake, 'Sponsorships'],
-  ['Donation paid directly to vendor', Store, 'Direct vendor contributions'],
-  ['Sponsor paid vendor directly', Store, 'Sponsor paid vendor directly'],
-] as const;
 const treasuryActions = [
   ['Cash handover', ArrowLeftRight, 'Cash handovers and deposits'],
   ['Deposit cash to bank', Landmark, 'Deposit cash to bank'],
 ] as const;
 
+export type MenuStep = 'main' | 'contribution' | 'promise' | 'expense';
 export function QuickMenu({
-  expense,
+  step,
   open,
   admin,
   go,
 }: {
-  expense: boolean;
+  step: MenuStep;
   open: Open;
   admin: boolean;
   go: Navigate;
@@ -63,11 +57,31 @@ export function QuickMenu({
       <ChevronRight />
     </button>
   );
-  if (expense)
+  if (step === 'contribution')
+    return (
+      <>
+        {choice('Record Donation', 'Money received, or paid straight to a vendor', HandHeart, 'Record Donation')}
+        {choice(
+          'Record Sponsorship',
+          'Sponsor payment to the committee or a vendor',
+          Handshake,
+          'Record Sponsorship',
+          true,
+        )}
+      </>
+    );
+  if (step === 'promise')
+    return (
+      <>
+        {choice('Donation Promise', 'Money promised by a donor', HandHeart, 'Donation Promise')}
+        {choice('Sponsorship Promise', 'A contribution promised by a sponsor', Handshake, 'Sponsorship Promise', true)}
+      </>
+    );
+  if (step === 'expense')
     return (
       <>
         {choice(
-          'Paid from my own money',
+          admin ? 'Paid from my own money' : 'Submit Claim',
           admin ? 'Record your own reimbursement' : 'Request money back from the Treasurer',
           UserRound,
           'Reimbursement',
@@ -83,10 +97,11 @@ export function QuickMenu({
     );
   return (
     <>
-      {choice('Record a donation', 'Money received from a donor', HandHeart, 'Record a Donation')}
+      {choice('Record Contribution', 'A donation or sponsorship payment', HandHeart, 'Record Contribution')}
+      {choice('Record Promise', 'A donation or sponsorship commitment', ClipboardList, 'Record Promise', true)}
       {choice(
-        'Record an expense',
-        'Submit a bill or record a vendor payment',
+        admin ? 'Record Expense' : 'Expenses & claims',
+        admin ? 'Submit a bill or record a vendor payment' : 'Claim money back or record a vendor payment',
         ReceiptText,
         'Record an Expense',
         true,
@@ -96,46 +111,53 @@ export function QuickMenu({
           View donations <ArrowRight />
         </button>
         <button type="button" className="action-link" onClick={() => go('Expenses')}>
-          View expenses <ArrowRight />
+          View {admin ? 'expenses' : 'claims'} <ArrowRight />
         </button>
       </div>
-      <div className="menu-divider" />
-      <button
-        type="button"
-        className="menu-item more-trigger"
-        aria-expanded={expanded}
-        aria-controls="other-actions"
-        onClick={() => setExpanded(!expanded)}
-      >
-        <Ellipsis />
-        <span>Other actions</span>
-        <ChevronDown />
-      </button>
-      <div id="other-actions" className={expanded ? 'other open' : 'other'} inert={!expanded}>
-        <div className="more-list">
-          {[...otherActions, ...(admin ? treasuryActions : [])].map(([label, Icon, to]) => (
-            <button type="button" key={to} className="menu-item" onClick={() => open(to)}>
-              <Icon />
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+      {admin && (
+        <>
+          <div className="menu-divider" />
+          <button
+            type="button"
+            className="menu-item more-trigger"
+            aria-expanded={expanded}
+            aria-controls="other-actions"
+            onClick={() => setExpanded(!expanded)}
+          >
+            <Ellipsis />
+            <span>Other actions</span>
+            <ChevronDown />
+          </button>
+          <div id="other-actions" className={expanded ? 'other open' : 'other'} inert={!expanded}>
+            <div className="more-list">
+              {treasuryActions.map(([label, Icon, to]) => (
+                <button type="button" key={to} className="menu-item" onClick={() => open(to)}>
+                  <Icon />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }
-function Party({
+export function Party({
   label,
   name,
   contacts,
   onChange,
+  value,
 }: {
   label: string;
   name: string;
   contacts: Contact[];
   onChange?: (v: string) => void;
+  value?: string;
 }) {
-  const [id, set] = useState('');
+  const [own, set] = useState('');
+  const id = value ?? own;
   return (
     <>
       <label>
@@ -185,20 +207,10 @@ type Props = {
   done: (msg: string, id?: string) => void;
 };
 export function EntryForm({ mode: action, me, uid, event, holders, done }: Props) {
-  const mode =
-    action === 'Deposit cash to bank' || action === 'Sponsor paid vendor directly'
-      ? entryPresets[action]
-      : action;
+  const mode = action === 'Deposit cash to bank' ? entryPresets[action] : action;
   const [kind, setKind] = useState(
-    action === 'Deposit cash to bank'
-      ? 'bank_deposit'
-      : mode === 'Cash handovers and deposits'
-        ? 'cash_handover'
-        : 'receipt',
+    action === 'Deposit cash to bank' ? 'bank_deposit' : 'cash_handover',
   );
-  const [source, setSource] = useState(action === 'Sponsor paid vendor directly' ? 'sponsor' : 'donor');
-  const [party, setParty] = useState('');
-  const [method, setMethod] = useState('cash');
   const [parent, setParent] = useState('');
   const [from, setFrom] = useState('');
   const admin = me.role === 'treasurer_admin';
@@ -206,23 +218,14 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
     add = mode === 'Add category',
     transfer = mode === 'Cash handovers and deposits';
   const claim = mode === 'Reimbursement',
-    expense = mode === 'Vendor payment',
-    direct = mode === 'Direct vendor contributions';
-  const receipt = !create && !add && !transfer && !claim && !expense;
-  const sponsor = mode === 'Sponsorships' || source === 'sponsor';
-  const promise = mode === 'Donation promises' || kind === 'promise';
-  const cost = claim || expense || direct;
-  const proof =
-    expense ||
-    direct ||
-    (claim && admin) ||
-    (transfer && kind !== 'cash_handover') ||
-    (receipt && !promise && method !== 'cash');
+    expense = mode === 'Vendor payment';
+  const cost = claim || expense;
+  const proof = expense || (claim && admin) || (transfer && kind !== 'cash_handover');
   const id = event?.event_id ?? '';
   const contacts = useQuery({
     queryKey: ['contacts', uid],
     queryFn: core.contacts,
-    enabled: cost || receipt,
+    enabled: cost,
   });
   const categories = useQuery({
     queryKey: ['budget', me.user_id, me.role, id],
@@ -234,12 +237,6 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
     queryFn: core.users,
     enabled: admin && transfer,
   });
-  const promises = useQuery({
-    queryKey: ['promises', uid, id, sponsor],
-    queryFn: () => core.promises(id, sponsor),
-    enabled: receipt && !promise,
-  });
-  const outstanding = promises.data?.filter((p) => p.party === party && p.open_paise > 0);
   const writer = useMemo(() => entryWriter(uid, me.role, id), [uid, me.role, id]);
   const save = useMutation({
     mutationFn: (f: FormData) => writer(mode, f),
@@ -261,7 +258,7 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
       );
     },
   });
-  const error = save.error || contacts.error || categories.error || promises.error || users.error;
+  const error = save.error || contacts.error || categories.error || users.error;
   const year = event?.year_number;
   const dates = {
     min: `${year}-01-01`,
@@ -346,45 +343,6 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
         </>
       ) : (
         <>
-          {mode === 'Sponsorships' && (
-            <label>
-              Sponsorship type
-              <select name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-                <option value="receipt">Payment received</option>
-                <option value="promise">Promise</option>
-              </select>
-            </label>
-          )}
-          {direct && (
-            <label>
-              Contribution type
-              <select name="source" value={source} onChange={(e) => setSource(e.target.value)}>
-                <option value="donor">Donation</option>
-                <option value="sponsor">Sponsorship</option>
-              </select>
-            </label>
-          )}
-          {receipt && (
-            <Party
-              label={sponsor ? 'Sponsor' : 'Donor'}
-              name="party"
-              contacts={contacts.data ?? []}
-              onChange={setParty}
-            />
-          )}
-          {!promise && !!outstanding?.length && (
-            <label>
-              Apply to promise
-              <select name="promise" key={party}>
-                <option value="">New receipt</option>
-                {outstanding.map((p) => (
-                  <option key={p.promise_id} value={p.promise_id}>
-                    {money(p.open_paise)} · {dateLabel(p.promised_on)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           {cost && (
             <>
               <Party label="Vendor" name="vendor" contacts={contacts.data ?? []} />
@@ -451,7 +409,7 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
           <div className="pair">
             {amount}
             <label>
-              {claim ? 'Bill date' : promise ? 'Promise date' : 'Payment date'}
+              {claim ? 'Bill date' : 'Payment date'}
               <input type="date" name="date" required {...dates} />
             </label>
           </div>
@@ -470,10 +428,10 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
               </label>
             </>
           )}
-          {!promise && !transfer && (!claim || admin) && (
+          {!transfer && (!claim || admin) && (
             <label>
               {claim ? 'Settlement method' : 'Payment method'}
-              <select name="method" onChange={(e) => setMethod(e.target.value)}>
+              <select name="method">
                 <option value="cash">{expense && !admin ? 'Committee cash I hold' : 'Cash'}</option>
                 {(!expense || admin) && (
                   <>
@@ -507,7 +465,7 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
       {error && <p role="alert">{error.message}</p>}
       <button
         type="submit"
-        disabled={save.isPending || contacts.isFetching || categories.isFetching || promises.isFetching}
+        disabled={save.isPending || contacts.isFetching || categories.isFetching}
         className="primary"
       >
         {!save.isPending && <Check />}
@@ -521,9 +479,7 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
                 ? admin
                   ? 'Record settlement'
                   : 'Submit claim'
-                : promise
-                  ? 'Save promise'
-                  : 'Record payment'}
+                : 'Record payment'}
       </button>
     </form>
   );

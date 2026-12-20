@@ -1,5 +1,4 @@
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
 import {
   core,
   type Activity,
@@ -13,6 +12,7 @@ import { command } from '@/lib/data/entries';
 import { dateLabel, roles, money, taskGroup, totals } from '@/lib/finance';
 import type { Open, Page } from './nav';
 import { Claims, ActivityList, metrics } from './home/dashboard';
+import { DonationModule } from './donation/donation';
 
 export function Queue({ tasks }: { tasks: Task[] }) {
   return tasks.length ? (
@@ -36,6 +36,7 @@ type Props = {
   initialFilter: string;
   page: Page;
   me: Profile;
+  uid: string;
   current?: FinanceEvent;
   holders: Holder[];
   data?: Snapshot;
@@ -43,8 +44,7 @@ type Props = {
   open: Open;
   done: (msg: string, id?: string) => void;
 };
-export function Modules({ initialFilter, page, me, current, holders, data, inspect, open, done }: Props) {
-  const [filter, set] = useState(initialFilter);
+export function Modules({ initialFilter, page, me, uid, current, holders, data, inspect, open, done }: Props) {
   const id = current?.event_id ?? '';
   const admin = me.role === 'treasurer_admin';
   const write = current?.status === 'active' && me.role !== 'member_auditor';
@@ -65,6 +65,17 @@ export function Modules({ initialFilter, page, me, current, holders, data, inspe
   const list = data?.activity ?? [];
   const sums = totals(list);
   const error = users.error || budget.error || activate.error;
+  if (page === 'Donation' && current && data)
+    return (
+      <DonationModule
+        me={me}
+        uid={uid}
+        current={current}
+        activity={data.activity}
+        initialKind={initialFilter}
+        open={open}
+      />
+    );
   return (
     <section className="card panel enter">
       {error && <p role="alert">{error.message}</p>}
@@ -168,28 +179,9 @@ export function Modules({ initialFilter, page, me, current, holders, data, inspe
         <>
           <header>
             <h2>{current.event_name}</h2>
-            {page === 'Donation' && (
-              <select aria-label="Contribution type" value={filter} onChange={(e) => set(e.target.value)}>
-                <option value="all">All receipts</option>
-                <option value="donation">Donations</option>
-                <option value="sponsorship">Sponsorships</option>
-              </select>
-            )}
-            {write && page !== 'Reports' && (
-              <button
-                type="button"
-                className="link"
-                onClick={() =>
-                  open(
-                    page === 'Expenses'
-                      ? 'Record an Expense'
-                      : filter === 'sponsorship'
-                        ? 'Sponsorships'
-                        : 'Record a Donation',
-                  )
-                }
-              >
-                Record
+            {write && page === 'Expenses' && (
+              <button type="button" className="link" onClick={() => open('Record an Expense')}>
+                {admin ? 'Record Expense' : 'Submit Claim'}
               </button>
             )}
           </header>
@@ -202,13 +194,7 @@ export function Modules({ initialFilter, page, me, current, holders, data, inspe
             ))}
           <ActivityList
             dates
-            items={list.filter(
-              (a) =>
-                page === 'Reports' ||
-                (page === 'Expenses'
-                  ? a.activity_kind === 'expense'
-                  : a.activity_kind !== 'expense' && (filter === 'all' || filter === a.activity_kind)),
-            )}
+            items={list.filter((a) => page === 'Reports' || a.activity_kind === 'expense')}
             inspect={inspect}
           />
         </>

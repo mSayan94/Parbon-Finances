@@ -21,21 +21,36 @@ import { dateLabel, roles, selectEvent, today } from '@/lib/finance';
 import { Brand } from './brand';
 import { ThemeToggle } from './theme-toggle';
 import { Modal, Notice, Success } from './ui';
-import { icons, pages, entries, entryPresets, type Overlay, type Page, type Navigate } from './nav';
+import { icons, pages, pageLabel, entries, entryPresets, type Overlay, type Page, type Navigate } from './nav';
 import { Feed, Metrics, Funds, Detail, Claims } from './home/dashboard';
 import { Modules, Queue } from './modules';
 import { EntryForm, QuickMenu } from './add-menu';
+import { ContributionForm } from './donation/contribution-form';
 
 const sheetTitles: Partial<Record<Overlay, string>> = {
   'New Entry': 'What do you want to record?',
+  'Record Contribution': 'Record Contribution',
+  'Record Promise': 'Record Promise',
   'Record an Expense': 'How was the expense paid?',
-  'Record a Donation': 'Record donation',
+  'Record Donation': 'Record Donation',
+  'Record Sponsorship': 'Record Sponsorship',
+  'Donation Promise': 'Donation Promise',
+  'Sponsorship Promise': 'Sponsorship Promise',
   'Vendor payment': 'Record vendor payment',
-  'Donation promises': 'Record donation promise',
-  Sponsorships: 'Record sponsorship',
-  'Direct vendor contributions': 'Donation paid directly to vendor',
   'Cash handovers and deposits': 'Record handover',
 };
+const menuSteps = {
+  'New Entry': 'main',
+  'Record Contribution': 'contribution',
+  'Record Promise': 'promise',
+  'Record an Expense': 'expense',
+} as const;
+const contributions = {
+  'Record Donation': ['donation', false],
+  'Record Sponsorship': ['sponsorship', false],
+  'Donation Promise': ['donation', true],
+  'Sponsorship Promise': ['sponsorship', true],
+} as const;
 
 export function Shell() {
   const { session, signOut } = useSession();
@@ -149,13 +164,13 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
       <button
         type="button"
         key={p}
-        title={p}
-        aria-label={p}
+        title={pageLabel(p, me.role)}
+        aria-label={pageLabel(p, me.role)}
         aria-current={page === p ? 'page' : undefined}
         onClick={() => go(p)}
       >
         <Icon />
-        <span>{p}</span>
+        <span>{pageLabel(p, me.role)}</span>
         {p === 'Action Centre' && alerts > 0 && <b>{alerts}</b>}
       </button>
     );
@@ -172,7 +187,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
       aria-haspopup="dialog"
       aria-expanded={
         !!overlay &&
-        (overlay === 'Browse' || overlay === 'New Entry' || overlay === 'Record an Expense' || entry)
+        (overlay === 'Browse' || overlay in menuSteps || entry)
       }
       aria-label={member ? 'Browse' : 'New Entry'}
       onClick={() => open(member ? 'Browse' : 'New Entry')}
@@ -276,7 +291,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
               </div>
             ) : (
               <div>
-                <h1>{page}</h1>
+                <h1>{pageLabel(page, me.role)}</h1>
                 {current && <span className={`status ${current.status}`}>{current.status}</span>}
               </div>
             )}
@@ -339,6 +354,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
               key={String(id) + initialFilter}
               page={page}
               me={me}
+              uid={uid}
               current={current}
               holders={holders.data ?? []}
               data={data}
@@ -368,18 +384,24 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
       </nav>
       {overlay && (
         <Modal
-          title={sheetTitles[overlay] ?? overlay}
+          title={
+            overlay === 'Reimbursement' && !admin ? 'Submit Claim' : (sheetTitles[overlay] ?? overlay)
+          }
           confirmation={confirmation}
           onClose={() => open(null)}
           back={
-            overlay === 'Record an Expense'
+            overlay in menuSteps && overlay !== 'New Entry'
               ? () => open('New Entry')
               : entry
                 ? () =>
                     open(
                       overlay === 'Reimbursement' || overlay === 'Vendor payment'
                         ? 'Record an Expense'
-                        : 'New Entry',
+                        : overlay === 'Record Donation' || overlay === 'Record Sponsorship'
+                          ? 'Record Contribution'
+                          : overlay === 'Donation Promise' || overlay === 'Sponsorship Promise'
+                            ? 'Record Promise'
+                            : 'New Entry',
                     )
                 : undefined
           }
@@ -436,12 +458,22 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
                 </button>
               )}
             </div>
-          ) : overlay === 'New Entry' || overlay === 'Record an Expense' ? (
-            <QuickMenu expense={overlay === 'Record an Expense'} open={open} admin={admin} go={go} />
+          ) : overlay in menuSteps ? (
+            <QuickMenu step={menuSteps[overlay as keyof typeof menuSteps]} open={open} admin={admin} go={go} />
+          ) : overlay in contributions ? (
+            <ContributionForm
+              key={id + overlay}
+              kind={contributions[overlay as keyof typeof contributions][0]}
+              promise={contributions[overlay as keyof typeof contributions][1]}
+              me={me}
+              uid={uid}
+              event={current}
+              done={done}
+            />
           ) : (
             <EntryForm
               key={id}
-              mode={overlay}
+              mode={overlay as Parameters<typeof EntryForm>[0]['mode']}
               me={me}
               uid={uid}
               holders={holders.data ?? []}

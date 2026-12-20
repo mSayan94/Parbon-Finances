@@ -4,18 +4,20 @@ import type { Entry } from '@/components/nav';
 import type { Role } from './home';
 
 export type Mode = Entry | 'Create event' | 'Add category';
-type Result = {
+export type Result = {
   event_id?: string;
   parent_category_id?: string;
   contact_id?: string;
   status?: string;
+  promise_id?: string | null;
+  promise_cancelled?: boolean;
   warnings?: unknown[];
 };
 type Args = Record<string, unknown>;
 export async function command(name: string, args: Args, key: string = crypto.randomUUID()) {
   return ok(await supabase.rpc(name, { ...args, p_request_key: key })) as Result;
 }
-async function uploadProof(file: File, uid: string, kind: string) {
+export async function uploadProof(file: File, uid: string, kind: string) {
   const ext =
     file.name
       .split('.')
@@ -36,16 +38,20 @@ async function uploadProof(file: File, uid: string, kind: string) {
   };
 }
 
-// Scope retry keys and completed uploads to one open form. A lost response must not double-post.
-export function entryWriter(uid: string, role: Role, eventId?: string) {
+// One retry key per distinct command signature, so a lost response never double-posts.
+export function retryable() {
   const keys = new Map<string, string>();
-  const files = new WeakMap<File, Awaited<ReturnType<typeof uploadProof>>>();
-  const run = (name: string, args: Args) => {
+  return (name: string, args: Args) => {
     const signature = JSON.stringify([name, args]);
     const key = keys.get(signature) ?? crypto.randomUUID();
     keys.set(signature, key);
     return command(name, args, key);
   };
+}
+// Scope retry keys and completed uploads to one open form. A lost response must not double-post.
+export function entryWriter(uid: string, role: Role, eventId?: string) {
+  const files = new WeakMap<File, Awaited<ReturnType<typeof uploadProof>>>();
+  const run = retryable();
   return async (mode: Mode, f: FormData) => {
     const admin = role === 'treasurer_admin';
     const transfer = mode === 'Cash handovers and deposits';
@@ -99,7 +105,9 @@ export function entryWriter(uid: string, role: Role, eventId?: string) {
         p_from_holder_user_id: get('from'),
         p_to_holder_user_id: get('to') || null,
       });
-    const vendor = get('vendor')
+    const direct = get('destination') === 'vendor';
+    const expenseMode = mode === 'Vendor payment' || mode === 'Reimbursement';
+    const vendor = (expenseMode ? get('vendor') : direct)
       ? { p_vendor_contact_id: await contact('vendor'), p_budget_child_category_id: get('category') }
       : {};
     if (mode === 'Vendor payment' || mode === 'Reimbursement') {
@@ -119,12 +127,12 @@ export function entryWriter(uid: string, role: Role, eventId?: string) {
           })
         : run('submit_claim', { ...claim, p_claimed_amount_paise: amount });
     }
-    const sponsor = mode === 'Sponsorships' || get('source') === 'sponsor';
+    const sponsor = mode === 'Record Sponsorship' || mode === 'Sponsorship Promise';
     const party = {
       p_event_id: eventId,
       [sponsor ? 'p_sponsor_contact_id' : 'p_donor_contact_id']: await contact('party'),
     };
-    if (mode === 'Donation promises' || get('kind') === 'promise')
+    if (mode === 'Donation Promise' || mode === 'Sponsorship Promise')
       return run(sponsor ? 'create_sponsorship_promise' : 'create_donation_promise', {
         ...party,
         p_promised_amount_paise: amount,
@@ -136,7 +144,8 @@ export function entryWriter(uid: string, role: Role, eventId?: string) {
       ...vendor,
       ...evidence,
       p_promise_id: get('promise') || null,
-      p_destination: mode === 'Direct vendor contributions' ? 'vendor' : 'committee',
+      p_destination: direct ? 'vendor' : 'committee',
+      p_evidence_exception_reason: !direct && method !== 'cash' ? get('exception') || null : null,
     });
   };
 }

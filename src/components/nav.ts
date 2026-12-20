@@ -31,18 +31,17 @@ export function pages(role: Role) {
   });
 }
 export const entries = [
-  'Record a Donation',
+  'Record Donation',
+  'Record Sponsorship',
+  'Donation Promise',
+  'Sponsorship Promise',
   'Reimbursement',
   'Vendor payment',
-  'Donation promises',
-  'Sponsorships',
-  'Direct vendor contributions',
   'Cash handovers and deposits',
 ] as const;
 export type Entry = (typeof entries)[number];
 // Shortcuts preselect fields in existing entry forms; the writer only receives canonical modes.
 export const entryPresets = {
-  'Sponsor paid vendor directly': 'Direct vendor contributions',
   'Deposit cash to bank': 'Cash handovers and deposits',
 } as const satisfies Record<string, Entry>;
 export type EntryPreset = keyof typeof entryPresets;
@@ -50,6 +49,8 @@ export type Overlay =
   | Entry
   | EntryPreset
   | 'New Entry'
+  | 'Record Contribution'
+  | 'Record Promise'
   | 'Record an Expense'
   | 'More'
   | 'Browse'
@@ -60,3 +61,6 @@ export type Overlay =
   | 'Activity details';
 export type Open = (name: Overlay | null) => void;
 export type Navigate = (page: Page, kind?: 'donation' | 'sponsorship' | 'expense') => void;
+// Volunteers use Expenses only to claim money back, so the page reads Claims for them.
+export const pageLabel = (page: Page, role: Role) =>
+  page === 'Expenses' && role === 'volunteer' ? 'Claims' : page;

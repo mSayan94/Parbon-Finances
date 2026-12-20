@@ -23,6 +23,43 @@ const activity = [
   funding_class: 'committee_bank',
   child_category_name: activity_kind === 'expense' ? 'Decoration' : null,
 }));
+const payment = (payment_id: string, promise_id: string, party_name: string, over: Record<string, unknown>) => ({
+  payment_id,
+  event_id: 'e',
+  promise_id,
+  party_contact_id: 'c',
+  party_name,
+  promise_source: 'standalone',
+  amount_paise: 0,
+  signed_amount_paise: 0,
+  paid_on: '2026-10-01',
+  destination: 'committee',
+  payment_method: 'upi',
+  status: 'posted',
+  entry_kind: 'original',
+  reverses_id: null,
+  replaces_id: null,
+  reversed_by_id: null,
+  replaced_by_id: null,
+  is_effective: true,
+  recorded_at: '2026-10-02T10:00:00Z',
+  verified_at: null,
+  verified_by_name: null,
+  payment_reference: null,
+  recorded_by_name: null,
+  evidence_exception_reason: null,
+  cash_collector_name: null,
+  vendor_name: null,
+  parent_category_name: null,
+  child_category_name: null,
+  rejection_reason: null,
+  rejected_at: null,
+  rejected_by_name: null,
+  correction_reason: null,
+  corrected_at: null,
+  attachments: [],
+  ...over,
+});
 async function signIn(page: Page, role: Role, empty = false) {
   const calls: string[] = [];
   const writes: { name: string; args: Record<string, unknown> }[] = [];
@@ -56,7 +93,39 @@ async function signIn(page: Page, role: Role, empty = false) {
         custody_paise: 5100000,
       },
     ],
-    v_change_history: [{ entity_id: '0' }],
+    v_change_history: [
+      {
+        id: 'h1',
+        entity_id: '0',
+        action: 'donation_recorded',
+        changed_at: '2026-10-16T08:00:00Z',
+        reason: null,
+        reverses_id: null,
+      },
+    ],
+    v_donation_promise_balances: [
+      ['p1', 'Test donor', 2000000, 500000, 600000, 900000, 'standalone'],
+      ['p2', 'Ananya Sen', 2500000, 2500000, 0, 0, 'with_receipt'],
+    ].map(([promise_id, party, promised, done, pending, open, promise_source]) => ({
+      promise_id,
+      party_id: promise_id === 'p1' ? 'party' : 'ananya',
+      party,
+      promised_on: '2026-10-01',
+      promised_amount_paise: promised,
+      net_fulfilled_paise: done,
+      pending_verification_paise: pending,
+      open_paise: open,
+      cancelled_at: null,
+      cancellation_reason: null,
+      promise_source,
+    })),
+    v_sponsorship_promise_balances: [],
+    v_donation_payments: [
+      payment('pay1', 'p1', 'Test donor', { status: 'pending', is_effective: false, amount_paise: 600000, signed_amount_paise: 600000, paid_on: '2026-10-04', payment_reference: 'UPI-4421', recorded_by_name: 'Volunteer fixture', recorded_at: '2026-10-04T10:00:00Z', attachments: [{ id: 'f1', file_kind: 'payment_proof', filename: 'proof.jpg', mime_type: 'image/jpeg', size_bytes: 10 }] }),
+      payment('pay2', 'p2', 'Ananya Sen', { amount_paise: 2500000, signed_amount_paise: 2500000, paid_on: '2026-10-02', promise_source: 'with_receipt', verified_at: '2026-10-03T09:00:00Z', verified_by_name: 'Samira Mitra' }),
+      payment('pay3', 'p1', 'Test donor', { status: 'rejected', is_effective: false, amount_paise: 100000, signed_amount_paise: 100000, paid_on: '2026-10-03', rejection_reason: 'Not found in bank statement', rejected_at: '2026-10-05T09:00:00Z', rejected_by_name: 'Samira Mitra', recorded_at: '2026-10-03T10:00:00Z' }),
+    ].filter((r) => role === 'treasurer_admin' || r.status === 'posted'),
+    v_sponsorship_payments: [],
     v_posted_event_activity: activity,
     v_treasurer_action_queue: [
       'claim_awaiting_settlement',
@@ -99,6 +168,18 @@ async function signIn(page: Page, role: Role, empty = false) {
       },
     }),
   );
+  await page.route('**/functions/v1/file-access', (route) => {
+    calls.push('file-access');
+    return route.fulfill({
+      json: {
+        url: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%2290%22%3E%3Crect width=%22200%22 height=%2290%22 fill=%22%23ddd%22/%3E%3C/svg%3E',
+        filename: 'proof.jpg',
+        mime_type: 'image/jpeg',
+        expires_in: 60,
+      },
+      headers: { 'access-control-allow-origin': '*' },
+    });
+  });
   await page.route('**/storage/v1/**', (route) =>
     route.fulfill({ json: { Key: 'proofs/fixture', Id: 'test' } }),
   );
@@ -127,6 +208,14 @@ async function signIn(page: Page, role: Role, empty = false) {
   return { calls, writes };
 }
 const click = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click();
+const shown = (p: Page, text: string) => p.getByText(text).filter({ visible: true });
+async function openDonation(page: Page, isMobile: boolean, role = 'More') {
+  if (isMobile) {
+    await click(page, role);
+    await page.getByRole('dialog').getByText('Donation').click();
+  } else await click(page, 'Donation');
+  await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
+}
 const checkWidth = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 test('treasurer balances, filters, navigation and donation', async ({ page, isMobile }, info) => {
@@ -161,12 +250,17 @@ test('treasurer balances, filters, navigation and donation', async ({ page, isMo
   await page.getByLabel('Financial Year').selectOption('2026');
   await click(page, 'New Entry');
   await expect(page.getByRole('button', { name: 'Other actions' })).toHaveAttribute('aria-expanded', 'false');
-  await click(page, 'Record a donation');
+  await click(page, 'Record Contribution');
+  await click(page, 'Record Donation');
   await page.locator('[name=party]').selectOption('party');
+  await page.locator('[name=promise]').selectOption('p1');
+  await expect(page.locator('[name=amount]')).toHaveValue('9000');
+  await page.locator('[name=promise]').selectOption('');
+  await page.locator('[name=method]').selectOption('cash');
   await page.locator('[name=amount]').fill('1250.75');
   await page.locator('[name=date]').fill('2026-01-01');
   await click(page, 'Record payment');
-  await expect(page.getByRole('status')).toContainText('Entry recorded');
+  await expect(page.getByRole('status')).toContainText('Payment recorded');
   await expect(page.locator('.confirm-icon')).toHaveCSS('animation-duration', '0.5s');
   await page.screenshot({ path: info.outputPath('confirmation.png'), animations: 'disabled' });
   await click(page, 'Done');
@@ -204,17 +298,16 @@ test('volunteer actions and claim privacy', async ({ page }, info) => {
   await expect(page.getByText('Ananya Sen')).toBeVisible();
   await expect(page.getByText('Roy Decorators')).toHaveCount(0);
   await click(page, 'New Entry');
-  await click(page, 'Other actions');
-  await expect(page.getByText('Cash handover')).toHaveCount(0);
-  await expect(page.getByText('Deposit cash to bank')).toHaveCount(0);
-  await expect(page.getByText('Sponsor paid vendor directly')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Other actions' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Record Contribution' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record Promise' })).toBeVisible();
   await expect(page.locator('dialog')).toHaveCSS('animation-name', 'none');
-  await click(page, 'Record an expense');
+  await click(page, 'Expenses & claims');
   await click(page, 'Paid using committee money');
   await expect(page.getByText('Record vendor payment')).toBeVisible();
   await expect(page.locator('[name=method] option')).toHaveCount(1);
   await click(page, 'Back');
-  await click(page, 'Paid from my own money');
+  await click(page, 'Submit Claim');
   await page.locator('[name=vendor]').selectOption('party');
   await page.locator('[name=category]').selectOption('c');
   await page.locator('[name=date]').fill('2026-10-01');
@@ -241,12 +334,106 @@ test('auditor has only read access', async ({ page, isMobile }) => {
     await click(page, 'Browse');
     await page.getByRole('dialog').getByText('Donation').click();
   } else await click(page, 'Donation');
-  await expect(page.getByText('Ananya Sen')).toBeVisible();
+  await expect(shown(page, 'Ananya Sen')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Record' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'New entry' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Promises' }).click();
+  await page.getByLabel('Search donor').fill('Test');
+  await shown(page, 'Test donor').click();
+  await expect(page.getByRole('heading', { name: 'Promise details' })).toBeVisible();
+  await expect(page.locator('.drawer-foot')).toHaveCount(0);
   expect(calls).not.toContain('v_reimbursement_requests');
   expect(calls).not.toContain('v_cash_by_holder');
   expect(calls).not.toContain('v_treasurer_action_queue');
   expect(writes).toEqual([]);
+});
+test('donation module: lists, filters and treasurer verification', async ({ page, isMobile }, info) => {
+  const { writes } = await signIn(page, 'treasurer_admin');
+  await openDonation(page, isMobile);
+  await expect(page.getByText('Total donations received')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sponsorships' })).toBeVisible();
+  await checkWidth(page);
+  await page.screenshot({ path: info.outputPath('donation-overview.png'), animations: 'disabled' });
+  // The awaiting-verification card opens the filtered payments.
+  await page.getByRole('button', { name: /Awaiting verification/ }).click();
+  await expect(page.getByLabel('Filter by status').first()).toHaveValue('pending');
+  await expect(shown(page, 'Pending verification').first()).toBeVisible();
+  await expect(page.getByText('1 payment', { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('donation-payments.png'), animations: 'disabled' });
+  await page.getByRole('tab', { name: 'Promises' }).click();
+  await page.getByLabel('Filter by status').first().selectOption('open');
+  await expect(page.getByText('1 promise', { exact: true })).toBeVisible();
+  await page.getByLabel('Search donor').fill('nobody');
+  await expect(page.getByText('No promises found')).toBeVisible();
+  await page.getByLabel('Search donor').fill('');
+  await page.getByRole('tab', { name: 'Payments' }).click();
+  await page.getByLabel('Filter by status').first().selectOption('pending');
+  await shown(page, 'Test donor').first().click();
+  await expect(page.getByRole('heading', { name: 'Payment details' })).toBeVisible();
+  await expect(page.getByText('proof.jpg').first()).toBeVisible();
+  await expect(page.getByText('UPI-4421')).toBeVisible();
+  await page.getByRole('button', { name: 'Preview proof.jpg' }).click();
+  await expect(page.locator('.dn-preview img')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download proof.jpg' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('donation-drawer.png'), animations: 'disabled' });
+  await page.locator('.drawer-foot').getByRole('button', { name: 'Confirm payment' }).click();
+  const sheet = page.getByRole('dialog').last();
+  await sheet.getByRole('checkbox').check();
+  await sheet.getByRole('button', { name: 'Confirm payment' }).click();
+  await expect(page.getByText('Payment confirmed')).toBeVisible();
+  expect(writes[0]).toMatchObject({
+    name: 'verify_receipt',
+    args: { p_kind: 'donation', p_payment_id: 'pay1' },
+  });
+});
+test('donation module: promise fulfilment, rejected history and linked promise', async ({ page, isMobile }, info) => {
+  const { writes } = await signIn(page, 'treasurer_admin');
+  await openDonation(page, isMobile);
+  await page.getByRole('tab', { name: 'Promises' }).click();
+  await shown(page, 'Test donor').first().click();
+  const drawer = page.locator('.drawer');
+  await expect(drawer.getByRole('heading', { name: 'Awaiting verification' })).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: 'Payment history' })).toBeVisible();
+  await expect(drawer.getByText('Rejected', { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('donation-promise.png'), animations: 'disabled' });
+  await drawer.getByRole('button', { name: /Rejected/ }).click();
+  await expect(drawer.getByText(/Rejected by Samira Mitra on 5 Oct 2026: Not found in bank statement/)).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: 'Linked promise' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('donation-rejected.png'), animations: 'disabled' });
+  await drawer.getByRole('button', { name: /outstanding/ }).click();
+  await expect(page.getByRole('heading', { name: 'Promise details' })).toBeVisible();
+  expect(writes).toEqual([]);
+});
+test('donation module: promise actions for the treasurer', async ({ page, isMobile }) => {
+  const { writes } = await signIn(page, 'treasurer_admin');
+  await openDonation(page, isMobile);
+  await page.getByRole('tab', { name: 'Promises' }).click();
+  await shown(page, 'Test donor').first().click();
+  const foot = page.locator('.drawer-foot');
+  await expect(foot.getByRole('button', { name: 'Record payment' })).toBeVisible();
+  await expect(foot.getByRole('button', { name: 'Edit promise' })).toBeVisible();
+  await foot.getByRole('button', { name: 'Cancel outstanding' }).click();
+  const sheet = page.getByRole('dialog').last();
+  await sheet.locator('[name=reason]').fill('Donor withdrew');
+  await sheet.getByRole('button', { name: 'Cancel outstanding' }).click();
+  await expect(page.getByText('Outstanding promise cancelled')).toBeVisible();
+  expect(writes[0]).toMatchObject({
+    name: 'cancel_promise',
+    args: { p_kind: 'donation', p_promise_id: 'p1', p_reason: 'Donor withdrew' },
+  });
+});
+test('volunteer sees confirmed payments but no one else\'s pending ones', async ({ page, isMobile }) => {
+  await signIn(page, 'volunteer');
+  await openDonation(page, isMobile);
+  await page.getByRole('tab', { name: 'Payments' }).click();
+  await expect(shown(page, 'Ananya Sen').first()).toBeVisible();
+  await page.getByLabel('Filter by status').first().selectOption('pending');
+  await expect(page.getByText('No payments found')).toBeVisible();
+  await page.getByRole('tab', { name: 'Promises' }).click();
+  await shown(page, 'Test donor').first().click();
+  await expect(page.locator('.drawer-foot').getByRole('button', { name: 'Record payment' })).toBeVisible();
+  await expect(page.locator('.drawer-foot').getByRole('button', { name: 'Cancel outstanding' })).toHaveCount(0);
+  await expect(page.locator('.drawer-foot').getByRole('button', { name: 'Edit promise' })).toHaveCount(0);
 });
 test('first event onboarding', async ({ page }, info) => {
   await signIn(page, 'treasurer_admin', true);
@@ -289,26 +476,29 @@ test('supplementary actions and treasury settlement', async ({ page }, info) => 
   await expect(page.locator('[name=kind]')).toHaveValue('bank_deposit');
   await expect(page.locator('[name=payment_proof]')).toBeVisible();
   await click(page, 'Back');
-  await click(page, 'Other actions');
-  await click(page, 'Sponsor paid vendor directly');
-  await expect(page.locator('[name=source]')).toHaveValue('sponsor');
-  await click(page, 'Back');
-  await click(page, 'Other actions');
-  await click(page, 'Donation paid directly to vendor');
-  await expect(page.locator('[name=source]')).toHaveValue('donor');
+  await click(page, 'Record Contribution');
+  await click(page, 'Record Sponsorship');
+  await expect(page.locator('[name=destination]')).toHaveCount(2);
+  await page.locator('[name=destination][value=vendor]').check();
   await expect(page.locator('[name=vendor]')).toBeVisible();
-  await expect(page.locator('[name=payment_proof]')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('contribution-form.png'), animations: 'disabled' });
+  await expect(page.locator('[name=payment_proof]')).toHaveAttribute('required', '');
+  await page.locator('[name=destination][value=committee]').check();
+  await page.locator('[name=method]').selectOption('bank_transfer');
+  await page.getByLabel('Proof unavailable. Record a justified exception').check();
+  await expect(page.locator('[name=exception]')).toBeVisible();
+  await expect(page.locator('[name=payment_proof]')).not.toHaveAttribute('required', '');
   await click(page, 'Back');
-  await click(page, 'Other actions');
-  await click(page, 'Record donation promise');
+  await click(page, 'Back');
+  await click(page, 'Record Promise');
+  await click(page, 'Donation Promise');
   await expect(page.getByText('Save promise')).toBeVisible();
   await click(page, 'Back');
-  await click(page, 'Other actions');
-  await click(page, 'Record sponsorship');
-  await page.locator('[name=kind]').selectOption('promise');
+  await click(page, 'Sponsorship Promise');
   await expect(page.getByText('Save promise')).toBeVisible();
   await click(page, 'Back');
-  await click(page, 'Record an expense');
+  await click(page, 'Back');
+  await click(page, 'Record Expense');
   await click(page, 'Paid from my own money');
   await page.locator('[name=vendor]').selectOption('party');
   await page.locator('[name=category]').selectOption('c');
@@ -363,9 +553,9 @@ test('quick actions animate in place and keep the selected event', async ({ page
   if (!isMobile) {
     await expect(page.locator('.shell')).toHaveCSS('transition-duration', '0.38s');
     await click(page, 'Collapse sidebar');
-    await expect(page.locator('aside')).toHaveCSS('width', '62px');
+    await expect(page.locator('aside')).toHaveCSS('width', '92px');
     await click(page, 'Expand sidebar');
-    await expect(page.locator('aside')).toHaveCSS('width', '185px');
+    await expect(page.locator('aside')).toHaveCSS('width', '208px');
     const card = page.locator('.metric').first();
     await card.hover();
     await expect(card).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -4)');
@@ -406,11 +596,11 @@ test('quick actions animate in place and keep the selected event', async ({ page
   await page.screenshot({ path: info.outputPath('dark-menu.png'), animations: 'disabled' });
   await click(page, 'Other actions');
   await expect(page.locator('.other')).toHaveCSS('opacity', '1');
-  await expect(page.locator('.more-list button')).toHaveCount(6);
+  await expect(page.locator('.more-list button')).toHaveCount(2);
   await page.screenshot({ path: info.outputPath('expanded.png'), animations: 'disabled' });
   await click(page, 'Other actions');
   await expect(page.locator('.other')).toHaveCSS('height', '0px');
-  await click(page, 'Record an expense');
+  await click(page, 'Record Expense');
   await expect(dialog).toHaveAccessibleName('How was the expense paid?');
   await click(page, 'Paid using committee money');
   await expect(page.locator('.sheet-body')).toHaveCSS('animation-duration', '0.3s');

@@ -97,9 +97,9 @@ describe('role-specific commands', () => {
   it('links a direct sponsorship to vendor, promise and budget', async () => {
     const f = inputs();
     f.set('party', 's');
-    f.set('source', 'sponsor');
+    f.set('destination', 'vendor');
     f.set('promise', 'promise-id');
-    await entryWriter('u', 'volunteer', 'e')('Direct vendor contributions', f);
+    await entryWriter('u', 'volunteer', 'e')('Record Sponsorship', f);
     expect(rpc).toHaveBeenCalledWith(
       'record_sponsorship_payment',
       expect.objectContaining({

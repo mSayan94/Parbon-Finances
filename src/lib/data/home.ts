@@ -63,7 +63,7 @@ export type PromiseBalance = { promise_id: string; party: string; open_paise: nu
 export type User = { user_id: string; display_name: string; role: Role; is_active: boolean };
 
 // Stable ordering and ranges prevent PostgREST's row cap from silently truncating totals.
-async function rows<T>(
+export async function rows<T>(
   view: string,
   fields: string,
   order: string,

@@ -1,4 +1,5 @@
 import '@/components/home/home.css';
+import '@/components/donation/donation.css';
 import { Shell } from '@/components/shell';
 export default function Home() {
   return <Shell />;

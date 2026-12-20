@@ -10,6 +10,11 @@ const config: NextConfig = {
   basePath,
   images: { unoptimized: true },
   reactStrictMode: true,
+
+  allowedDevOrigins: [
+  "*.trycloudflare.com",
+  "*.devtunnels.ms",
+],
 };
 
 export default config;
