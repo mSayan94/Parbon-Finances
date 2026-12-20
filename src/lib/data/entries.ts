@@ -4,7 +4,8 @@ import { ok, supabase } from '../supabase';
 import type { Role } from './home';
 
 // Claims and vendor payments live in the Expense module (lib/data/expense.ts), not in this writer.
-export type Mode = Exclude<Entry, 'Reimbursement' | 'Vendor payment'> | 'Create event';
+export type Mode =
+  Exclude<Entry, 'Reimbursement' | 'Vendor payment' | 'Cash handovers and deposits'> | 'Create event';
 export type Result = {
   event_id?: string;
   parent_category_id?: string;
@@ -55,8 +56,7 @@ export function entryWriter(uid: string, role: Role, eventId?: string) {
   const run = retryable();
   return async (mode: Mode, f: FormData) => {
     const admin = role === 'treasurer_admin';
-    const transfer = mode === 'Cash handovers and deposits';
-    if (role === 'member_auditor' || (!admin && (transfer || mode === 'Create event')))
+    if (role === 'member_auditor' || (!admin && mode === 'Create event'))
       throw new Error('This account cannot make this entry.');
     const get = (k: string) => String(f.get(k) ?? '').trim();
     const contact = async (k: string) => {
@@ -83,15 +83,6 @@ export function entryWriter(uid: string, role: Role, eventId?: string) {
     const proof = await file('payment_proof');
     const evidence = { p_payment_reference: get('reference') || null, p_files: proof ? [proof] : null };
     const payment = { p_amount_paise: amount, p_payment_method: method, p_paid_on: date };
-    if (transfer)
-      return run('post_transfer', {
-        ...evidence,
-        p_transfer_kind: get('kind'),
-        p_transfer_on: date,
-        p_amount_paise: amount,
-        p_from_holder_user_id: get('from'),
-        p_to_holder_user_id: get('to') || null,
-      });
     const direct = get('destination') === 'vendor';
     const vendor = direct
       ? { p_vendor_contact_id: await contact('vendor'), p_budget_child_category_id: get('category') }

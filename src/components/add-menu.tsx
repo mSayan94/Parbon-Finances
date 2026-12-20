@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -11,21 +11,15 @@ import {
   Handshake,
   Landmark,
   type LucideIcon,
-  Paperclip,
   ReceiptText,
   UserRound,
   Wallet,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { entryWriter, type Mode } from '@/lib/data/entries';
-import { type Contact, core, type FinanceEvent, type Holder, type Profile } from '@/lib/data/home';
-import { money, today } from '@/lib/finance';
-import { type EntryPreset, entryPresets, type Navigate, type Open, type Overlay } from './nav';
-
-const treasuryActions = [
-  ['Cash handover', ArrowLeftRight, 'Cash handovers and deposits'],
-  ['Deposit cash to bank', Landmark, 'Deposit cash to bank'],
-] as const;
+import { entryWriter } from '@/lib/data/entries';
+import type { Contact, Profile } from '@/lib/data/home';
+import { today } from '@/lib/finance';
+import type { Navigate, Open, Overlay } from './nav';
 
 export type MenuStep = 'main' | 'contribution' | 'promise' | 'expense';
 export function QuickMenu({
@@ -153,6 +147,14 @@ export function QuickMenu({
           View {admin ? 'expenses' : 'claims'} <ArrowRight />
         </button>
       </div>
+      {!admin &&
+        choice(
+          'Transfer Cash to Parbon',
+          'Move committee cash you hold',
+          ArrowLeftRight,
+          'Cash handovers and deposits',
+          true,
+        )}
       {admin && (
         <>
           <div className="menu-divider" />
@@ -169,12 +171,10 @@ export function QuickMenu({
           </button>
           <div id="other-actions" className={expanded ? 'other open' : 'other'} inert={!expanded}>
             <div className="more-list">
-              {treasuryActions.map(([label, Icon, to]) => (
-                <button type="button" key={to} className="menu-item" onClick={() => open(to)}>
-                  <Icon />
-                  {label}
-                </button>
-              ))}
+              <button type="button" className="menu-item" onClick={() => open('Cash handovers and deposits')}>
+                <Landmark />
+                Deposit Cash to Bank
+              </button>
             </div>
           </div>
         </>
@@ -240,67 +240,17 @@ export function Party({
   );
 }
 type Props = {
-  mode: Mode | EntryPreset;
   me: Profile;
   uid: string;
-  event?: FinanceEvent;
-  holders: Holder[];
   done: (msg: string, id?: string) => void;
 };
-export function EntryForm({ mode: action, me, uid, event, holders, done }: Props) {
-  const mode = action === 'Deposit cash to bank' ? entryPresets[action] : action;
-  const [kind, setKind] = useState(action === 'Deposit cash to bank' ? 'bank_deposit' : 'cash_handover');
-  const [from, setFrom] = useState('');
-  const admin = me.role === 'treasurer_admin';
-  const create = mode === 'Create event',
-    transfer = mode === 'Cash handovers and deposits';
-  const proof = transfer && kind !== 'cash_handover';
-  const id = event?.event_id ?? '';
-  const users = useQuery({
-    queryKey: ['users', me.user_id],
-    queryFn: core.users,
-    enabled: admin && transfer,
-  });
-  const writer = useMemo(() => entryWriter(uid, me.role, id), [uid, me.role, id]);
+// Creates a draft event; every other entry has its own module form.
+export function EntryForm({ me, uid, done }: Props) {
+  const writer = useMemo(() => entryWriter(uid, me.role), [uid, me.role]);
   const save = useMutation({
-    mutationFn: (f: FormData) => writer(mode, f),
-    onSuccess: (r) => {
-      const message = create
-        ? 'Draft event created'
-        : r.status === 'pending'
-          ? 'Submitted for verification'
-          : 'Entry recorded';
-      done(
-        message + (r.warnings?.length ? ' · Possible duplicate detected' : ''),
-        create ? r.event_id : undefined,
-      );
-    },
+    mutationFn: (f: FormData) => writer('Create event', f),
+    onSuccess: (r) => done('Draft event created', r.event_id),
   });
-  const error = save.error || users.error;
-  const year = event?.year_number;
-  const dates = {
-    min: `${year}-01-01`,
-    max: `${year}-12-31`,
-    defaultValue: year === Number(today().slice(0, 4)) ? today() : '',
-  };
-  const holder = holders.find((h) => h.holder_user_id === from);
-  const fixed = holder?.holder_role === 'volunteer';
-  const amount = (
-    <label>
-      Amount (₹)
-      <input
-        type="text"
-        inputMode="decimal"
-        name="amount"
-        required
-        pattern="[0-9]+([.][0-9]{1,2})?"
-        placeholder="0.00"
-        key={from}
-        readOnly={fixed}
-        defaultValue={fixed ? holder.custody_paise / 100 : ''}
-      />
-    </label>
-  );
   return (
     <form
       className="entry"
@@ -309,96 +259,18 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
         if (!save.isPending) save.mutate(new FormData(e.currentTarget));
       }}
     >
-      {event && (
-        <p>
-          {event.event_name} · FY {year}
-        </p>
-      )}
-      {create ? (
-        <>
-          <label>
-            Event name
-            <input name="name" required />
-          </label>
-          <label>
-            Financial year
-            <input
-              name="year"
-              type="number"
-              min="2000"
-              max="2999"
-              defaultValue={today().slice(0, 4)}
-              required
-            />
-          </label>
-        </>
-      ) : (
-        <>
-          {transfer && (
-            <>
-              <label>
-                Transfer type
-                <select name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-                  <option value="cash_handover">Cash handover</option>
-                  <option value="upi_handover">UPI handover</option>
-                  <option value="bank_deposit">Bank deposit</option>
-                </select>
-              </label>
-              <label>
-                From
-                <select name="from" required onChange={(e) => setFrom(e.target.value)}>
-                  <option value="">Choose a cash holder</option>
-                  {holders
-                    .filter((h) => h.custody_paise > 0)
-                    .map((h) => (
-                      <option key={h.holder_user_id} value={h.holder_user_id}>
-                        {h.holder_name} · {money(h.custody_paise)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {kind === 'cash_handover' && (
-                <label>
-                  To
-                  <select name="to" required>
-                    <option value="">Choose recipient</option>
-                    {users.data
-                      ?.filter((u) => u.is_active && u.user_id !== from)
-                      .map((u) => (
-                        <option key={u.user_id} value={u.user_id}>
-                          {u.display_name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              )}
-            </>
-          )}
-          <div className="pair">
-            {amount}
-            <label>
-              Payment date
-              <input type="date" name="date" required {...dates} />
-            </label>
-          </div>
-          {proof && (
-            <>
-              <label>
-                <Paperclip /> Payment proof · Required
-                <input type="file" name="payment_proof" required />
-              </label>
-              <label>
-                Payment reference (optional)
-                <input name="reference" />
-              </label>
-            </>
-          )}
-        </>
-      )}
-      {error && <p role="alert">{error.message}</p>}
+      <label>
+        Event name
+        <input name="name" required />
+      </label>
+      <label>
+        Financial year
+        <input name="year" type="number" min="2000" max="2999" defaultValue={today().slice(0, 4)} required />
+      </label>
+      {save.error && <p role="alert">{save.error.message}</p>}
       <button type="submit" disabled={save.isPending} className="primary">
         {!save.isPending && <Check />}
-        {save.isPending ? 'Saving…' : create ? 'Create draft' : 'Record payment'}
+        {save.isPending ? 'Saving…' : 'Create draft'}
       </button>
     </form>
   );

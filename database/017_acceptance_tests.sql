@@ -117,14 +117,24 @@ begin
   perform pg_temp.assert_eq((r ->> 'status' = 'pending')::int, 1, 'volunteer cash expense is pending');
   perform pg_temp.as_user('sub-tre');
   perform pg_temp.assert_eq((select custody_paise from parbon.v_cash_by_holder where holder_user_id = v_vol), 500000, 'custody counts cash receipts only (pending expense not yet deducted)');
+  -- Since 026 a Treasurer cannot post a volunteer's handover; the volunteer submits and a Treasurer confirms.
   perform pg_temp.expect_fail(format($f$select parbon.post_transfer('upi_handover', date '2026-10-08', %L, 500000, null, 'U-0')$f$, v_vol),
+    'a Treasurer cannot post a transfer from a volunteer''s cash', 'own custody');
+  perform pg_temp.as_user('sub-vol');
+  perform pg_temp.expect_fail($f$select parbon.submit_transfer('upi_handover', date '2026-10-08', null, 500000, 'U-0')$f$,
     'handover blocked while a vendor-expense verification is pending', 'pending');
+  perform pg_temp.as_user('sub-tre');
   perform parbon.verify_volunteer_expense(exp);
   perform pg_temp.assert_eq((select custody_paise from parbon.v_cash_by_holder where holder_user_id = v_vol), 400000, 'Rs 4,000 remains in custody');
   select bank_paise into bank0 from parbon.v_committee_balances;
-  perform pg_temp.expect_fail(format($f$select parbon.post_transfer('upi_handover', date '2026-10-08', %L, 100000, null, 'U-1')$f$, v_vol),
-    'partial volunteer handover rejected', 'full remaining custody');
-  xfer := (parbon.post_transfer('upi_handover', date '2026-10-08', v_vol, 400000, null, 'U-2', null, 'bank screenshot unavailable') ->> 'transfer_id')::uuid;
+  perform pg_temp.as_user('sub-vol');
+  perform pg_temp.expect_fail($f$select parbon.submit_transfer('upi_handover', date '2026-10-08', null, 100000, 'U-1',
+    jsonb_build_array(jsonb_build_object('storage_key','proof-u1','original_filename','u1.jpg','mime_type','image/jpeg','size_bytes',10,'file_kind','payment_proof')))$f$,
+    'partial volunteer handover rejected', 'all the cash');
+  xfer := (parbon.submit_transfer('upi_handover', date '2026-10-08', null, 400000, 'U-2',
+    jsonb_build_array(jsonb_build_object('storage_key','proof-u2','original_filename','u2.jpg','mime_type','image/jpeg','size_bytes',10,'file_kind','payment_proof'))) ->> 'transfer_id')::uuid;
+  perform pg_temp.as_user('sub-tre');
+  perform parbon.confirm_transfer(xfer);
   select bank_paise into bank1 from parbon.v_committee_balances;
   perform pg_temp.assert_eq(bank1, bank0 + 400000, 'UPI handover credits Bank');
   perform pg_temp.assert_eq((select collections_paise from parbon.v_event_financial_summary where event_id = e1), 500000, 'income stays Rs 5,000');

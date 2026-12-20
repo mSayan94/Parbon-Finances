@@ -1,20 +1,11 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { command } from '@/lib/data/entries';
-import {
-  type Activity,
-  core,
-  type FinanceEvent,
-  type Holder,
-  type Profile,
-  type Snapshot,
-  type Task,
-} from '@/lib/data/home';
-import { dateLabel, money, roles, taskGroup, totals } from '@/lib/finance';
+import type { FinanceEvent, Profile, Snapshot, Task } from '@/lib/data/home';
+import { dateLabel, money, taskGroup } from '@/lib/finance';
 import { ActionCentre } from './action/action';
 import { BudgetModule } from './budget/budget';
 import { DonationModule } from './donation/donation';
 import { ExpenseModule } from './expense/expense';
-import { ActivityList, metrics } from './home/dashboard';
+import { ReportsModule } from './reports/reports';
+import { AdminModule } from './admin/admin';
 import type { Navigate, Open, Page } from './nav';
 
 export function Queue({ tasks }: { tasks: Task[] }) {
@@ -43,9 +34,7 @@ type Props = {
   current?: FinanceEvent;
   events: FinanceEvent[];
   selectEvent: (id: string, message: string) => void;
-  holders: Holder[];
   data?: Snapshot;
-  inspect: (a: Activity) => void;
   open: Open;
   go: Navigate;
   done: (msg: string, id?: string) => void;
@@ -58,28 +47,13 @@ export function Modules({
   current,
   events,
   selectEvent,
-  holders,
   data,
-  inspect,
   open,
   go,
   done,
 }: Props) {
-  const id = current?.event_id ?? '';
-  const admin = me.role === 'treasurer_admin';
-  const write = current?.status === 'active' && me.role !== 'member_auditor';
-  const users = useQuery({
-    queryKey: ['users', me.user_id],
-    queryFn: core.users,
-    enabled: admin && page === 'Administration',
-  });
-  const activate = useMutation({
-    mutationFn: () => command('activate_event', { p_event_id: id }),
-    onSuccess: () => done('Event activated', id),
-  });
-  const list = data?.activity ?? [];
-  const sums = totals(list);
-  const error = users.error || activate.error;
+  if (page === 'Administration' && me.role === 'treasurer_admin')
+    return <AdminModule me={me} uid={uid} current={current} events={events} done={done} />;
   if (page === 'Donation' && current && data)
     return (
       <DonationModule
@@ -115,93 +89,23 @@ export function Modules({
         go={go}
       />
     );
+  if (page === 'Reports' && current && data)
+    return (
+      <ReportsModule
+        me={me}
+        uid={uid}
+        current={current}
+        activity={data.activity}
+        go={go}
+        open={open}
+        done={done}
+      />
+    );
   if (page === 'Expenses' && current)
     return <ExpenseModule me={me} uid={uid} current={current} open={open} go={go} />;
   return (
     <section className="card panel enter">
-      {error && <p role="alert">{error.message}</p>}
-      {page === 'Administration' && admin ? (
-        <>
-          <header>
-            <h2>Events</h2>
-            <button type="button" className="link" onClick={() => open('Create event')}>
-              Create event
-            </button>
-          </header>
-          {current && (
-            <div className="row">
-              <span className="grow">
-                {current.event_name} · {current.status}
-              </span>
-              {current.status === 'draft' && (
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={activate.isPending}
-                  onClick={() => activate.mutate()}
-                >
-                  Activate event
-                </button>
-              )}
-            </div>
-          )}
-          <h2>Committee users</h2>
-          {users.data?.map((u) => (
-            <div key={u.user_id} className="row">
-              <span className="grow">{u.display_name}</span>
-              <small>
-                {roles[u.role]}
-                {!u.is_active && ' · Inactive'}
-              </small>
-            </div>
-          ))}
-        </>
-      ) : page === 'Fund Management' && admin ? (
-        <>
-          <header>
-            <h2>Cash by holder</h2>
-            {write && (
-              <button type="button" className="link" onClick={() => open('Cash handovers and deposits')}>
-                Transfer cash
-              </button>
-            )}
-          </header>
-          {holders.map((h) => (
-            <div className="row" key={h.holder_user_id}>
-              <span className="grow">
-                <b>{h.holder_name}</b>
-                <small>{roles[h.holder_role]}</small>
-              </span>
-              <b>{money(h.custody_paise)}</b>
-            </div>
-          ))}
-        </>
-      ) : !current || !data ? (
-        <p className="empty">No event selected.</p>
-      ) : (
-        <>
-          <header>
-            <h2>{current.event_name}</h2>
-            {write && page === 'Expenses' && (
-              <button type="button" className="link" onClick={() => open('Record an Expense')}>
-                {admin ? 'Record Expense' : 'Submit Claim'}
-              </button>
-            )}
-          </header>
-          {page === 'Reports' &&
-            metrics.map((m) => (
-              <div className="row" key={m.kind}>
-                <span className="grow">{m.label}</span>
-                <b>{money(sums[m.kind])}</b>
-              </div>
-            ))}
-          <ActivityList
-            dates
-            items={list.filter((a) => page === 'Reports' || a.activity_kind === 'expense')}
-            inspect={inspect}
-          />
-        </>
-      )}
+      <p className="empty">No event selected.</p>
     </section>
   );
 }

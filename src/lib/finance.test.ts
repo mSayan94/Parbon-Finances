@@ -62,11 +62,10 @@ function inputs() {
 describe('role-specific commands', () => {
   it('blocks restricted menus and submissions before uploading', async () => {
     expect(pages('member_auditor')).not.toContain('Action Centre');
-    expect(pages('volunteer')).not.toContain('Fund Management');
+    expect(pages('volunteer')).not.toContain('Administration');
+    expect(pages('treasurer_admin')).not.toContain('Fund Management');
     await expect(entryWriter('u', 'member_auditor', 'e')('Record Donation', inputs())).rejects.toThrow();
-    await expect(
-      entryWriter('u', 'volunteer', 'e')('Cash handovers and deposits', inputs()),
-    ).rejects.toThrow();
+    await expect(entryWriter('u', 'volunteer', 'e')('Create event', inputs())).rejects.toThrow();
     expect(rpc).not.toHaveBeenCalled();
     expect(upload).not.toHaveBeenCalled();
   });

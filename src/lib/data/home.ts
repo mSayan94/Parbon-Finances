@@ -10,6 +10,7 @@ export type FinanceEvent = {
   // Set by database/022 when the Treasurer finalises the budget.
   budget_locked_at?: string | null;
   copied_from_event_id?: string | null;
+  starts_on?: string | null;
 };
 export type Balance = {
   bank_paise: number;
@@ -98,7 +99,7 @@ export const core = {
   events: () =>
     rows<FinanceEvent>(
       'v_events_by_year',
-      'event_id,year_number,event_name,status,budget_locked_at,copied_from_event_id',
+      'event_id,year_number,event_name,status,budget_locked_at,copied_from_event_id,starts_on',
       'year_number,activated_at,event_id',
       {},
       true,

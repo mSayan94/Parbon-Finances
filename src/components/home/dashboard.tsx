@@ -30,12 +30,12 @@ export function Funds({
   balance: b,
   holders,
   role,
-  go,
+  breakdown,
 }: {
   balance: Balance;
   holders: Holder[];
   role: Role;
-  go: Navigate;
+  breakdown: () => void;
 }) {
   const [hidden, hide] = useState(false);
   const admin = role === 'treasurer_admin';
@@ -68,13 +68,8 @@ export function Funds({
           </div>
           <Amount animate value={b.total_committee_funds_paise} hidden={hidden} />
         </div>
-        {admin && (
-          <button
-            type="button"
-            className="fund-link"
-            aria-label="View breakdown"
-            onClick={() => go('Fund Management')}
-          >
+        {role !== 'member_auditor' && (
+          <button type="button" className="fund-link" aria-label="View breakdown" onClick={breakdown}>
             <span>View breakdown</span>
             <ArrowUpRight size={17} />
           </button>

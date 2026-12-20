@@ -7,7 +7,6 @@ import {
   ListChecks,
   ReceiptText,
   Settings,
-  Wallet,
 } from 'lucide-react';
 import type { Role } from '@/lib/data/home';
 export const icons = {
@@ -17,7 +16,6 @@ export const icons = {
   Budget: Layers,
   'Action Centre': ListChecks,
   'My Activity': History,
-  'Fund Management': Wallet,
   Reports: ChartNoAxesCombined,
   Administration: Settings,
 };
@@ -25,8 +23,7 @@ export type Page = keyof typeof icons;
 export function pages(role: Role) {
   return (Object.keys(icons) as Page[]).filter((p) => {
     if (p === 'My Activity') return role === 'volunteer';
-    if (p === 'Action Centre' || p === 'Administration' || p === 'Fund Management')
-      return role === 'treasurer_admin';
+    if (p === 'Action Centre' || p === 'Administration') return role === 'treasurer_admin';
     return true;
   });
 }
@@ -40,14 +37,8 @@ export const entries = [
   'Cash handovers and deposits',
 ] as const;
 export type Entry = (typeof entries)[number];
-// Shortcuts preselect fields in existing entry forms; the writer only receives canonical modes.
-export const entryPresets = {
-  'Deposit cash to bank': 'Cash handovers and deposits',
-} as const satisfies Record<string, Entry>;
-export type EntryPreset = keyof typeof entryPresets;
 export type Overlay =
   | Entry
-  | EntryPreset
   | 'New Entry'
   | 'Record Contribution'
   | 'Record Promise'

@@ -23,17 +23,9 @@ import { Brand } from './brand';
 import { ContributionForm } from './donation/contribution-form';
 import { ExpenseForm } from './expense/forms';
 import { Claims, Detail, Feed, Funds, Metrics } from './home/dashboard';
+import { type FundView, FundsDrawers, TransferCta, TransferFlow, useFunds } from './funds/funds';
 import { Modules, Queue } from './modules';
-import {
-  entries,
-  entryPresets,
-  icons,
-  type Navigate,
-  type Overlay,
-  type Page,
-  pageLabel,
-  pages,
-} from './nav';
+import { entries, icons, type Navigate, type Overlay, type Page, pageLabel, pages } from './nav';
 import { ThemeToggle } from './theme-toggle';
 import { Modal, Notice, Success } from './ui';
 
@@ -48,7 +40,6 @@ const sheetTitles: Partial<Record<Overlay, string>> = {
   'Sponsorship Promise': 'Sponsorship Promise',
   'Vendor payment': 'Record Vendor Payment',
   Reimbursement: 'Record My Reimbursement',
-  'Cash handovers and deposits': 'Record handover',
 };
 const menuSteps = {
   'New Entry': 'main',
@@ -109,11 +100,13 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
     setOverlay(next);
   };
   const [detail, show] = useState<Activity>();
+  const [fundView, setFundView] = useState<FundView>(null);
   const [toast, notify] = useState('');
   const key = [uid, me.role];
   const events = useQuery({ queryKey: ['events', ...key], queryFn: core.events });
   const balance = useQuery({ queryKey: ['balances', ...key], queryFn: core.balances });
   const holders = useQuery({ queryKey: ['holders', ...key], queryFn: core.holders, enabled: admin });
+  const funding = useFunds(me, uid);
   const list = events.data ?? [];
   const current = selectEvent(list, selected);
   const id = current?.event_id;
@@ -195,7 +188,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
     select(e?.event_id);
     open(null);
   };
-  const entry = (overlay !== null && overlay in entryPresets) || entries.some((e) => e === overlay);
+  const entry = entries.some((e) => e === overlay);
   const entryButton = (
     <button
       type="button"
@@ -329,7 +322,12 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
             </div>
           ) : page === 'Home' ? (
             <>
-              <Funds balance={balance.data} holders={holders.data ?? []} role={me.role} go={go} />
+              <Funds
+                balance={balance.data}
+                holders={holders.data ?? []}
+                role={me.role}
+                breakdown={() => setFundView('breakdown')}
+              />
               {!current || !data ? (
                 <section className="card onboarding">
                   <CalendarRange />
@@ -348,6 +346,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
                 </section>
               ) : (
                 <>
+                  <TransferCta me={me} current={current} funds={funding} open={open} view={setFundView} />
                   <Metrics activity={data.activity} go={go} />
                   {current.status === 'draft' && admin && (
                     <div className="card row setup">
@@ -375,9 +374,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
                 filter('manage');
                 notify(message);
               }}
-              holders={holders.data ?? []}
               data={data}
-              inspect={inspect}
               open={open}
               go={go}
               done={done}
@@ -410,7 +407,15 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
       </nav>
       {overlay && (
         <Modal
-          title={overlay === 'Reimbursement' && !admin ? 'Submit Claim' : (sheetTitles[overlay] ?? overlay)}
+          title={
+            overlay === 'Reimbursement' && !admin
+              ? 'Submit Claim'
+              : overlay === 'Cash handovers and deposits'
+                ? admin
+                  ? 'Deposit Cash to Bank'
+                  : 'Transfer Cash to Parbon'
+                : (sheetTitles[overlay] ?? overlay)
+          }
           confirmation={confirmation}
           onClose={() => open(null)}
           back={
@@ -470,7 +475,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
           ) : overlay === 'Activity details' ? (
             detail && <Detail item={detail} />
           ) : member ? null : overlay === 'Create event' && admin ? (
-            <EntryForm mode={overlay} me={me} uid={uid} holders={[]} done={done} />
+            <EntryForm me={me} uid={uid} done={done} />
           ) : current?.status !== 'active' ? (
             <div className="setup">
               <p>New entries require an active event.</p>
@@ -497,6 +502,15 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
               event={current}
               done={done}
             />
+          ) : overlay === 'Cash handovers and deposits' ? (
+            <TransferFlow
+              key={id}
+              me={me}
+              uid={uid}
+              current={current}
+              custody={funding.custody}
+              done={done}
+            />
           ) : overlay === 'Reimbursement' || overlay === 'Vendor payment' ? (
             <ExpenseForm
               key={id + overlay}
@@ -506,18 +520,21 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
               event={current}
               done={done}
             />
-          ) : (
-            <EntryForm
-              key={id}
-              mode={overlay as Parameters<typeof EntryForm>[0]['mode']}
-              me={me}
-              uid={uid}
-              holders={holders.data ?? []}
-              event={current}
-              done={done}
-            />
-          )}
+          ) : null}
         </Modal>
+      )}
+      {balance.data && (
+        <FundsDrawers
+          me={me}
+          uid={uid}
+          current={current}
+          balance={balance.data}
+          holders={holders.data ?? []}
+          f={funding}
+          view={fundView}
+          setView={setFundView}
+          done={done}
+        />
       )}
       {toast && <Success text={toast} />}
     </div>

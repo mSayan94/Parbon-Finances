@@ -148,11 +148,11 @@ const budgetLines: { row: [string, string, string, string, number | null, number
   { row: ['misc', 'transport', 'Miscellaneous items', 'Transport', null, 180000] },
   { row: ['misc', 'other', 'Miscellaneous items', 'Other costs', 0, 35000] },
 ];
-async function signIn(page: Page, role: Role, empty = false) {
+async function signIn(page: Page, role: Role, empty = false, down: string[] = []) {
   const calls: string[] = [];
   const writes: { name: string; args: Record<string, unknown> }[] = [];
   // Tests flip this to make the next controlled commands fail, as the database would.
-  const control = { failWrites: '' };
+  const control = { failWrites: '', failViews: down };
   const user = {
     id: 'auth-test',
     user_metadata: {},
@@ -182,6 +182,17 @@ async function signIn(page: Page, role: Role, empty = false) {
       };
     });
   const views: Record<string, unknown> = {
+    // A volunteer learns only whether they hold cash; a Treasurer sees their own amount.
+    v_my_cash_custody:
+      role === 'member_auditor'
+        ? null
+        : {
+            holder_user_id: 'app-test',
+            custody_paise: role === 'treasurer_admin' ? 5100000 : null,
+            has_pending_expenses: false,
+            has_cash: true,
+          },
+    v_transfer_recipients: [{ user_id: 'tre', display_name: 'Anita Rao', is_main_treasurer: true }],
     v_me: [{ role, display_name: 'Samira Mitra', user_id: 'app-test' }],
     v_events_by_year: empty ? [] : events.map((e) => ({ ...e })),
     v_committee_balances: {
@@ -429,6 +440,7 @@ async function signIn(page: Page, role: Role, empty = false) {
       return route.fulfill({ json: { status: 'posted', event_id: 'copied' } });
     }
     expect(req.headers()['accept-profile']).toBe('parbon');
+    if (control.failViews.includes(name)) return route.fulfill({ status: 500, json: { message: 'down' } });
     const json = url.searchParams.get('event_id') === 'eq.past' ? [] : (views[name] ?? []);
     return route.fulfill({
       json,
@@ -470,7 +482,8 @@ test('treasurer balances, filters, navigation and donation', async ({ page, isMo
     await click(page, 'Expand sidebar');
   }
   await click(page, 'View breakdown');
-  await expect(page.getByText('Volunteer fixture')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
   await click(page, 'Home');
   await page.getByLabel('Activity date').fill('2026-10-14');
   await expect(page.getByText('Recent activity')).toHaveCount(0);
@@ -561,6 +574,81 @@ test('volunteer actions and claim privacy', async ({ page }, info) => {
   });
   expect(calls).not.toContain('v_cash_by_holder');
   expect(calls).not.toContain('v_treasurer_action_queue');
+});
+test('volunteer transfers cash: amount is typed, balance stays private', async ({ page }) => {
+  const { writes, calls } = await signIn(page, 'volunteer');
+  await expect(page.getByText('Transfer Cash to Parbon').first()).toBeVisible();
+  await expect(page.getByText(/You hold/)).toHaveCount(0);
+  await click(page, 'Transfer cash');
+  await expect(page.getByText(/You hold/)).toHaveCount(0);
+  await click(page, 'UPI');
+  await expect(page.locator('[name=payment_proof]')).toHaveAttribute('required', '');
+  await click(page, 'Change method');
+  await click(page, 'Cash');
+  await expect(page.locator('[name=amount]')).toBeEditable();
+  await page.locator('[name=amount]').fill('1500');
+  await page.locator('[name=to]').selectOption('tre');
+  await page.locator('[name=actual]').check();
+  await click(page, 'Submit for confirmation');
+  await expect(page.getByText('Transfer submitted for Treasurer confirmation')).toBeVisible();
+  expect(writes[0]).toMatchObject({
+    name: 'submit_transfer',
+    args: { p_transfer_kind: 'cash_handover', p_amount_paise: 150000, p_to_holder_user_id: 'tre' },
+  });
+  expect(calls).not.toContain('v_cash_by_holder');
+});
+test('treasurer deposits part of their own cash', async ({ page }) => {
+  const { writes } = await signIn(page, 'treasurer_admin');
+  await expect(page.getByText(/You hold ₹51,000/).first()).toBeVisible();
+  await click(page, 'Deposit cash');
+  await click(page, 'UPI');
+  await page.locator('[name=amount]').fill('99999');
+  await page.locator('[name=exception]').fill('Screenshot unavailable');
+  await page.locator('[name=actual]').check();
+  await click(page, 'Record deposit');
+  await expect(page.getByText('The amount exceeds the cash you hold.')).toBeVisible();
+  expect(writes).toHaveLength(0);
+  await page.locator('[name=amount]').fill('1000');
+  await click(page, 'Record deposit');
+  await expect(page.getByText('Cash deposited. Committee funds unchanged.')).toBeVisible();
+  expect(writes[0]).toMatchObject({
+    name: 'post_transfer',
+    args: { p_transfer_kind: 'bank_deposit', p_amount_paise: 100000, p_from_holder_user_id: 'app-test' },
+  });
+});
+test('a failed custody query never shows a zero balance', async ({ page }) => {
+  await signIn(page, 'treasurer_admin', false, ['v_my_cash_custody']);
+  await expect(page.getByText('Your cash status could not be loaded. Please try again.')).toBeVisible();
+  await expect(page.getByText(/You hold ₹0/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Deposit cash' })).toBeDisabled();
+});
+test('module navigation: desktop options are always clickable, phones collapse them', async ({
+  page,
+  isMobile,
+}) => {
+  await signIn(page, 'treasurer_admin');
+  const go = async (name: string) => {
+    if (isMobile) {
+      await click(page, 'More');
+      await page.getByRole('dialog').getByText(name, { exact: true }).click();
+    } else await click(page, name);
+  };
+  for (const [module, hidden, shown] of [
+    ['Reports', 'Yearly summary', 'Event summary'],
+    ['Administration', 'Contacts', 'Years & events'],
+  ]) {
+    await go(module);
+    await expect(page.getByRole('button', { name: shown, exact: true })).toBeVisible();
+    const extra = page.locator('.mn-extra');
+    if (isMobile && (page.viewportSize()?.width ?? 0) <= 760) {
+      await expect(extra).toHaveAttribute('inert', '');
+      await page.locator('.mn-toggle').click();
+      await expect(extra).not.toHaveAttribute('inert', '');
+    } else await expect(extra).not.toHaveAttribute('inert', '');
+    const button = page.getByRole('button', { name: hidden, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+  }
 });
 test('auditor has only read access', async ({ page, isMobile }) => {
   const { calls, writes } = await signIn(page, 'member_auditor');
@@ -709,16 +797,9 @@ test('supplementary actions and treasury settlement', async ({ page }, info) => 
   await click(page, 'New Entry');
   await page.screenshot({ path: info.outputPath('menu.png') });
   await click(page, 'Other actions');
-  await click(page, 'Cash handover');
-  await page.locator('[name=from]').selectOption('v');
-  await expect(page.locator('[name=amount]')).toHaveValue('51000');
-  await expect(page.locator('[name=amount]')).not.toBeEditable();
-  await page.locator('[name=kind]').selectOption('bank_deposit');
-  await expect(page.locator('[name=payment_proof]')).toHaveAttribute('required', '');
-  await click(page, 'Back');
-  await click(page, 'Other actions');
-  await click(page, 'Deposit cash to bank');
-  await expect(page.locator('[name=kind]')).toHaveValue('bank_deposit');
+  await click(page, 'Deposit Cash to Bank');
+  await click(page, 'UPI');
+  await expect(page.locator('[name=amount]')).toBeVisible();
   await expect(page.locator('[name=payment_proof]')).toBeVisible();
   await click(page, 'Back');
   await click(page, 'Record Contribution');
@@ -843,7 +924,7 @@ test('quick actions animate in place and keep the selected event', async ({ page
   await page.screenshot({ path: info.outputPath('dark-menu.png'), animations: 'disabled' });
   await click(page, 'Other actions');
   await expect(page.locator('.other')).toHaveCSS('opacity', '1');
-  await expect(page.locator('.more-list button')).toHaveCount(2);
+  await expect(page.locator('.more-list button')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('expanded.png'), animations: 'disabled' });
   await click(page, 'Other actions');
   await expect(page.locator('.other')).toHaveCSS('height', '0px');

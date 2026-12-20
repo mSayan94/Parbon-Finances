@@ -1,0 +1,187 @@
+/* Home cash transfers: call to action, pending notice, balance breakdown. Uses the shared tokens. */
+.fd-cta,
+.fd-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 11px 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: linear-gradient(140deg, var(--surface), var(--mint));
+  box-shadow: var(--shadow);
+  animation: nr-rise 0.4s both;
+}
+.fd-alert {
+  background: var(--surface);
+}
+.fd-cta > div,
+.fd-alert > div {
+  flex: 1;
+  min-width: 0;
+}
+.fd-cta b,
+.fd-alert b {
+  display: block;
+  font-size: 14px;
+}
+.fd-cta small,
+.fd-alert small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.fd-cta .primary,
+.fd-alert button {
+  flex: none;
+  min-height: 39px;
+  padding: 9px 13px;
+  font-size: 12px;
+}
+.fd-alert button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--teal);
+  font-weight: 650;
+}
+.fd-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--mint);
+  color: var(--teal);
+  border: 1px solid var(--line);
+}
+.fd-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.fd-icon.warn {
+  background: var(--amber-fill, #fff3da);
+  color: var(--warn);
+}
+.fd-list {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.fd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 13px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+  color: var(--ink);
+}
+.fd-row:last-child {
+  border: 0;
+}
+button.fd-row:hover {
+  background: var(--soft);
+}
+.fd-row .grow {
+  min-width: 0;
+}
+.fd-row b {
+  display: block;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.fd-row small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.fd-amount {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  white-space: nowrap;
+}
+.fd-badge {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.fd-badge.pending {
+  background: var(--amber-fill, #fff3da);
+  color: var(--warn);
+}
+.fd-badge.posted {
+  background: var(--mint);
+  color: var(--success);
+}
+.fd-badge.rejected {
+  background: var(--red-fill, #fce9eb);
+  color: var(--bad);
+}
+.fd-block {
+  margin-top: 20px;
+}
+.fd-block h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.fd-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.fd-totals > div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+}
+.fd-totals .main {
+  grid-column: 1 / -1;
+  background: var(--mint);
+  border-color: var(--teal);
+}
+.fd-totals span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.fd-totals strong {
+  display: block;
+  margin-top: 5px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.muted-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .fd-cta,
+  .fd-alert {
+    flex-wrap: wrap;
+  }
+  .fd-cta .primary,
+  .fd-alert button {
+    margin-left: 50px;
+  }
+  .fd-cta .primary {
+    width: calc(100% - 50px);
+    justify-content: center;
+  }
+}
