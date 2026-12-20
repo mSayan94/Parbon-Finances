@@ -78,21 +78,29 @@ export function QuickMenu({
       </>
     );
   if (step === 'expense')
-    return (
+    return admin ? (
       <>
+        {choice('Record Vendor Payment', 'The committee has paid the shop or vendor.', Wallet, 'Vendor payment')}
         {choice(
-          admin ? 'Paid from my own money' : 'Submit Claim',
-          admin ? 'Record your own reimbursement' : 'Request money back from the Treasurer',
+          'Record My Reimbursement',
+          'You have already been paid back by the committee.',
           UserRound,
           'Reimbursement',
+          true,
         )}
+        <p className="menu-hint">Donor or sponsor paid the vendor? Use Record Contribution in the Donation module.</p>
+      </>
+    ) : (
+      <>
+        {choice('Submit Claim', 'You paid with your own money and need reimbursement.', UserRound, 'Reimbursement')}
         {choice(
-          'Paid using committee money',
-          'Record an actual vendor payment',
+          'Record Vendor Payment',
+          'You paid a vendor using committee cash you hold.',
           Wallet,
           'Vendor payment',
           true,
         )}
+        <p className="menu-hint">Donor or sponsor paid the vendor? Use Record Contribution in the Donation module.</p>
       </>
     );
   return (
@@ -100,8 +108,8 @@ export function QuickMenu({
       {choice('Record Contribution', 'A donation or sponsorship payment', HandHeart, 'Record Contribution')}
       {choice('Record Promise', 'A donation or sponsorship commitment', ClipboardList, 'Record Promise', true)}
       {choice(
-        admin ? 'Record Expense' : 'Expenses & claims',
-        admin ? 'Submit a bill or record a vendor payment' : 'Claim money back or record a vendor payment',
+        admin ? 'Record Expense' : 'Record Spending',
+        admin ? 'A vendor payment or your own reimbursement' : 'Submit a claim or record a vendor payment',
         ReceiptText,
         'Record an Expense',
         true,
@@ -149,14 +157,16 @@ export function Party({
   contacts,
   onChange,
   value,
+  initial = '',
 }: {
   label: string;
   name: string;
   contacts: Contact[];
   onChange?: (v: string) => void;
   value?: string;
+  initial?: string;
 }) {
-  const [own, set] = useState('');
+  const [own, set] = useState(initial);
   const id = value ?? own;
   return (
     <>
@@ -217,20 +227,12 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
   const create = mode === 'Create event',
     add = mode === 'Add category',
     transfer = mode === 'Cash handovers and deposits';
-  const claim = mode === 'Reimbursement',
-    expense = mode === 'Vendor payment';
-  const cost = claim || expense;
-  const proof = expense || (claim && admin) || (transfer && kind !== 'cash_handover');
+  const proof = transfer && kind !== 'cash_handover';
   const id = event?.event_id ?? '';
-  const contacts = useQuery({
-    queryKey: ['contacts', uid],
-    queryFn: core.contacts,
-    enabled: cost,
-  });
   const categories = useQuery({
     queryKey: ['budget', me.user_id, me.role, id],
     queryFn: () => core.budget(id),
-    enabled: cost || add,
+    enabled: add,
   });
   const users = useQuery({
     queryKey: ['users', me.user_id],
@@ -247,18 +249,14 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
           ? 'Category added'
           : r.status === 'pending'
             ? 'Submitted for verification'
-            : claim
-              ? admin
-                ? 'Reimbursement settled'
-                : 'Claim submitted'
-              : 'Entry recorded';
+            : 'Entry recorded';
       done(
         message + (r.warnings?.length ? ' · Possible duplicate detected' : ''),
         create ? r.event_id : undefined,
       );
     },
   });
-  const error = save.error || contacts.error || categories.error || users.error;
+  const error = save.error || categories.error || users.error;
   const year = event?.year_number;
   const dates = {
     min: `${year}-01-01`,
@@ -343,29 +341,6 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
         </>
       ) : (
         <>
-          {cost && (
-            <>
-              <Party label="Vendor" name="vendor" contacts={contacts.data ?? []} />
-              <label>
-                Budget category
-                <select name="category" required>
-                  <option value="">Choose category</option>
-                  {categories.data?.map((c) => (
-                    <option key={c.child_category_id} value={c.child_category_id}>
-                      {c.parent_name} · {c.child_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {categories.data?.length === 0 && (
-                <p>
-                  {admin
-                    ? 'Add a category under Budget first.'
-                    : 'Ask your Treasurer to add a budget category.'}
-                </p>
-              )}
-            </>
-          )}
           {transfer && (
             <>
               <label>
@@ -409,39 +384,10 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
           <div className="pair">
             {amount}
             <label>
-              {claim ? 'Bill date' : 'Payment date'}
+              Payment date
               <input type="date" name="date" required {...dates} />
             </label>
           </div>
-          {claim && (
-            <label>
-              <Paperclip /> Vendor bill · Required
-              <input type="file" name="bill" required />
-            </label>
-          )}
-          {claim && admin && (
-            <>
-              <p>Record a completed reimbursement from committee funds.</p>
-              <label>
-                Settlement date
-                <input type="date" name="settled" required {...dates} />
-              </label>
-            </>
-          )}
-          {!transfer && (!claim || admin) && (
-            <label>
-              {claim ? 'Settlement method' : 'Payment method'}
-              <select name="method">
-                <option value="cash">{expense && !admin ? 'Committee cash I hold' : 'Cash'}</option>
-                {(!expense || admin) && (
-                  <>
-                    <option value="upi">UPI</option>
-                    <option value="bank_transfer">Bank transfer</option>
-                  </>
-                )}
-              </select>
-            </label>
-          )}
           {proof && (
             <>
               <label>
@@ -454,18 +400,12 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
               </label>
             </>
           )}
-          {(claim || expense) && (
-            <label>
-              Comments (optional)
-              <input name="comments" />
-            </label>
-          )}
         </>
       )}
       {error && <p role="alert">{error.message}</p>}
       <button
         type="submit"
-        disabled={save.isPending || contacts.isFetching || categories.isFetching}
+        disabled={save.isPending || categories.isFetching}
         className="primary"
       >
         {!save.isPending && <Check />}
@@ -475,11 +415,7 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
             ? 'Create draft'
             : add
               ? 'Add category'
-              : claim
-                ? admin
-                  ? 'Record settlement'
-                  : 'Submit claim'
-                : 'Record payment'}
+              : 'Record payment'}
       </button>
     </form>
   );

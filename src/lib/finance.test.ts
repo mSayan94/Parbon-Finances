@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { money, parseAmount, selectEvent, totals } from './finance';
 import { entryWriter } from './data/entries';
+import { expenseCommands } from './data/expense';
 import type { Activity, FinanceEvent } from './data/home';
 import { pages } from '@/components/nav';
 
@@ -49,8 +50,9 @@ function inputs() {
     amount: '2500',
     date: '2026-10-13',
     method: 'cash',
+    funding: 'treasurer_cash',
     category: 'c',
-    settled: '2026-10-16',
+    paidOn: '2026-10-16',
   }))
     f.set(k, v);
   f.set('bill', bill);
@@ -61,7 +63,7 @@ describe('role-specific commands', () => {
   it('blocks restricted menus and submissions before uploading', async () => {
     expect(pages('member_auditor')).not.toContain('Action Centre');
     expect(pages('volunteer')).not.toContain('Fund Management');
-    await expect(entryWriter('u', 'member_auditor', 'e')('Vendor payment', inputs())).rejects.toThrow();
+    await expect(entryWriter('u', 'member_auditor', 'e')('Record Donation', inputs())).rejects.toThrow();
     await expect(
       entryWriter('u', 'volunteer', 'e')('Cash handovers and deposits', inputs()),
     ).rejects.toThrow();
@@ -69,7 +71,7 @@ describe('role-specific commands', () => {
     expect(upload).not.toHaveBeenCalled();
   });
   it('records the treasurer reimbursement with bill and settlement proof', async () => {
-    await entryWriter('u', 'treasurer_admin', 'e')('Reimbursement', inputs());
+    await expenseCommands('u').ownReimbursement(inputs());
     expect(rpc).toHaveBeenCalledWith(
       'record_own_reimbursement',
       expect.objectContaining({
@@ -83,10 +85,10 @@ describe('role-specific commands', () => {
     );
   });
   it('keeps retry keys and uploads stable for volunteer vendor expenses', async () => {
-    const write = entryWriter('u', 'volunteer', 'e');
+    const write = expenseCommands('u');
     const f = inputs();
-    await write('Vendor payment', f);
-    await write('Vendor payment', f);
+    await write.vendorPayment(false, f);
+    await write.vendorPayment(false, f);
     expect(rpc).toHaveBeenCalledWith(
       'record_expense',
       expect.objectContaining({ p_funding_source: 'volunteer_cash', p_amount_paise: 250000 }),

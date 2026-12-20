@@ -65,7 +65,7 @@ const initials = (name: string) =>
     .map((w) => w[0])
     .join('')
     .toUpperCase();
-const Person = ({ name, line }: { name: string; line: string }) => (
+export const Person = ({ name, line }: { name: string; line: string }) => (
   <div className="dn-person">
     <span className="avatar">{initials(name)}</span>
     <div>
@@ -74,7 +74,7 @@ const Person = ({ name, line }: { name: string; line: string }) => (
     </div>
   </div>
 );
-const Empty = ({
+export const Empty = ({
   title,
   text,
   action,

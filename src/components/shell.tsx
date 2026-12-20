@@ -26,17 +26,19 @@ import { Feed, Metrics, Funds, Detail, Claims } from './home/dashboard';
 import { Modules, Queue } from './modules';
 import { EntryForm, QuickMenu } from './add-menu';
 import { ContributionForm } from './donation/contribution-form';
+import { ExpenseForm } from './expense/forms';
 
 const sheetTitles: Partial<Record<Overlay, string>> = {
   'New Entry': 'What do you want to record?',
   'Record Contribution': 'Record Contribution',
   'Record Promise': 'Record Promise',
-  'Record an Expense': 'How was the expense paid?',
+  'Record an Expense': 'What was paid?',
   'Record Donation': 'Record Donation',
   'Record Sponsorship': 'Record Sponsorship',
   'Donation Promise': 'Donation Promise',
   'Sponsorship Promise': 'Sponsorship Promise',
-  'Vendor payment': 'Record vendor payment',
+  'Vendor payment': 'Record Vendor Payment',
+  Reimbursement: 'Record My Reimbursement',
   'Cash handovers and deposits': 'Record handover',
 };
 const menuSteps = {
@@ -360,6 +362,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
               data={data}
               inspect={inspect}
               open={open}
+              go={go}
               done={done}
             />
           )}
@@ -465,6 +468,15 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
               key={id + overlay}
               kind={contributions[overlay as keyof typeof contributions][0]}
               promise={contributions[overlay as keyof typeof contributions][1]}
+              me={me}
+              uid={uid}
+              event={current}
+              done={done}
+            />
+          ) : overlay === 'Reimbursement' || overlay === 'Vendor payment' ? (
+            <ExpenseForm
+              key={id + overlay}
+              mode={overlay === 'Vendor payment' ? 'vendor' : admin ? 'own' : 'claim'}
               me={me}
               uid={uid}
               event={current}

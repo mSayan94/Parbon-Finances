@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Check, Info } from 'lucide-react';
 import { donationCommands, type Kind, type PendingRow } from '@/lib/data/donation';
@@ -20,25 +20,35 @@ export function ActionForm({
   children: ReactNode;
   label: string;
 }) {
-  const save = useMutation({ mutationFn: submit, onSuccess: (result) => done(typeof success === 'function' ? success(result as Result) : success) });
+  const save = useMutation({
+    mutationFn: submit,
+    onSuccess: (result) => done(typeof success === 'function' ? success(result as Result) : success),
+  });
+  // The action stays disabled until every required field is filled in.
+  const form = useRef<HTMLFormElement>(null);
+  const [valid, setValid] = useState(false);
+  useEffect(() => setValid(form.current?.checkValidity() ?? false));
   return (
     <form
+      ref={form}
       className="entry"
+      onInput={(e) => setValid(e.currentTarget.checkValidity())}
+      onChange={(e) => setValid(e.currentTarget.checkValidity())}
       onSubmit={(e) => {
         e.preventDefault();
-        if (!save.isPending) save.mutate(new FormData(e.currentTarget));
+        if (!save.isPending && e.currentTarget.checkValidity()) save.mutate(new FormData(e.currentTarget));
       }}
     >
       {children}
       {save.error && <p role="alert">{save.error.message}</p>}
-      <button type="submit" className="primary" disabled={save.isPending}>
+      <button type="submit" className="primary" disabled={save.isPending || !valid}>
         {!save.isPending && <Check />}
         {save.isPending ? 'Saving…' : label}
       </button>
     </form>
   );
 }
-const note = (text: string) => (
+export const note = (text: string) => (
   <div className="dn-info" role="note">
     <Info />
     <span>{text}</span>
@@ -47,7 +57,7 @@ const note = (text: string) => (
 export function useCommands(uid: string): Commands {
   return useMemo(() => donationCommands(uid), [uid]);
 }
-const amountField = (value?: number) => (
+export const amountField = (value?: number) => (
   <label>
     Amount (₹)
     <input
@@ -60,7 +70,7 @@ const amountField = (value?: number) => (
     />
   </label>
 );
-const reasonField = (text: string) => (
+export const reasonField = (text: string) => (
   <label>
     {text}
     <input name="reason" required />

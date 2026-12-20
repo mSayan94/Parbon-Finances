@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronRight, Download, Eye, Paperclip, Store, X } from 'lucide-react';
-import { donationData, promiseState, type Attachment, type Kind, type PromiseRow } from '@/lib/data/donation';
+import { donationData, promiseState, type Kind, type PromiseRow } from '@/lib/data/donation';
 import { openFile, previewKind, type OpenedFile } from '@/lib/data/files';
 import { dateLabel, money } from '@/lib/finance';
 import { payLabel, payStatus, tone, type PayRow } from './model';
@@ -9,7 +9,7 @@ import { payLabel, payStatus, tone, type PayRow } from './model';
 export const Badge = ({ status }: { status: string }) => (
   <span className={`dn-status ${tone(status)}`}>{status}</span>
 );
-const Facts = ({ items }: { items: [string, string | null | undefined][] }) => (
+export const Facts = ({ items }: { items: [string, string | null | undefined][] }) => (
   <dl className="dn-facts">
     {items
       .filter(([, v]) => v)
@@ -34,13 +34,21 @@ const names: Record<string, string> = {
   donation_rejected: 'Payment rejected',
   sponsorship_rejected: 'Payment rejected',
   donation_promise_auto_cancelled: 'Promise cancelled automatically',
+  claim_submitted: 'Claim submitted',
+  claim_resubmitted: 'Claim resubmitted',
+  claim_returned: 'Claim returned',
+  claim_rejected: 'Claim rejected',
+  claim_settled: 'Claim settled',
+  expense_recorded: 'Payment recorded',
+  expense_verified: 'Payment verified',
+  expense_rejected: 'Payment rejected',
   correction_reversal: 'Reversed by a correction',
   correction_replacement: 'Replaced by a correction',
   vendor_payment_declared: 'Vendor payment declared',
   vendor_payment_confirmed: 'Vendor payment confirmed',
 };
 const actionLabel = (a: string) => names[a] ?? a.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-function History({ id, uid, role }: { id: string; uid: string; role: string }) {
+export function History({ id, uid, role }: { id: string; uid: string; role: string }) {
   const history = useQuery({ queryKey: ['dn-history', uid, role, id], queryFn: () => donationData.history(id) });
   return (
     <section className="dn-block">
@@ -71,7 +79,7 @@ function History({ id, uid, role }: { id: string; uid: string; role: string }) {
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 // Evidence opens through the file-access function: a fresh short-lived signed URL per click.
-function Evidence({ files }: { files: Attachment[] }) {
+export function Evidence({ files }: { files: { id: string; file_kind: string; filename: string }[] }) {
   const [shown, setShown] = useState<OpenedFile & { id: string }>();
   const preview = useMutation({
     mutationFn: async (id: string) => ({ ...(await openFile(id, 'inline')), id }),

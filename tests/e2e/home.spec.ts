@@ -23,6 +23,80 @@ const activity = [
   funding_class: 'committee_bank',
   child_category_name: activity_kind === 'expense' ? 'Decoration' : null,
 }));
+const claimRow = (claim_id: string, status: string, over: Record<string, unknown> = {}) => ({
+  claim_id,
+  event_id: 'e',
+  status,
+  bill_date: '2026-10-05',
+  claimed_amount_paise: 15000,
+  vendor_name: 'Test shop',
+  vendor_contact_id: 'party',
+  parent_category_name: 'Event',
+  child_category_name: 'Decor',
+  budget_child_category_id: 'c',
+  submitted_by_user_id: 'app-test',
+  submitted_by_name: 'Volunteer fixture',
+  comments: null,
+  bill_file_id: 'bill1',
+  bill_reference: 'bill.pdf',
+  last_decision_reason: status === 'returned' ? 'Bill is unclear' : null,
+  last_decision_action: status === 'returned' ? 'claim_returned' : null,
+  last_decision_at: null,
+  approval_type: null,
+  current_settlement_expense_id: status === 'settled' ? 'x1' : null,
+  settled_amount_paise: status === 'settled' ? 15000 : null,
+  settled_on: status === 'settled' ? '2026-10-07' : null,
+  settled_payment_method: null,
+  settled_payment_reference: null,
+  settled_at: null,
+  settled_by_name: status === 'settled' ? 'Samira Mitra' : null,
+  settlement_attachments: [],
+  created_at: '2026-10-05T10:00:00Z',
+  ...over,
+});
+const expenseRow = (expense_id: string, over: Record<string, unknown>) => ({
+  expense_id,
+  event_id: 'e',
+  claim_id: null,
+  vendor_contact_id: 'party',
+  vendor_name: 'Roy Decorators',
+  budget_child_category_id: 'c',
+  parent_category_name: 'Event',
+  child_category_name: 'Decor',
+  amount_paise: 100000,
+  signed_amount_paise: 100000,
+  paid_on: '2026-10-10',
+  payment_method: 'upi',
+  status: 'posted',
+  entry_kind: 'original',
+  funding_class: 'committee_bank',
+  funding_source: 'committee_bank',
+  reverses_id: null,
+  replaces_id: null,
+  reversed_by_id: null,
+  replaced_by_id: null,
+  is_effective: true,
+  recorded_at: '2026-10-10T10:00:00Z',
+  verified_at: null,
+  verified_by_name: null,
+  payment_reference: null,
+  comments: null,
+  recorded_by_name: 'Samira Mitra',
+  evidence_exception_reason: null,
+  cash_holder_name: null,
+  claim_submitter_name: null,
+  linked_kind: null,
+  linked_payment_id: null,
+  linked_promise_id: null,
+  linked_party_name: null,
+  rejection_reason: null,
+  rejected_at: null,
+  rejected_by_name: null,
+  correction_reason: null,
+  corrected_at: null,
+  attachments: [],
+  ...over,
+});
 const payment = (payment_id: string, promise_id: string, party_name: string, over: Record<string, unknown>) => ({
   payment_id,
   event_id: 'e',
@@ -138,13 +212,18 @@ async function signIn(page: Page, role: Role, empty = false) {
       amount_paise: 10000,
       detail: 'Review required',
     })),
-    v_reimbursement_requests: ['returned', 'settled', 'submitted'].map((status, index) => ({
-      claim_id: String(index),
-      status,
-      bill_date: '2026-10-05',
-      claimed_amount_paise: 15000,
-      vendor_name: 'Test shop',
-    })),
+    v_reimbursement_requests: [
+      ...['returned', 'settled', 'submitted'].map((status, index) => claimRow(String(index), status)),
+      claimRow('big', 'submitted', { claimed_amount_paise: 200000, vendor_name: 'Big vendor' }),
+    ],
+    v_expense_records: [
+      expenseRow('x1', { amount_paise: 1850000, vendor_name: 'Roy Decorators' }),
+      expenseRow('x2', { amount_paise: 352000, vendor_name: 'Anil Traders', funding_class: 'committee_cash', funding_source: 'treasurer_cash', payment_method: 'cash' }),
+      expenseRow('x3', { amount_paise: 500000, vendor_name: 'Direct Caterer', funding_class: 'donor_direct', funding_source: null, payment_method: null, linked_kind: 'donation', linked_party_name: 'Test donor' }),
+      expenseRow('x4', { amount_paise: 15000, vendor_name: 'Test shop', claim_id: '1', claim_submitter_name: 'Volunteer fixture' }),
+      expenseRow('x5', { amount_paise: 120000, vendor_name: 'Pending vendor', status: 'pending', is_effective: false, funding_class: 'committee_cash', funding_source: 'volunteer_cash', payment_method: 'cash', recorded_by_name: 'Volunteer fixture', attachments: [{ id: 'f9', file_kind: 'payment_proof', filename: 'proof.jpg' }] }),
+      expenseRow('x6', { amount_paise: 70000, vendor_name: 'Rejected vendor', status: 'rejected', is_effective: false, funding_class: 'committee_cash', rejection_reason: 'No bill', rejected_by_name: 'Samira Mitra' }),
+    ].filter((r) => role === 'treasurer_admin' || role === 'volunteer' || r.status === 'posted'),
     v_contacts: [{ contact_id: 'party', display_name: 'Test donor' }],
     v_budget_vs_actual: [
       {
@@ -302,13 +381,17 @@ test('volunteer actions and claim privacy', async ({ page }, info) => {
   await expect(page.getByRole('button', { name: 'Record Contribution' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Record Promise' })).toBeVisible();
   await expect(page.locator('dialog')).toHaveCSS('animation-name', 'none');
-  await click(page, 'Expenses & claims');
-  await click(page, 'Paid using committee money');
-  await expect(page.getByText('Record vendor payment')).toBeVisible();
-  await expect(page.locator('[name=method] option')).toHaveCount(1);
+  await click(page, 'Record Spending');
+  await expect(page.getByText('You paid with your own money and need reimbursement.')).toBeVisible();
+  await expect(page.getByText('You paid a vendor using committee cash you hold.')).toBeVisible();
+  await click(page, 'Record Vendor Payment');
+  await expect(page.getByText('Proof of the actual payment · Required')).toBeVisible();
+  await expect(page.getByLabel('Paid from')).toHaveValue('Committee cash I hold');
+  await expect(page.locator('[name=method]')).toHaveCount(0);
   await click(page, 'Back');
   await click(page, 'Submit Claim');
   await page.locator('[name=vendor]').selectOption('party');
+  await page.getByLabel('Parent category').selectOption('p');
   await page.locator('[name=category]').selectOption('c');
   await page.locator('[name=date]').fill('2026-10-01');
   await page.locator('[name=amount]').fill('1000');
@@ -499,19 +582,21 @@ test('supplementary actions and treasury settlement', async ({ page }, info) => 
   await click(page, 'Back');
   await click(page, 'Back');
   await click(page, 'Record Expense');
-  await click(page, 'Paid from my own money');
+  await expect(page.getByText('The committee has paid the shop or vendor.')).toBeVisible();
+  await click(page, 'Record My Reimbursement');
   await page.locator('[name=vendor]').selectOption('party');
+  await page.getByLabel('Parent category').selectOption('p');
   await page.locator('[name=category]').selectOption('c');
   await page.locator('[name=date]').fill('2026-10-01');
   await page.locator('[name=amount]').fill('1850');
-  await page.locator('[name=settled]').fill('2026-10-04');
+  await page.locator('[name=paidOn]').fill('2026-10-04');
   await page.locator('[name=method]').selectOption('upi');
   for (const name of ['bill', 'payment_proof'])
     await page
       .locator(`[name=${name}]`)
       .setInputFiles({ name: `${name}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from('fixture') });
-  await click(page, 'Record settlement');
-  await expect(page.getByText('Reimbursement settled')).toBeVisible();
+  await click(page, 'Record as settled');
+  await expect(page.getByText('Reimbursement recorded as settled')).toBeVisible();
   expect(writes[0]).toMatchObject({
     name: 'record_own_reimbursement',
     args: { p_funding_source: 'committee_bank', p_amount_paise: 185000, p_payment_method: 'upi' },
@@ -601,8 +686,8 @@ test('quick actions animate in place and keep the selected event', async ({ page
   await click(page, 'Other actions');
   await expect(page.locator('.other')).toHaveCSS('height', '0px');
   await click(page, 'Record Expense');
-  await expect(dialog).toHaveAccessibleName('How was the expense paid?');
-  await click(page, 'Paid using committee money');
+  await expect(dialog).toHaveAccessibleName('What was paid?');
+  await click(page, 'Record Vendor Payment');
   await expect(page.locator('.sheet-body')).toHaveCSS('animation-duration', '0.3s');
   await expect(page.getByRole('button', { name: 'Back' })).toBeFocused();
   await page.screenshot({ path: info.outputPath('vendor.png'), animations: 'disabled' });
@@ -628,4 +713,123 @@ test('quick actions animate in place and keep the selected event', async ({ page
   await page.reload();
   await expect(page.getByLabel('Event', { exact: true })).toHaveValue('past');
   await expect(page.getByLabel('Financial Year')).toHaveValue('2025');
+});
+
+async function openExpenses(page: Page, isMobile: boolean) {
+  if (isMobile) {
+    await click(page, 'More');
+    await page.getByRole('dialog').getByText(/Expenses|Claims/).click();
+  } else await page.getByRole('button', { name: /^(Expenses|Claims)$/ }).first().click();
+  await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
+}
+test('expenses: treasurer overview, filters and claim settlement thresholds', async ({ page, isMobile }, info) => {
+  const { writes } = await signIn(page, 'treasurer_admin');
+  await openExpenses(page, isMobile);
+  await expect(page.getByRole('tab', { name: 'Reimbursements' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Expense records' })).toBeVisible();
+  // Confirmed expenditure only: pending and rejected vendor payments never count; submitted claims neither.
+  await expect(page.locator('.ex-hero .headline strong span').first()).toHaveText('₹27,170');
+  await expect(page.getByText('1 vendor payment awaiting verification')).toBeVisible();
+  await checkWidth(page);
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: info.outputPath('expenses-overview.png'), animations: 'disabled', fullPage: !isMobile });
+  await page.getByRole('tab', { name: 'Expense records' }).click();
+  await page.getByLabel('Filter by status').selectOption('direct');
+  await expect(shown(page, 'Direct Caterer')).toBeVisible();
+  await expect(shown(page, 'Roy Decorators')).toHaveCount(0);
+  await page.getByLabel('Filter by status').selectOption('pending');
+  await expect(shown(page, 'Pending vendor')).toBeVisible();
+  await page.getByLabel('Search records').fill('nothing here');
+  await expect(page.getByText('No expense records found')).toBeVisible();
+  await page.getByLabel('Search records').fill('');
+  await page.getByLabel('Filter by status').selectOption('all');
+  await shown(page, 'Direct Caterer').click();
+  await expect(page.getByRole('button', { name: /View linked contribution/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit expense' })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('expenses-direct.png'), animations: 'disabled' });
+  await click(page, 'Close');
+  await page.getByRole('tab', { name: 'Reimbursements' }).click();
+  // Below Rs 2,000 settles automatically, Rs 2,000 needs explicit approval.
+  await page.getByLabel('Filter by status').selectOption('submitted');
+  await shown(page, 'Test shop').first().click();
+  await page.getByRole('button', { name: 'Settle', exact: true }).first().click();
+  await expect(page.getByLabel('I explicitly approve this reimbursement')).toHaveCount(0);
+  await page.locator('[name=payment_proof]').setInputFiles({ name: 'p.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
+  await page.locator('[name=paid]').scrollIntoViewIfNeeded();
+  await page.locator('[name=paid]').check();
+  await page.locator('dialog').last().getByRole('button', { name: 'Settle', exact: true }).click();
+  await expect(page.getByText('Reimbursement settled')).toBeVisible();
+  expect(writes[0]).toMatchObject({ name: 'settle_claim', args: { p_claim_id: '2', p_approve: false, p_funding_source: 'committee_bank', p_payment_method: 'upi' } });
+});
+test('expenses: explicit approval at Rs 2,000 and return with reason', async ({ page, isMobile }) => {
+  const { writes } = await signIn(page, 'treasurer_admin');
+  await openExpenses(page, isMobile);
+  await page.getByRole('tab', { name: 'Reimbursements' }).click();
+  await shown(page, 'Big vendor').first().click();
+  await page.getByRole('button', { name: 'Approve and Settle' }).first().click();
+  const submit = page.locator('dialog').last().getByRole('button', { name: 'Approve and Settle' });
+  await page.locator('[name=payment_proof]').setInputFiles({ name: 'p.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
+  await page.locator('[name=paid]').scrollIntoViewIfNeeded();
+  await page.locator('[name=paid]').check();
+  await expect(submit).toBeDisabled();
+  await page.locator('[name=approve]').check();
+  await submit.click();
+  await expect(page.getByText('Reimbursement approved and settled')).toBeVisible();
+  expect(writes[0]).toMatchObject({ name: 'settle_claim', args: { p_claim_id: 'big', p_approve: true } });
+  await click(page, 'Done');
+  await page.getByLabel('Filter by status').selectOption('submitted');
+  await shown(page, 'Test shop').first().click();
+  await page.getByRole('button', { name: 'Return', exact: true }).click();
+  const send = page.locator('dialog').last().getByRole('button', { name: 'Return claim' });
+  await expect(send).toBeDisabled();
+  await page.locator('[name=reason]').fill('Bill is blurred');
+  await send.click();
+  await expect(page.getByText('Claim returned')).toBeVisible();
+  expect(writes[1]).toMatchObject({ name: 'return_claim', args: { p_reason: 'Bill is blurred' } });
+});
+test('expenses: treasurer verifies a pending vendor payment', async ({ page, isMobile }) => {
+  const { writes } = await signIn(page, 'treasurer_admin');
+  await openExpenses(page, isMobile);
+  await page.getByRole('tab', { name: 'Expense records' }).click();
+  await page.getByLabel('Filter by status').selectOption('pending');
+  await shown(page, 'Pending vendor').click();
+  await expect(page.getByText('proof.jpg').first()).toBeVisible();
+  await click(page, 'Verify payment');
+  await page.locator('dialog').last().locator('input[type=checkbox]').check();
+  await page.locator('dialog').last().getByRole('button', { name: 'Confirm payment' }).click();
+  await expect(page.getByText('Payment confirmed')).toBeVisible();
+  expect(writes[0]).toMatchObject({ name: 'verify_volunteer_expense', args: { p_expense_id: 'x5' } });
+});
+test('expenses: volunteer sees claims and own pending records only', async ({ page, isMobile }, info) => {
+  const { writes } = await signIn(page, 'volunteer');
+  await openExpenses(page, isMobile);
+  await expect(page.getByRole('tab', { name: 'My claims' })).toBeVisible();
+  await expect(page.getByText('My pending claims')).toBeVisible();
+  await expect(page.getByText('Treasurer-held cash')).toHaveCount(0);
+  await checkWidth(page);
+  await page.getByRole('tab', { name: 'My claims' }).click();
+  await page.getByLabel('Filter by status').selectOption('returned');
+  await shown(page, 'Test shop').first().click();
+  await expect(page.getByText('Bill is unclear').first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath('claim-returned.png'), animations: 'disabled' });
+  await click(page, 'Edit & resubmit');
+  await page.locator('[name=amount]').fill('180');
+  await page.getByLabel('Parent category').selectOption('p');
+  await page.locator('[name=category]').selectOption('c');
+  await page.locator('dialog').last().getByRole('button', { name: 'Resubmit claim' }).click();
+  await expect(page.getByText('Claim resubmitted')).toBeVisible();
+  expect(writes[0]).toMatchObject({ name: 'resubmit_claim', args: { p_claimed_amount_paise: 18000 } });
+});
+test('expenses: auditor is read-only and sees confirmed expenses only', async ({ page, isMobile }) => {
+  const { writes, calls } = await signIn(page, 'member_auditor');
+  await openExpenses(page, isMobile);
+  await expect(page.getByRole('tab', { name: 'Paid expenses' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New entry' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Paid expenses' }).click();
+  await expect(shown(page, 'Pending vendor')).toHaveCount(0);
+  await expect(shown(page, 'Rejected vendor')).toHaveCount(0);
+  await shown(page, 'Roy Decorators').click();
+  await expect(page.locator('.drawer-foot')).toHaveCount(0);
+  expect(calls).not.toContain('v_cash_by_holder');
+  expect(writes).toEqual([]);
 });

@@ -10,9 +10,10 @@ import {
 } from '@/lib/data/home';
 import { command } from '@/lib/data/entries';
 import { dateLabel, roles, money, taskGroup, totals } from '@/lib/finance';
-import type { Open, Page } from './nav';
+import type { Navigate, Open, Page } from './nav';
 import { Claims, ActivityList, metrics } from './home/dashboard';
 import { DonationModule } from './donation/donation';
+import { ExpenseModule } from './expense/expense';
 
 export function Queue({ tasks }: { tasks: Task[] }) {
   return tasks.length ? (
@@ -42,9 +43,10 @@ type Props = {
   data?: Snapshot;
   inspect: (a: Activity) => void;
   open: Open;
+  go: Navigate;
   done: (msg: string, id?: string) => void;
 };
-export function Modules({ initialFilter, page, me, uid, current, holders, data, inspect, open, done }: Props) {
+export function Modules({ initialFilter, page, me, uid, current, holders, data, inspect, open, go, done }: Props) {
   const id = current?.event_id ?? '';
   const admin = me.role === 'treasurer_admin';
   const write = current?.status === 'active' && me.role !== 'member_auditor';
@@ -76,6 +78,8 @@ export function Modules({ initialFilter, page, me, uid, current, holders, data, 
         open={open}
       />
     );
+  if (page === 'Expenses' && current)
+    return <ExpenseModule me={me} uid={uid} current={current} open={open} go={go} />;
   return (
     <section className="card panel enter">
       {error && <p role="alert">{error.message}</p>}

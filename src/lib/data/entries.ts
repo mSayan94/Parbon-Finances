@@ -3,7 +3,8 @@ import { parseAmount } from '../finance';
 import type { Entry } from '@/components/nav';
 import type { Role } from './home';
 
-export type Mode = Entry | 'Create event' | 'Add category';
+// Claims and vendor payments live in the Expense module (lib/data/expense.ts), not in this writer.
+export type Mode = Exclude<Entry, 'Reimbursement' | 'Vendor payment'> | 'Create event' | 'Add category';
 export type Result = {
   event_id?: string;
   parent_category_id?: string;
@@ -106,27 +107,9 @@ export function entryWriter(uid: string, role: Role, eventId?: string) {
         p_to_holder_user_id: get('to') || null,
       });
     const direct = get('destination') === 'vendor';
-    const expenseMode = mode === 'Vendor payment' || mode === 'Reimbursement';
-    const vendor = (expenseMode ? get('vendor') : direct)
+    const vendor = direct
       ? { p_vendor_contact_id: await contact('vendor'), p_budget_child_category_id: get('category') }
       : {};
-    if (mode === 'Vendor payment' || mode === 'Reimbursement') {
-      const cost = { ...vendor, p_comments: get('comments') || null };
-      const funding = admin ? (method === 'cash' ? 'treasurer_cash' : 'committee_bank') : 'volunteer_cash';
-      if (mode === 'Vendor payment')
-        return run('record_expense', { ...payment, ...cost, ...evidence, p_funding_source: funding });
-      const claim = { ...cost, p_bill: await file('bill'), p_bill_date: date };
-      return admin
-        ? run('record_own_reimbursement', {
-            ...claim,
-            ...payment,
-            p_paid_on: get('settled'),
-            p_funding_source: funding,
-            p_payment_proof: proof,
-            p_payment_reference: evidence.p_payment_reference,
-          })
-        : run('submit_claim', { ...claim, p_claimed_amount_paise: amount });
-    }
     const sponsor = mode === 'Record Sponsorship' || mode === 'Sponsorship Promise';
     const party = {
       p_event_id: eventId,
