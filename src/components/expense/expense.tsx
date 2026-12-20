@@ -1,5 +1,4 @@
 'use client';
-import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -18,38 +17,41 @@ import {
   TriangleAlert,
   Wallet,
 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  type ClaimRow,
+  type ExpenseRecord,
   expenseCommands,
   expenseData,
   summarise,
-  type ClaimRow,
-  type ExpenseRecord,
 } from '@/lib/data/expense';
 import { core, type FinanceEvent, type Profile } from '@/lib/data/home';
 import { dateLabel, money } from '@/lib/finance';
-import type { Navigate, Open } from '../nav';
-import { Amount, Modal } from '../ui';
 import { Empty, Person } from '../donation/donation';
 import { Drawer } from '../donation/drawer';
 import { tone } from '../donation/model';
+import type { Navigate, Open } from '../nav';
+import { Amount, Modal } from '../ui';
 import { CorrectExpense, ReasonClaim, RejectExpense, SettleClaim, VerifyExpense } from './actions';
 import { ClaimDetail, ExpenseDetail } from './details';
 import { ExpenseForm } from './forms';
 import {
+  type ClaimFilter,
   claimLabel,
   claimTone,
+  type ExpenseFilter,
   expenseLabel,
   filterClaims,
   filterExpenses,
   fundingLabel,
   methodLabel,
   verifiedElsewhere,
-  type ClaimFilter,
-  type ExpenseFilter,
 } from './model';
 
 type Tab = 'overview' | 'claims' | 'expenses';
-type Focus = { type: 'claim' | 'expense'; id: string };
+export type Focus = { type: 'claim' | 'expense'; id: string };
+// Review mode: the Action Centre opens a record's drawer and forms from here, without the page behind them.
+export type Review = { focus: Focus; onExit: () => void };
 type Action =
   | { type: 'settle' | 'return' | 'reject-claim' | 'resubmit'; claim: ClaimRow }
   | { type: 'verify' | 'reject-expense' | 'correct'; record: ExpenseRecord };
@@ -74,12 +76,14 @@ export function ExpenseModule({
   current,
   open,
   go,
+  review,
 }: {
   me: Profile;
   uid: string;
   current: FinanceEvent;
   open: Open;
   go: Navigate;
+  review?: Review;
 }) {
   const [tab, setTab] = useState<Tab>('overview');
   const [search, setSearch] = useState('');
@@ -87,7 +91,7 @@ export function ExpenseModule({
   const [expenseFilter, setExpenseFilter] = useState<ExpenseFilter>('all');
   const [category, setCategory] = useState('all');
   const [order, setOrder] = useState('newest');
-  const [focus, setFocus] = useState<Focus>();
+  const [focus, setFocus] = useState<Focus | undefined>(review?.focus);
   const [action, setAction] = useState<Action>();
   const [confirmation, setConfirmation] = useState('');
   const qc = useQueryClient();
@@ -129,6 +133,16 @@ export function ExpenseModule({
   };
   const selectedClaim = focus?.type === 'claim' ? claims.find((c) => c.claim_id === focus.id) : undefined;
   const selectedRecord = focus?.type === 'expense' ? list.find((r) => r.expense_id === focus.id) : undefined;
+  const loaded = !records.isPending && !claimsQuery.isPending;
+  // In review mode the module leaves as soon as nothing of it is open (or the record no longer exists).
+  useEffect(() => {
+    if (
+      review &&
+      ((!focus && !action && !confirmation) ||
+        (loaded && focus && !selectedClaim && !selectedRecord && !action && !confirmation))
+    )
+      review.onExit();
+  }, [review, focus, action, confirmation, loaded, selectedClaim, selectedRecord]);
   const openClaim = (c: ClaimRow) => setFocus({ type: 'claim', id: c.claim_id });
   const openRecord = (r: ExpenseRecord) => setFocus({ type: 'expense', id: r.expense_id });
   const claimsLabel = volunteer ? 'My claims' : 'Reimbursements';
@@ -258,7 +272,8 @@ export function ExpenseModule({
             <div className="foot">
               <span>
                 {r.claim_id ? <ClipboardList /> : r.funding_class.endsWith('direct') ? <Store /> : <Wallet />}
-                {r.child_category_name} · {r.claim_id ? 'Reimbursement' : fundingLabel(r.funding_class, r.funding_source, admin)}
+                {r.child_category_name} ·{' '}
+                {r.claim_id ? 'Reimbursement' : fundingLabel(r.funding_class, r.funding_source, admin)}
               </span>
               <strong className={amountClass(r)}>
                 {sign(r)}
@@ -312,7 +327,11 @@ export function ExpenseModule({
             <option value="direct">Donor / sponsor direct</option>
           </select>
         )}
-        <select aria-label="Filter by category" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <select
+          aria-label="Filter by category"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
           <option value="all">All categories</option>
           {budget.data?.map((c) => (
             <option key={c.child_category_id} value={c.child_category_id}>
@@ -384,15 +403,41 @@ export function ExpenseModule({
         <section className="metrics dn-metrics" aria-label="Expense summary">
           {member ? (
             <>
-              {metric('Reimbursed', sums.reimbursed, CircleCheck, 'Confirmed reimbursements', () => jump('expenses', 'reimbursement'))}
-              {metric('Direct committee payments', sums.committee, Wallet, 'Paid directly to vendors', () => jump('expenses', 'committee'))}
-              {metric('Donor / sponsor paid', sums.direct, HandHeart, 'No committee fund deduction', () => jump('expenses', 'direct'))}
+              {metric('Reimbursed', sums.reimbursed, CircleCheck, 'Confirmed reimbursements', () =>
+                jump('expenses', 'reimbursement'),
+              )}
+              {metric('Direct committee payments', sums.committee, Wallet, 'Paid directly to vendors', () =>
+                jump('expenses', 'committee'),
+              )}
+              {metric('Donor / sponsor paid', sums.direct, HandHeart, 'No committee fund deduction', () =>
+                jump('expenses', 'direct'),
+              )}
             </>
           ) : (
             <>
-              {metric(volunteer ? 'My pending claims' : 'Pending reimbursements', sums.pendingClaims, Clock, `${sums.pendingClaimCount} awaiting settlement`, () => jump('claims', 'submitted'), true)}
-              {metric(volunteer ? 'Returned to me' : 'Returned claims', sums.returnedClaims, CornerUpLeft, `${sums.returnedClaimCount} need correction`, () => jump('claims', 'returned'), true)}
-              {metric(volunteer ? 'My settled claims' : 'Settled reimbursements', sums.settledClaims, CircleCheck, `${sums.settledClaimCount} paid in full`, () => jump('claims', 'settled'))}
+              {metric(
+                volunteer ? 'My pending claims' : 'Pending reimbursements',
+                sums.pendingClaims,
+                Clock,
+                `${sums.pendingClaimCount} awaiting settlement`,
+                () => jump('claims', 'submitted'),
+                true,
+              )}
+              {metric(
+                volunteer ? 'Returned to me' : 'Returned claims',
+                sums.returnedClaims,
+                CornerUpLeft,
+                `${sums.returnedClaimCount} need correction`,
+                () => jump('claims', 'returned'),
+                true,
+              )}
+              {metric(
+                volunteer ? 'My settled claims' : 'Settled reimbursements',
+                sums.settledClaims,
+                CircleCheck,
+                `${sums.settledClaimCount} paid in full`,
+                () => jump('claims', 'settled'),
+              )}
             </>
           )}
         </section>
@@ -406,7 +451,8 @@ export function ExpenseModule({
                 {sums.waitingCount} vendor payment{sums.waitingCount > 1 ? 's' : ''} awaiting verification
               </b>
               <small>
-                {money(sums.waiting)} · {admin ? 'Review the payment proof before confirming.' : 'Treasurer confirmation is pending.'}
+                {money(sums.waiting)} ·{' '}
+                {admin ? 'Review the payment proof before confirming.' : 'Treasurer confirmation is pending.'}
               </small>
             </div>
             <button type="button" className="primary" onClick={() => jump('expenses', 'pending')}>
@@ -418,7 +464,11 @@ export function ExpenseModule({
           <>
             <header className="section-head">
               <h2>{volunteer ? 'My open claims' : 'Awaiting reimbursement'}</h2>
-              <button type="button" className="action-link" onClick={() => jump('claims', volunteer ? 'open' : 'submitted')}>
+              <button
+                type="button"
+                className="action-link"
+                onClick={() => jump('claims', volunteer ? 'open' : 'submitted')}
+              >
                 View all <ArrowRight />
               </button>
             </header>
@@ -439,7 +489,14 @@ export function ExpenseModule({
           <Empty
             title="No expenses yet"
             text="Confirmed expenses appear here as they are recorded."
-            action={write ? { label: volunteer ? 'Submit claim' : 'Record expense', run: () => open('Record an Expense') } : undefined}
+            action={
+              write
+                ? {
+                    label: volunteer ? 'Submit claim' : 'Record expense',
+                    run: () => open('Record an Expense'),
+                  }
+                : undefined
+            }
           />
         )}
         {treasury && exceptions.length > 0 && (
@@ -459,7 +516,10 @@ export function ExpenseModule({
                   }}
                 >
                   <span>
-                    <TriangleAlert /> <b>{b.parent_name} · {b.child_name}</b>
+                    <TriangleAlert />{' '}
+                    <b>
+                      {b.parent_name} · {b.child_name}
+                    </b>
                     <small>
                       {b.allocation_paise === null
                         ? 'No budget allocated'
@@ -486,8 +546,16 @@ export function ExpenseModule({
         ) : (
           <Empty
             title="No claims found"
-            text={claims.length ? 'Try another search or status filter.' : 'No reimbursement claims are recorded for this event.'}
-            action={write && volunteer && !claims.length ? { label: 'Submit claim', run: () => open('Reimbursement') } : undefined}
+            text={
+              claims.length
+                ? 'Try another search or status filter.'
+                : 'No reimbursement claims are recorded for this event.'
+            }
+            action={
+              write && volunteer && !claims.length
+                ? { label: 'Submit claim', run: () => open('Reimbursement') }
+                : undefined
+            }
           />
         )}
         <p className="dn-count">
@@ -507,7 +575,11 @@ export function ExpenseModule({
           <Empty
             title="No expense records found"
             text={list.length ? 'Try another search or filter.' : 'No expenses are recorded for this event.'}
-            action={write && !list.length ? { label: 'Record expense', run: () => open('Record an Expense') } : undefined}
+            action={
+              write && !list.length
+                ? { label: 'Record expense', run: () => open('Record an Expense') }
+                : undefined
+            }
           />
         )}
         <p className="dn-count">
@@ -524,7 +596,11 @@ export function ExpenseModule({
           <button type="button" className="secondary" onClick={() => setAction({ type: 'return', claim: c })}>
             Return
           </button>
-          <button type="button" className="secondary" onClick={() => setAction({ type: 'reject-claim', claim: c })}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setAction({ type: 'reject-claim', claim: c })}
+          >
             Reject
           </button>
           <button type="button" className="primary" onClick={() => setAction({ type: 'settle', claim: c })}>
@@ -535,7 +611,11 @@ export function ExpenseModule({
     if (treasury && c.status === 'returned')
       return (
         <div className="dn-actions">
-          <button type="button" className="secondary" onClick={() => setAction({ type: 'reject-claim', claim: c })}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setAction({ type: 'reject-claim', claim: c })}
+          >
             Reject claim
           </button>
         </div>
@@ -554,7 +634,11 @@ export function ExpenseModule({
     if (r.status === 'pending' && verifiedElsewhere(r))
       return (
         <div className="dn-actions">
-          <button type="button" className="primary" onClick={() => go('Donation', r.linked_kind ?? 'donation')}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => go('Donation', r.linked_kind ?? 'donation')}
+          >
             Review in Donation <ArrowRight />
           </button>
         </div>
@@ -562,7 +646,11 @@ export function ExpenseModule({
     if (r.status === 'pending')
       return (
         <div className="dn-actions">
-          <button type="button" className="secondary" onClick={() => setAction({ type: 'reject-expense', record: r })}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setAction({ type: 'reject-expense', record: r })}
+          >
             Reject
           </button>
           <button type="button" className="primary" onClick={() => setAction({ type: 'verify', record: r })}>
@@ -573,7 +661,11 @@ export function ExpenseModule({
     if (r.is_effective && r.linked_kind)
       return (
         <div className="dn-actions">
-          <button type="button" className="secondary" onClick={() => go('Donation', r.linked_kind ?? 'donation')}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => go('Donation', r.linked_kind ?? 'donation')}
+          >
             View linked contribution <ArrowRight />
           </button>
         </div>
@@ -581,7 +673,11 @@ export function ExpenseModule({
     if (r.is_effective)
       return (
         <div className="dn-actions">
-          <button type="button" className="secondary" onClick={() => setAction({ type: 'correct', record: r })}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setAction({ type: 'correct', record: r })}
+          >
             Edit expense
           </button>
         </div>
@@ -590,50 +686,54 @@ export function ExpenseModule({
 
   return (
     <div className="dn ex">
-      {current.status === 'closed' && (
-        <div className="dn-closed">
-          <Lock /> This event is closed. Its records are read-only.
-        </div>
-      )}
-      <div className="dn-tabs" role="tablist" aria-label="Views">
-        {(
-          [
-            ['overview', 'Overview'],
-            ['claims', claimsLabel],
-            ['expenses', expensesLabel],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            type="button"
-            role="tab"
-            key={value}
-            aria-selected={tab === value}
-            onClick={() => reset(value)}
-          >
-            {label}
-            {value === 'claims' && !member && sums.pendingClaimCount > 0 && (
-              <span className="count">{sums.pendingClaimCount}</span>
-            )}
-          </button>
-        ))}
-      </div>
-      {write && (
-        <div className="dn-new">
-          <button type="button" className="primary" onClick={() => open('New Entry')}>
-            <Plus /> New entry
-          </button>
-        </div>
-      )}
-      {error ? (
-        <p role="alert">{error.message}</p>
-      ) : records.isPending || claimsQuery.isPending ? (
-        <div className="skeleton" role="status">
-          Loading expenses…
-        </div>
-      ) : (
-        <div className="dn-view" key={tab}>
-          {tab === 'overview' ? overview() : tab === 'claims' ? claimList() : expenseList()}
-        </div>
+      {!review && (
+        <>
+          {current.status === 'closed' && (
+            <div className="dn-closed">
+              <Lock /> This event is closed. Its records are read-only.
+            </div>
+          )}
+          <div className="dn-tabs" role="tablist" aria-label="Views">
+            {(
+              [
+                ['overview', 'Overview'],
+                ['claims', claimsLabel],
+                ['expenses', expensesLabel],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                type="button"
+                role="tab"
+                key={value}
+                aria-selected={tab === value}
+                onClick={() => reset(value)}
+              >
+                {label}
+                {value === 'claims' && !member && sums.pendingClaimCount > 0 && (
+                  <span className="count">{sums.pendingClaimCount}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          {write && (
+            <div className="dn-new">
+              <button type="button" className="primary" onClick={() => open('New Entry')}>
+                <Plus /> New entry
+              </button>
+            </div>
+          )}
+          {error ? (
+            <p role="alert">{error.message}</p>
+          ) : records.isPending || claimsQuery.isPending ? (
+            <div className="skeleton" role="status">
+              Loading expenses…
+            </div>
+          ) : (
+            <div className="dn-view" key={tab}>
+              {tab === 'overview' ? overview() : tab === 'claims' ? claimList() : expenseList()}
+            </div>
+          )}
+        </>
       )}
       {selectedClaim && (
         <Drawer
@@ -689,7 +789,14 @@ export function ExpenseModule({
               done={finish}
             />
           ) : action?.type === 'resubmit' ? (
-            <ExpenseForm mode="resubmit" me={me} uid={uid} event={current} claim={action.claim} done={finish} />
+            <ExpenseForm
+              mode="resubmit"
+              me={me}
+              uid={uid}
+              event={current}
+              claim={action.claim}
+              done={finish}
+            />
           ) : action?.type === 'verify' ? (
             <VerifyExpense record={action.record} commands={commands} done={finish} />
           ) : action?.type === 'reject-expense' ? (

@@ -1,27 +1,27 @@
-import { useState } from 'react';
 import {
-  ArrowUpRight,
+  ArrowDownLeft,
   ArrowRight,
-  CircleCheck,
-  CircleX,
-  Clock,
-  CornerUpLeft,
+  ArrowUpRight,
   CalendarDays,
   ChevronRight,
+  CircleCheck,
+  CircleX,
+  ClipboardCheck,
+  Clock,
+  CornerUpLeft,
   Eye,
   EyeOff,
+  FileWarning,
   HandHeart,
   Handshake,
+  History,
   ReceiptText,
-  Wallet,
-  ClipboardCheck,
   ShieldCheck,
   TriangleAlert,
-  FileWarning,
-  History,
-  ArrowDownLeft,
+  Wallet,
 } from 'lucide-react';
-import type { Activity, Balance, Holder, Snapshot, Role, Claim } from '@/lib/data/home';
+import { useState } from 'react';
+import type { Activity, Balance, Claim, Holder, Role, Snapshot } from '@/lib/data/home';
 import { cashFor, dateLabel, labels, money, taskGroup, today, totals } from '@/lib/finance';
 import type { Navigate } from '../nav';
 import { Amount } from '../ui';

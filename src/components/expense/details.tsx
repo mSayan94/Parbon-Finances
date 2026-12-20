@@ -1,12 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, ReceiptText, Store } from 'lucide-react';
-import { expenseData, isDirectClass, needsApproval, type ClaimRow, type ExpenseRecord } from '@/lib/data/expense';
+import {
+  type ClaimRow,
+  type ExpenseRecord,
+  expenseData,
+  isDirectClass,
+  needsApproval,
+} from '@/lib/data/expense';
 import type { Role } from '@/lib/data/home';
 import { dateLabel, money } from '@/lib/finance';
 import { Badge, Evidence, Facts } from '../donation/details';
 import { claimLabel, expenseLabel, fundingLabel, methodLabel, verifiedElsewhere } from './model';
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const actionNames: Record<string, string> = {
   claim_submitted: 'Claim submitted',
   claim_resubmitted: 'Claim resubmitted',
@@ -21,13 +28,17 @@ const actionNames: Record<string, string> = {
   correction_reversal: 'Reversed by a correction',
   correction_replacement: 'Replaced by a correction',
 };
-const actionLabel = (a: string) => actionNames[a] ?? a.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const actionLabel = (a: string) =>
+  actionNames[a] ?? a.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 type Entry = { id: string; title: string; when: string; detail: string | null };
 // A volunteer's audit view only lists their own actions, so the Treasurer's decision on their claim
 // is added from the claim row when it is not already in the list.
 function Timeline({ id, uid, role, claim }: { id: string; uid: string; role: Role; claim?: ClaimRow }) {
-  const history = useQuery({ queryKey: ['ex-history', uid, role, id], queryFn: () => expenseData.history(id) });
+  const history = useQuery({
+    queryKey: ['ex-history', uid, role, id],
+    queryFn: () => expenseData.history(id),
+  });
   const entries: Entry[] = (history.data ?? []).map((h) => ({
     id: h.id,
     title: actionLabel(h.action),
@@ -71,7 +82,15 @@ function Timeline({ id, uid, role, claim }: { id: string; uid: string; role: Rol
     </section>
   );
 }
-const Link = ({ onClick, children, small }: { onClick: () => void; children: React.ReactNode; small?: string }) => (
+const Link = ({
+  onClick,
+  children,
+  small,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+  small?: string;
+}) => (
   <div className="dn-links">
     <button type="button" onClick={onClick}>
       <span>
@@ -97,7 +116,9 @@ export function ClaimDetail({
   openExpense: (e: ExpenseRecord) => void;
 }) {
   const status = claimLabel(c.status, role);
-  const bill = c.bill_file_id ? [{ id: c.bill_file_id, file_kind: 'bill', filename: c.bill_reference ?? 'Vendor bill' }] : [];
+  const bill = c.bill_file_id
+    ? [{ id: c.bill_file_id, file_kind: 'bill', filename: c.bill_reference ?? 'Vendor bill' }]
+    : [];
   const own = c.approval_type === 'treasurer_own_with_proof';
   return (
     <>
@@ -134,7 +155,11 @@ export function ClaimDetail({
       </section>
       <section className="dn-block">
         <h3>Bill attachment</h3>
-        {role === 'member_auditor' ? <p>Evidence is available to authorised users.</p> : <Evidence files={bill} />}
+        {role === 'member_auditor' ? (
+          <p>Evidence is available to authorised users.</p>
+        ) : (
+          <Evidence files={bill} />
+        )}
       </section>
       {c.status === 'settled' && (
         <section className="dn-block">
@@ -142,17 +167,30 @@ export function ClaimDetail({
           <Facts
             items={[
               ['Amount paid', c.settled_amount_paise === null ? null : money(c.settled_amount_paise)],
-              ['Claimed amount', c.settled_amount_paise !== c.claimed_amount_paise ? money(c.claimed_amount_paise) : null],
+              [
+                'Claimed amount',
+                c.settled_amount_paise !== c.claimed_amount_paise ? money(c.claimed_amount_paise) : null,
+              ],
               ['Payment date', c.settled_on ? dateLabel(c.settled_on) : null],
               ['Payment method', methodLabel(c.settled_payment_method)],
               ['Paid by', c.settled_by_name],
               ['Payment reference', c.settled_payment_reference],
-              ['Approval', own ? 'Settled with proof of repayment' : c.approval_type === 'explicit_treasurer_approval' ? 'Explicit at settlement' : 'Automatic at settlement'],
+              [
+                'Approval',
+                own
+                  ? 'Settled with proof of repayment'
+                  : c.approval_type === 'explicit_treasurer_approval'
+                    ? 'Explicit at settlement'
+                    : 'Automatic at settlement',
+              ],
             ]}
           />
           {role !== 'member_auditor' && <Evidence files={c.settlement_attachments ?? []} />}
           {expense && (
-            <Link onClick={() => openExpense(expense)} small={`${expense.funding_class === 'committee_bank' ? 'Bank' : 'Cash'} · ${dateLabel(expense.paid_on)}`}>
+            <Link
+              onClick={() => openExpense(expense)}
+              small={`${expense.funding_class === 'committee_bank' ? 'Bank' : 'Cash'} · ${dateLabel(expense.paid_on)}`}
+            >
               View linked paid expense · <b>{money(expense.amount_paise)}</b>
             </Link>
           )}
@@ -196,7 +234,9 @@ export function ExpenseDetail({
     <>
       <div className="dn-hero-card">
         <span>{r.vendor_name}</span>
-        <strong className={r.entry_kind === 'reversal' ? 'negative' : r.status === 'posted' ? 'positive' : ''}>
+        <strong
+          className={r.entry_kind === 'reversal' ? 'negative' : r.status === 'posted' ? 'positive' : ''}
+        >
           {r.entry_kind === 'reversal' ? '−' : ''}
           {money(r.amount_paise)}
         </strong>
@@ -283,14 +323,25 @@ export function ExpenseDetail({
       )}
       <section className="dn-block">
         <h3>Supporting evidence</h3>
-        {role === 'member_auditor' ? <p>Evidence is available to authorised users.</p> : <Evidence key={r.expense_id} files={r.attachments} />}
+        {role === 'member_auditor' ? (
+          <p>Evidence is available to authorised users.</p>
+        ) : (
+          <Evidence key={r.expense_id} files={r.attachments} />
+        )}
       </section>
       {(r.correction_reason || related.length > 0) && (
         <section className="dn-block">
           <h3>Correction</h3>
           <Facts
             items={[
-              ['Type', r.entry_kind === 'reversal' ? 'Reverses an earlier expense' : r.entry_kind === 'replacement' ? 'Replaces an earlier expense' : 'Corrected by a later entry'],
+              [
+                'Type',
+                r.entry_kind === 'reversal'
+                  ? 'Reverses an earlier expense'
+                  : r.entry_kind === 'replacement'
+                    ? 'Replaces an earlier expense'
+                    : 'Corrected by a later entry',
+              ],
               ['Reason', r.correction_reason],
               ['Corrected on', r.corrected_at ? when(r.corrected_at) : null],
             ]}

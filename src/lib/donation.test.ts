@@ -1,8 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { donationCommands, isDirect, promiseState, summarise, type PaymentRecord, type PromiseRow } from './data/donation';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { counts, filterPayments, filterPromises, paymentRows, payStatus } from '@/components/donation/model';
+import {
+  donationCommands,
+  isDirect,
+  type PaymentRecord,
+  type PromiseRow,
+  promiseState,
+  summarise,
+} from './data/donation';
 import { entryWriter } from './data/entries';
 import type { Activity } from './data/home';
-import { counts, filterPayments, filterPromises, paymentRows, payStatus } from '@/components/donation/model';
 
 const rpc = vi.hoisted(() => vi.fn());
 const upload = vi.hoisted(() => vi.fn());
@@ -115,13 +122,46 @@ const rec = (over: Partial<PaymentRecord>): PaymentRecord => ({
 describe('lists', () => {
   const rows = paymentRows([
     rec({ payment_id: 'a', reversed_by_id: 'r', is_effective: false }),
-    rec({ payment_id: 'r', entry_kind: 'reversal', reverses_id: 'a', signed_amount_paise: -500000, is_effective: false }),
-    rec({ payment_id: 'n', entry_kind: 'replacement', replaces_id: 'a', amount_paise: 450000, signed_amount_paise: 450000 }),
-    rec({ payment_id: 'w', status: 'pending', is_effective: false, amount_paise: 100, destination: 'vendor', vendor_name: 'Maa Decorations', parent_category_name: 'Decor', child_category_name: 'Lights' }),
-    rec({ payment_id: 'j', status: 'rejected', is_effective: false, amount_paise: 70, rejection_reason: 'Not received' }),
+    rec({
+      payment_id: 'r',
+      entry_kind: 'reversal',
+      reverses_id: 'a',
+      signed_amount_paise: -500000,
+      is_effective: false,
+    }),
+    rec({
+      payment_id: 'n',
+      entry_kind: 'replacement',
+      replaces_id: 'a',
+      amount_paise: 450000,
+      signed_amount_paise: 450000,
+    }),
+    rec({
+      payment_id: 'w',
+      status: 'pending',
+      is_effective: false,
+      amount_paise: 100,
+      destination: 'vendor',
+      vendor_name: 'Maa Decorations',
+      parent_category_name: 'Decor',
+      child_category_name: 'Lights',
+    }),
+    rec({
+      payment_id: 'j',
+      status: 'rejected',
+      is_effective: false,
+      amount_paise: 70,
+      rejection_reason: 'Not received',
+    }),
   ]);
   it('labels every state, including corrected originals and rejections', () => {
-    expect(rows.map(payStatus)).toEqual(['Corrected', 'Reversal', 'Correction', 'Pending verification', 'Rejected']);
+    expect(rows.map(payStatus)).toEqual([
+      'Corrected',
+      'Reversal',
+      'Correction',
+      'Pending verification',
+      'Rejected',
+    ]);
     expect(rows[1]?.amount).toBe(-500000);
     expect(rows[3]?.amount).toBe(100);
     expect(rows[3]?.category).toBe('Decor / Lights');
@@ -153,10 +193,11 @@ describe('contribution commands', () => {
   };
   const base = { party: 'c', amount: '1500', date: '2026-10-02', method: 'upi' };
   it('records a committee donation without vendor fields and with an optional exception', async () => {
-    await entryWriter('u', 'treasurer_admin', 'e')(
-      'Record Donation',
-      form({ ...base, destination: 'committee', exception: 'Screenshot lost' }),
-    );
+    await entryWriter(
+      'u',
+      'treasurer_admin',
+      'e',
+    )('Record Donation', form({ ...base, destination: 'committee', exception: 'Screenshot lost' }));
     const args = call(0)[1];
     expect(call(0)[0]).toBe('record_donation');
     expect(args).toMatchObject({
@@ -168,7 +209,10 @@ describe('contribution commands', () => {
   });
   it('never sends an exception for cash or vendor-direct payments', async () => {
     const write = entryWriter('u', 'treasurer_admin', 'e');
-    await write('Record Donation', form({ ...base, method: 'cash', destination: 'committee', exception: 'x' }));
+    await write(
+      'Record Donation',
+      form({ ...base, method: 'cash', destination: 'committee', exception: 'x' }),
+    );
     await write(
       'Record Sponsorship',
       form({ ...base, destination: 'vendor', vendor: 'v', category: 'k', exception: 'x' }),
@@ -191,9 +235,7 @@ describe('contribution commands', () => {
     expect(call(1)[0]).toBe('create_donation_promise');
   });
   it('blocks auditors before any command', async () => {
-    await expect(
-      entryWriter('u', 'member_auditor', 'e')('Record Donation', form(base)),
-    ).rejects.toThrow();
+    await expect(entryWriter('u', 'member_auditor', 'e')('Record Donation', form(base))).rejects.toThrow();
     expect(rpc).not.toHaveBeenCalled();
   });
 });

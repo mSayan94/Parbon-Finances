@@ -1,9 +1,9 @@
 'use client';
 import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { supabase } from './supabase';
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { biometric } from './biometric';
+import { supabase } from './supabase';
 
 type Auth = {
   session: Session | null;

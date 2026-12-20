@@ -1,13 +1,13 @@
 import {
-  House,
+  ChartNoAxesCombined,
   HandHeart,
-  ReceiptText,
+  History,
+  House,
   Layers,
   ListChecks,
-  Wallet,
-  ChartNoAxesCombined,
+  ReceiptText,
   Settings,
-  History,
+  Wallet,
 } from 'lucide-react';
 import type { Role } from '@/lib/data/home';
 export const icons = {
@@ -57,7 +57,6 @@ export type Overlay =
   | 'Notifications'
   | 'Profile'
   | 'Create event'
-  | 'Add category'
   | 'Activity details';
 export type Open = (name: Overlay | null) => void;
 export type Navigate = (page: Page, kind?: 'donation' | 'sponsorship' | 'expense') => void;

@@ -1,9 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { money, parseAmount, selectEvent, totals } from './finance';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pages } from '@/components/nav';
 import { entryWriter } from './data/entries';
 import { expenseCommands } from './data/expense';
 import type { Activity, FinanceEvent } from './data/home';
-import { pages } from '@/components/nav';
+import { money, parseAmount, selectEvent, totals } from './finance';
 
 const rpc = vi.hoisted(() => vi.fn());
 const upload = vi.hoisted(() => vi.fn());

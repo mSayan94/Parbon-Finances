@@ -1,19 +1,21 @@
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { command } from '@/lib/data/entries';
 import {
-  core,
   type Activity,
+  core,
   type FinanceEvent,
   type Holder,
   type Profile,
   type Snapshot,
   type Task,
 } from '@/lib/data/home';
-import { command } from '@/lib/data/entries';
-import { dateLabel, roles, money, taskGroup, totals } from '@/lib/finance';
-import type { Navigate, Open, Page } from './nav';
-import { Claims, ActivityList, metrics } from './home/dashboard';
+import { dateLabel, money, roles, taskGroup, totals } from '@/lib/finance';
+import { ActionCentre } from './action/action';
+import { BudgetModule } from './budget/budget';
 import { DonationModule } from './donation/donation';
 import { ExpenseModule } from './expense/expense';
+import { ActivityList, metrics } from './home/dashboard';
+import type { Navigate, Open, Page } from './nav';
 
 export function Queue({ tasks }: { tasks: Task[] }) {
   return tasks.length ? (
@@ -39,6 +41,8 @@ type Props = {
   me: Profile;
   uid: string;
   current?: FinanceEvent;
+  events: FinanceEvent[];
+  selectEvent: (id: string, message: string) => void;
   holders: Holder[];
   data?: Snapshot;
   inspect: (a: Activity) => void;
@@ -46,7 +50,21 @@ type Props = {
   go: Navigate;
   done: (msg: string, id?: string) => void;
 };
-export function Modules({ initialFilter, page, me, uid, current, holders, data, inspect, open, go, done }: Props) {
+export function Modules({
+  initialFilter,
+  page,
+  me,
+  uid,
+  current,
+  events,
+  selectEvent,
+  holders,
+  data,
+  inspect,
+  open,
+  go,
+  done,
+}: Props) {
   const id = current?.event_id ?? '';
   const admin = me.role === 'treasurer_admin';
   const write = current?.status === 'active' && me.role !== 'member_auditor';
@@ -55,18 +73,13 @@ export function Modules({ initialFilter, page, me, uid, current, holders, data, 
     queryFn: core.users,
     enabled: admin && page === 'Administration',
   });
-  const budget = useQuery({
-    queryKey: ['budget', me.user_id, me.role, id],
-    queryFn: () => core.budget(id),
-    enabled: page === 'Budget' && !!id,
-  });
   const activate = useMutation({
     mutationFn: () => command('activate_event', { p_event_id: id }),
     onSuccess: () => done('Event activated', id),
   });
   const list = data?.activity ?? [];
   const sums = totals(list);
-  const error = users.error || budget.error || activate.error;
+  const error = users.error || activate.error;
   if (page === 'Donation' && current && data)
     return (
       <DonationModule
@@ -76,6 +89,30 @@ export function Modules({ initialFilter, page, me, uid, current, holders, data, 
         activity={data.activity}
         initialKind={initialFilter}
         open={open}
+      />
+    );
+  if (page === 'Budget' && current)
+    return (
+      <BudgetModule
+        me={me}
+        uid={uid}
+        current={current}
+        events={events}
+        go={go}
+        selectEvent={selectEvent}
+        start={initialFilter === 'manage' ? 'manage' : 'overview'}
+      />
+    );
+  if ((page === 'Action Centre' || page === 'My Activity') && current && data && me.role !== 'member_auditor')
+    return (
+      <ActionCentre
+        me={me}
+        uid={uid}
+        current={current}
+        tasks={data.tasks}
+        activity={data.activity}
+        open={open}
+        go={go}
       />
     );
   if (page === 'Expenses' && current)
@@ -141,44 +178,6 @@ export function Modules({ initialFilter, page, me, uid, current, holders, data, 
         </>
       ) : !current || !data ? (
         <p className="empty">No event selected.</p>
-      ) : page === 'Budget' ? (
-        <>
-          <header>
-            <h2>Actual vs planned</h2>
-            {admin && current.status !== 'closed' && (
-              <button type="button" className="link" onClick={() => open('Add category')}>
-                Add category
-              </button>
-            )}
-          </header>
-          {budget.isPending ? (
-            'Loading categories…'
-          ) : budget.data?.length ? (
-            budget.data.map((b) => (
-              <div key={b.child_category_id} className="row">
-                <span className="grow">
-                  <b>{b.child_name}</b>
-                  <small>{b.parent_name}</small>
-                </span>
-                <span className={b.is_over_budget || b.is_unbudgeted ? 'negative' : ''}>
-                  {money(b.actual_paise)} /{' '}
-                  {b.allocation_paise === null ? 'Unallocated' : money(b.allocation_paise)}
-                </span>
-              </div>
-            ))
-          ) : (
-            <p className="empty">No budget categories yet.</p>
-          )}
-        </>
-      ) : page === 'Action Centre' ? (
-        <Queue tasks={data.tasks} />
-      ) : page === 'My Activity' ? (
-        <>
-          <h2>Reimbursement requests</h2>
-          <Claims claims={data.claims} />
-          <h2>My posted entries</h2>
-          <ActivityList dates items={data.personal} inspect={inspect} />
-        </>
       ) : (
         <>
           <header>

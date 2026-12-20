@@ -1,14 +1,14 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { supabase } from '@/lib/supabase';
-import { useSession } from '@/lib/session';
 import { Brand, Filigree } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { useSession } from '@/lib/session';
+import { supabase } from '@/lib/supabase';
 
 export default function SignIn() {
   const s = useSession();

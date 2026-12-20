@@ -1,6 +1,6 @@
 'use client';
-import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from 'react';
-import { X, ArrowLeft, Check, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Check, RefreshCw, X } from 'lucide-react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { money } from '@/lib/finance';
 import { Brand } from './brand';
 

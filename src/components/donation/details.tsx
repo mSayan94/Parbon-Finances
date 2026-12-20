@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronRight, Download, Eye, Paperclip, Store, X } from 'lucide-react';
-import { donationData, promiseState, type Kind, type PromiseRow } from '@/lib/data/donation';
-import { openFile, previewKind, type OpenedFile } from '@/lib/data/files';
+import { useState } from 'react';
+import { donationData, type Kind, type PromiseRow, promiseState } from '@/lib/data/donation';
+import { type OpenedFile, openFile, previewKind } from '@/lib/data/files';
 import { dateLabel, money } from '@/lib/finance';
-import { payLabel, payStatus, tone, type PayRow } from './model';
+import { type PayRow, payLabel, payStatus, tone } from './model';
 
 export const Badge = ({ status }: { status: string }) => (
   <span className={`dn-status ${tone(status)}`}>{status}</span>
@@ -49,7 +49,10 @@ const names: Record<string, string> = {
 };
 const actionLabel = (a: string) => names[a] ?? a.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 export function History({ id, uid, role }: { id: string; uid: string; role: string }) {
-  const history = useQuery({ queryKey: ['dn-history', uid, role, id], queryFn: () => donationData.history(id) });
+  const history = useQuery({
+    queryKey: ['dn-history', uid, role, id],
+    queryFn: () => donationData.history(id),
+  });
   return (
     <section className="dn-block">
       <h3>History</h3>
@@ -76,7 +79,8 @@ export function History({ id, uid, role }: { id: string; uid: string; role: stri
   );
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 // Evidence opens through the file-access function: a fresh short-lived signed URL per click.
 export function Evidence({ files }: { files: { id: string; file_kind: string; filename: string }[] }) {
@@ -128,7 +132,12 @@ export function Evidence({ files }: { files: { id: string; file_kind: string; fi
         <div className="dn-preview">
           <div className="bar">
             <b>{shown.filename}</b>
-            <button type="button" className="icon-btn" aria-label="Close preview" onClick={() => setShown(undefined)}>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Close preview"
+              onClick={() => setShown(undefined)}
+            >
               <X />
             </button>
           </div>
@@ -238,8 +247,8 @@ export function PromiseDetail({
           <p>No confirmed payment has been recorded against this promise.</p>
         )}
         <p className="dn-hint">
-          Confirmed {money(p.fulfilled_paise)} after corrections and replacements. Rejected payments and reversed
-          originals do not count.
+          Confirmed {money(p.fulfilled_paise)} after corrections and replacements. Rejected payments and
+          reversed originals do not count.
         </p>
       </section>
       <History id={p.promise_id} uid={uid} role={role} />
@@ -268,7 +277,9 @@ export function PaymentDetail({
     <>
       <div className="dn-hero-card">
         <span>{r.party}</span>
-        <strong className={r.amount < 0 ? 'negative' : r.pending || r.rejected ? '' : 'positive'}>{money(r.amount)}</strong>
+        <strong className={r.amount < 0 ? 'negative' : r.pending || r.rejected ? '' : 'positive'}>
+          {money(r.amount)}
+        </strong>
         <Badge status={status} />
       </div>
       {r.pending && (
@@ -279,8 +290,10 @@ export function PaymentDetail({
       {r.rejected && (
         <div className="dn-info warn" role="note">
           <span>
-            Rejected{p.rejected_by_name ? ` by ${p.rejected_by_name}` : ''}{p.rejected_at ? ` on ${dateLabel(p.rejected_at.slice(0, 10))}` : ''}
-            {p.rejection_reason ? `: ${p.rejection_reason}.` : '.'} It never reached committee funds or the promise.
+            Rejected{p.rejected_by_name ? ` by ${p.rejected_by_name}` : ''}
+            {p.rejected_at ? ` on ${dateLabel(p.rejected_at.slice(0, 10))}` : ''}
+            {p.rejection_reason ? `: ${p.rejection_reason}.` : '.'} It never reached committee funds or the
+            promise.
           </span>
         </div>
       )}
@@ -294,11 +307,14 @@ export function PaymentDetail({
           <h3>Direct vendor contribution</h3>
           <div className="dn-info" role="note">
             <Store />
-            <span>
-              Posted as a {kind} and an expense together. Committee Bank and Cash are unchanged.
-            </span>
+            <span>Posted as a {kind} and an expense together. Committee Bank and Cash are unchanged.</span>
           </div>
-          <Facts items={[['Vendor', r.vendor], ['Budget category', r.category]]} />
+          <Facts
+            items={[
+              ['Vendor', r.vendor],
+              ['Budget category', r.category],
+            ]}
+          />
         </section>
       )}
       <section className="dn-block">
@@ -320,9 +336,20 @@ export function PaymentDetail({
       <section className="dn-block">
         <h3>Verification</h3>
         {p.verified_at ? (
-          <Facts items={[['Confirmed by', p.verified_by_name], ['Confirmed on', when(p.verified_at)]]} />
+          <Facts
+            items={[
+              ['Confirmed by', p.verified_by_name],
+              ['Confirmed on', when(p.verified_at)],
+            ]}
+          />
         ) : (
-          <p>{r.rejected ? 'This payment was not confirmed.' : r.pending ? 'Not yet verified.' : 'Posted without a separate verification step.'}</p>
+          <p>
+            {r.rejected
+              ? 'This payment was not confirmed.'
+              : r.pending
+                ? 'Not yet verified.'
+                : 'Posted without a separate verification step.'}
+          </p>
         )}
       </section>
       {(p.correction_reason || r.entry !== 'original') && (
@@ -330,7 +357,14 @@ export function PaymentDetail({
           <h3>Correction</h3>
           <Facts
             items={[
-              ['Type', r.entry === 'reversal' ? 'Reverses an earlier payment' : r.entry === 'replacement' ? 'Replaces an earlier payment' : 'Corrected by a later entry'],
+              [
+                'Type',
+                r.entry === 'reversal'
+                  ? 'Reverses an earlier payment'
+                  : r.entry === 'replacement'
+                    ? 'Replaces an earlier payment'
+                    : 'Corrected by a later entry',
+              ],
               ['Reason', p.correction_reason],
               ['Corrected on', p.corrected_at ? when(p.corrected_at) : null],
             ]}

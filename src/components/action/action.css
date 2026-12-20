@@ -1,0 +1,372 @@
+/* Action Centre / My Activity. Built on the shared tokens and the .dn styles. */
+.ac-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ac-head .dn-tabs {
+  flex: 1;
+  min-width: 0;
+}
+.ac-refresh {
+  flex: none;
+}
+.ac .dn-closed {
+  margin-bottom: 14px;
+}
+.ac .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+/* Hero: the one number that matters, with two supporting figures. */
+.funds.dn-hero.ac-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.ac-count {
+  display: block;
+  margin: 8px 0 3px;
+  color: #fff;
+  font-size: 46px;
+  line-height: 1.1;
+  font-weight: 730;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+.ac-hero-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #d8ecef;
+}
+.ac-hero-stats {
+  display: grid;
+  gap: 13px;
+  padding-left: 22px;
+  border-left: 1px solid #bde5e94b;
+}
+.ac-hero-stats > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ac-hero-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #dceff2;
+}
+.ac-hero-stats svg {
+  width: 15px;
+  height: 15px;
+  color: #adefe3;
+}
+.ac-hero-stats b {
+  color: #fff;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Summary cards: each one filters the queue below. */
+.ac-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 18px;
+}
+.ac .ac-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px;
+  cursor: pointer;
+}
+.ac .ac-card[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: linear-gradient(140deg, var(--surface), var(--mint));
+  box-shadow: 0 0 0 1px var(--teal);
+}
+.ac-icon {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  flex: none;
+  border-radius: 11px;
+  background: var(--mint);
+  color: var(--teal);
+  border: 1px solid var(--line);
+}
+.ac-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.ac-icon.amber {
+  background: var(--amber-fill, #fff3da);
+  color: var(--warn);
+}
+.ac-icon.red {
+  background: var(--red-fill, #fce9eb);
+  color: var(--bad);
+}
+.ac-icon.violet {
+  background: #8271bf23;
+  color: #6957a8;
+}
+.ac-arrow {
+  position: absolute;
+  right: 11px;
+  top: 12px;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.ac-card-label {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--muted);
+}
+.ac .ac-card strong {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ac .ac-card small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.ac-section {
+  margin: 4px 0 8px;
+}
+.ac-section h2 {
+  margin: 0;
+}
+
+/* Queue: a table on wide screens, cards on phones. */
+.ac-queue {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  animation: nr-card 0.38s both;
+}
+.ac-row {
+  display: grid;
+  grid-template-columns:
+    minmax(145px, 1.5fr) minmax(108px, 1fr) minmax(100px, 0.95fr) minmax(100px, 0.85fr)
+    minmax(82px, 0.65fr) 22px;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  animation: nr-rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: background 0.2s;
+}
+.ac-row:last-child {
+  border-bottom: 0;
+}
+button.ac-row:hover:not(:disabled) {
+  background: var(--soft);
+}
+button.ac-row:disabled {
+  cursor: default;
+}
+.ac-row.ac-heads {
+  cursor: default;
+  animation: none;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  padding-block: 11px;
+}
+.ac-person {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.ac-person > span:last-child {
+  min-width: 0;
+}
+.ac-person b,
+.ac-cell b {
+  display: block;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ac-person small,
+.ac-cell small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ac-cell {
+  min-width: 0;
+  font-size: 12px;
+}
+.ac-reason {
+  color: var(--ink);
+  font-style: italic;
+}
+.ac-due {
+  color: var(--warn);
+  font-weight: 600;
+}
+.ac-amount {
+  text-align: right;
+  font-size: 14px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.ac-open {
+  justify-self: end;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.ac-label {
+  display: none;
+  margin-bottom: 4px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 550;
+  color: var(--muted);
+}
+.ac-drawer-actions {
+  margin-top: 16px;
+}
+.bottom button .dock-badge {
+  position: absolute;
+  top: 2px;
+  right: calc(50% - 22px);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.bottom button:has(.dock-badge) {
+  position: relative;
+}
+
+@media (max-width: 1000px) {
+  .ac-row {
+    grid-template-columns:
+      minmax(110px, 1.4fr) minmax(80px, 1fr) minmax(80px, 0.9fr) minmax(80px, 0.85fr)
+      78px 18px;
+    gap: 8px;
+    padding: 11px;
+  }
+}
+@media (max-width: 760px) {
+  .funds.dn-hero.ac-hero {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .ac-hero-stats {
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 1px solid #bde5e94b;
+    gap: 8px;
+  }
+  .ac-count {
+    font-size: 38px;
+  }
+  .ac-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ac .ac-card strong {
+    font-size: 24px;
+  }
+  .ac-queue {
+    display: grid;
+    gap: 10px;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .ac-row.ac-heads {
+    display: none;
+  }
+  .ac-row {
+    position: relative;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 13px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+  }
+  .ac-row:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .ac-row .ac-person {
+    grid-column: 1 / -1;
+    padding-right: 24px;
+  }
+  .ac-row .ac-open {
+    position: absolute;
+    top: 16px;
+    right: 12px;
+  }
+  .ac-label {
+    display: block;
+  }
+  .ac-row .dn-status {
+    white-space: normal;
+  }
+  .ac-amount {
+    text-align: left;
+  }
+}
+@media (max-width: 380px) {
+  .ac-card-label {
+    font-size: 11px;
+  }
+  .ac .ac-card {
+    padding: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-row,
+  .ac-queue {
+    animation: none;
+  }
+}
+@media (min-width: 761px) {
+  .ac-tools .dn-filters {
+    flex-wrap: nowrap;
+  }
+  .ac-tools select {
+    min-width: 150px;
+  }
+}

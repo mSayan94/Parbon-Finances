@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import type { Role } from '../../src/lib/data/home';
 
 const events = [
@@ -97,7 +97,12 @@ const expenseRow = (expense_id: string, over: Record<string, unknown>) => ({
   attachments: [],
   ...over,
 });
-const payment = (payment_id: string, promise_id: string, party_name: string, over: Record<string, unknown>) => ({
+const payment = (
+  payment_id: string,
+  promise_id: string,
+  party_name: string,
+  over: Record<string, unknown>,
+) => ({
   payment_id,
   event_id: 'e',
   promise_id,
@@ -134,9 +139,20 @@ const payment = (payment_id: string, promise_id: string, party_name: string, ove
   attachments: [],
   ...over,
 });
+// [parent id, child id, parent name, child name, planned paise (null = no allocation), actual paise]
+const budgetLines: { row: [string, string, string, string, number | null, number]; commit?: number }[] = [
+  { row: ['p', 'c', 'Puja Setup', 'Decor', 5000000, 3850000], commit: 250000 },
+  { row: ['p', 'light', 'Puja Setup', 'Lighting', 1800000, 1950000] },
+  { row: ['food', 'prasad', 'Food and Prasad', 'Prasad', 3000000, 2900000], commit: 150000 },
+  { row: ['food', 'water', 'Food and Prasad', 'Drinking water', null, 0] },
+  { row: ['misc', 'transport', 'Miscellaneous items', 'Transport', null, 180000] },
+  { row: ['misc', 'other', 'Miscellaneous items', 'Other costs', 0, 35000] },
+];
 async function signIn(page: Page, role: Role, empty = false) {
   const calls: string[] = [];
   const writes: { name: string; args: Record<string, unknown> }[] = [];
+  // Tests flip this to make the next controlled commands fail, as the database would.
+  const control = { failWrites: '' };
   const user = {
     id: 'auth-test',
     user_metadata: {},
@@ -144,9 +160,30 @@ async function signIn(page: Page, role: Role, empty = false) {
     role: 'authenticated',
     email: 'person@example.test',
   };
+  const lines = budgetLines.map((l) => ({ ...l, row: [...l.row] as (typeof l)['row'] }));
+  // Treasurer-only columns (commitments, remaining) are null for the other roles, as the database does.
+  const budgetView = () =>
+    lines.map((l) => {
+      const treasurer = role === 'treasurer_admin';
+      const committed = l.commit ?? 0;
+      const [pid, cid, parent, child, plan, actual] = l.row;
+      return {
+        parent_category_id: pid,
+        child_category_id: cid,
+        parent_name: parent,
+        child_name: child,
+        allocation_paise: plan,
+        actual_paise: actual,
+        open_commitments_paise: treasurer ? committed : null,
+        remaining_paise: treasurer && plan !== null ? plan - actual - committed : null,
+        overspend_paise: treasurer && plan !== null ? Math.max(actual - plan, 0) : null,
+        is_unbudgeted: plan === null && actual > 0,
+        is_over_budget: plan !== null && actual > plan,
+      };
+    });
   const views: Record<string, unknown> = {
     v_me: [{ role, display_name: 'Samira Mitra', user_id: 'app-test' }],
-    v_events_by_year: empty ? [] : events,
+    v_events_by_year: empty ? [] : events.map((e) => ({ ...e })),
     v_committee_balances: {
       bank_paise: 42000000,
       cash_paise: 15600000,
@@ -165,6 +202,34 @@ async function signIn(page: Page, role: Role, empty = false) {
         holder_name: 'Volunteer fixture',
         holder_role: 'volunteer',
         custody_paise: 5100000,
+      },
+    ],
+    v_budget_history: [
+      {
+        id: 'bh1',
+        event_id: 'now',
+        entity_id: 'c',
+        entity_kind: 'budget_category',
+        action: 'allocation_changed',
+        actor_user_id: 'app-test',
+        actor_name: role === 'volunteer' ? null : 'Treasurer fixture',
+        changed_at: '2026-10-02T09:00:00Z',
+        reason: null,
+        before_data: role === 'volunteer' ? null : { planned_amount_paise: 4500000 },
+        after_data: role === 'volunteer' ? null : { planned_amount_paise: 5000000 },
+      },
+      {
+        id: 'bh2',
+        event_id: 'now',
+        entity_id: 'now',
+        entity_kind: 'event',
+        action: 'budget_unlocked',
+        actor_user_id: 'app-test',
+        actor_name: role === 'volunteer' ? null : 'Treasurer fixture',
+        changed_at: '2026-10-01T09:00:00Z',
+        reason: 'Add a missing line',
+        before_data: null,
+        after_data: null,
       },
     ],
     v_change_history: [
@@ -195,9 +260,44 @@ async function signIn(page: Page, role: Role, empty = false) {
     })),
     v_sponsorship_promise_balances: [],
     v_donation_payments: [
-      payment('pay1', 'p1', 'Test donor', { status: 'pending', is_effective: false, amount_paise: 600000, signed_amount_paise: 600000, paid_on: '2026-10-04', payment_reference: 'UPI-4421', recorded_by_name: 'Volunteer fixture', recorded_at: '2026-10-04T10:00:00Z', attachments: [{ id: 'f1', file_kind: 'payment_proof', filename: 'proof.jpg', mime_type: 'image/jpeg', size_bytes: 10 }] }),
-      payment('pay2', 'p2', 'Ananya Sen', { amount_paise: 2500000, signed_amount_paise: 2500000, paid_on: '2026-10-02', promise_source: 'with_receipt', verified_at: '2026-10-03T09:00:00Z', verified_by_name: 'Samira Mitra' }),
-      payment('pay3', 'p1', 'Test donor', { status: 'rejected', is_effective: false, amount_paise: 100000, signed_amount_paise: 100000, paid_on: '2026-10-03', rejection_reason: 'Not found in bank statement', rejected_at: '2026-10-05T09:00:00Z', rejected_by_name: 'Samira Mitra', recorded_at: '2026-10-03T10:00:00Z' }),
+      payment('pay1', 'p1', 'Test donor', {
+        status: 'pending',
+        is_effective: false,
+        amount_paise: 600000,
+        signed_amount_paise: 600000,
+        paid_on: '2026-10-04',
+        payment_reference: 'UPI-4421',
+        recorded_by_name: 'Volunteer fixture',
+        recorded_at: '2026-10-04T10:00:00Z',
+        attachments: [
+          {
+            id: 'f1',
+            file_kind: 'payment_proof',
+            filename: 'proof.jpg',
+            mime_type: 'image/jpeg',
+            size_bytes: 10,
+          },
+        ],
+      }),
+      payment('pay2', 'p2', 'Ananya Sen', {
+        amount_paise: 2500000,
+        signed_amount_paise: 2500000,
+        paid_on: '2026-10-02',
+        promise_source: 'with_receipt',
+        verified_at: '2026-10-03T09:00:00Z',
+        verified_by_name: 'Samira Mitra',
+      }),
+      payment('pay3', 'p1', 'Test donor', {
+        status: 'rejected',
+        is_effective: false,
+        amount_paise: 100000,
+        signed_amount_paise: 100000,
+        paid_on: '2026-10-03',
+        rejection_reason: 'Not found in bank statement',
+        rejected_at: '2026-10-05T09:00:00Z',
+        rejected_by_name: 'Samira Mitra',
+        recorded_at: '2026-10-03T10:00:00Z',
+      }),
     ].filter((r) => role === 'treasurer_admin' || r.status === 'posted'),
     v_sponsorship_payments: [],
     v_posted_event_activity: activity,
@@ -206,35 +306,83 @@ async function signIn(page: Page, role: Role, empty = false) {
       'unverified_sponsorship',
       'unverified_expense',
       'budget_exception_unbudgeted',
-    ].map((item_kind, index) => ({
-      entity_id: String(index),
-      item_kind,
-      amount_paise: 10000,
-      detail: 'Review required',
-    })),
+    ]
+      .map((item_kind, index) => ({
+        entity_id: String(index),
+        item_kind,
+        amount_paise: 10000,
+        detail: 'Review required',
+      }))
+      .concat([
+        {
+          entity_id: 'x2',
+          item_kind: 'evidence_exception',
+          amount_paise: 352000,
+          detail: 'Posted without evidence: Bank statement checked',
+        },
+      ]),
     v_reimbursement_requests: [
       ...['returned', 'settled', 'submitted'].map((status, index) => claimRow(String(index), status)),
       claimRow('big', 'submitted', { claimed_amount_paise: 200000, vendor_name: 'Big vendor' }),
     ],
     v_expense_records: [
       expenseRow('x1', { amount_paise: 1850000, vendor_name: 'Roy Decorators' }),
-      expenseRow('x2', { amount_paise: 352000, vendor_name: 'Anil Traders', funding_class: 'committee_cash', funding_source: 'treasurer_cash', payment_method: 'cash' }),
-      expenseRow('x3', { amount_paise: 500000, vendor_name: 'Direct Caterer', funding_class: 'donor_direct', funding_source: null, payment_method: null, linked_kind: 'donation', linked_party_name: 'Test donor' }),
-      expenseRow('x4', { amount_paise: 15000, vendor_name: 'Test shop', claim_id: '1', claim_submitter_name: 'Volunteer fixture' }),
-      expenseRow('x5', { amount_paise: 120000, vendor_name: 'Pending vendor', status: 'pending', is_effective: false, funding_class: 'committee_cash', funding_source: 'volunteer_cash', payment_method: 'cash', recorded_by_name: 'Volunteer fixture', attachments: [{ id: 'f9', file_kind: 'payment_proof', filename: 'proof.jpg' }] }),
-      expenseRow('x6', { amount_paise: 70000, vendor_name: 'Rejected vendor', status: 'rejected', is_effective: false, funding_class: 'committee_cash', rejection_reason: 'No bill', rejected_by_name: 'Samira Mitra' }),
+      expenseRow('x2', {
+        amount_paise: 352000,
+        vendor_name: 'Anil Traders',
+        funding_class: 'committee_cash',
+        funding_source: 'treasurer_cash',
+        payment_method: 'cash',
+      }),
+      expenseRow('x3', {
+        amount_paise: 500000,
+        vendor_name: 'Direct Caterer',
+        funding_class: 'donor_direct',
+        funding_source: null,
+        payment_method: null,
+        linked_kind: 'donation',
+        linked_party_name: 'Test donor',
+      }),
+      expenseRow('x4', {
+        amount_paise: 15000,
+        vendor_name: 'Test shop',
+        claim_id: '1',
+        claim_submitter_name: 'Volunteer fixture',
+      }),
+      expenseRow('x5', {
+        amount_paise: 120000,
+        vendor_name: 'Pending vendor',
+        status: 'pending',
+        is_effective: false,
+        funding_class: 'committee_cash',
+        funding_source: 'volunteer_cash',
+        payment_method: 'cash',
+        recorded_by_name: 'Volunteer fixture',
+        attachments: [{ id: 'f9', file_kind: 'payment_proof', filename: 'proof.jpg' }],
+      }),
+      expenseRow('x6', {
+        amount_paise: 70000,
+        vendor_name: 'Rejected vendor',
+        status: 'rejected',
+        is_effective: false,
+        funding_class: 'committee_cash',
+        rejection_reason: 'No bill',
+        rejected_by_name: 'Samira Mitra',
+      }),
     ].filter((r) => role === 'treasurer_admin' || role === 'volunteer' || r.status === 'posted'),
     v_contacts: [{ contact_id: 'party', display_name: 'Test donor' }],
-    v_budget_vs_actual: [
-      {
-        parent_category_id: 'p',
-        child_category_id: 'c',
-        parent_name: 'Event',
-        child_name: 'Decor',
-        actual_paise: 0,
-        allocation_paise: null,
-      },
-    ],
+    // Treasurer-only columns (commitments, remaining) are null for the other roles, as the database does.
+    v_budget_vs_actual: budgetView(),
+    v_budget_parents: [
+      ['p', 'Puja Setup'],
+      ['food', 'Food and Prasad'],
+      ['misc', 'Miscellaneous items'],
+      ['culture', 'Cultural Programme'],
+    ].map(([parent_category_id, parent_name]) => ({
+      parent_category_id,
+      parent_name,
+      child_count: budgetLines.filter((l) => l.row[0] === parent_category_id).length,
+    })),
   };
   await page.route('**/auth/v1/**', (route) =>
     route.fulfill({
@@ -269,8 +417,16 @@ async function signIn(page: Page, role: Role, empty = false) {
     calls.push(name);
     if (req.method() === 'POST') {
       expect(req.headers()['content-profile']).toBe('parbon');
-      writes.push({ name, args: req.postDataJSON() });
-      return route.fulfill({ json: { status: 'posted' } });
+      const args = req.postDataJSON();
+      writes.push({ name, args });
+      if (control.failWrites) return route.fulfill({ status: 400, json: { message: control.failWrites } });
+      // The fixture behaves like the database for allocations, so refreshed values can be asserted.
+      if (name === 'set_category_allocation') {
+        const line = lines.find((l) => l.row[1] === args.p_child_category_id);
+        if (line) line.row[4] = args.p_planned_amount_paise as number | null;
+        views.v_budget_vs_actual = budgetView();
+      }
+      return route.fulfill({ json: { status: 'posted', event_id: 'copied' } });
     }
     expect(req.headers()['accept-profile']).toBe('parbon');
     const json = url.searchParams.get('event_id') === 'eq.past' ? [] : (views[name] ?? []);
@@ -284,7 +440,7 @@ async function signIn(page: Page, role: Role, empty = false) {
   await page.locator('input[type=password]').fill('test-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByText('Total Committee Funds')).toBeVisible();
-  return { calls, writes };
+  return { calls, writes, views, control };
 }
 const click = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click();
 const shown = (p: Page, text: string) => p.getByText(text).filter({ visible: true });
@@ -373,8 +529,7 @@ test('volunteer actions and claim privacy', async ({ page }, info) => {
     .filter({ has: page.getByRole('heading', { name: 'My activity' }) })
     .getByText('View all')
     .click();
-  await expect(page.getByText('My posted entries')).toBeVisible();
-  await expect(page.getByText('Ananya Sen')).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Needs correction/ })).toBeVisible();
   await expect(page.getByText('Roy Decorators')).toHaveCount(0);
   await click(page, 'New Entry');
   await expect(page.getByRole('button', { name: 'Other actions' })).toHaveCount(0);
@@ -469,7 +624,10 @@ test('donation module: lists, filters and treasurer verification', async ({ page
     args: { p_kind: 'donation', p_payment_id: 'pay1' },
   });
 });
-test('donation module: promise fulfilment, rejected history and linked promise', async ({ page, isMobile }, info) => {
+test('donation module: promise fulfilment, rejected history and linked promise', async ({
+  page,
+  isMobile,
+}, info) => {
   const { writes } = await signIn(page, 'treasurer_admin');
   await openDonation(page, isMobile);
   await page.getByRole('tab', { name: 'Promises' }).click();
@@ -480,7 +638,9 @@ test('donation module: promise fulfilment, rejected history and linked promise',
   await expect(drawer.getByText('Rejected', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('donation-promise.png'), animations: 'disabled' });
   await drawer.getByRole('button', { name: /Rejected/ }).click();
-  await expect(drawer.getByText(/Rejected by Samira Mitra on 5 Oct 2026: Not found in bank statement/)).toBeVisible();
+  await expect(
+    drawer.getByText(/Rejected by Samira Mitra on 5 Oct 2026: Not found in bank statement/),
+  ).toBeVisible();
   await expect(drawer.getByRole('heading', { name: 'Linked promise' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('donation-rejected.png'), animations: 'disabled' });
   await drawer.getByRole('button', { name: /outstanding/ }).click();
@@ -505,7 +665,7 @@ test('donation module: promise actions for the treasurer', async ({ page, isMobi
     args: { p_kind: 'donation', p_promise_id: 'p1', p_reason: 'Donor withdrew' },
   });
 });
-test('volunteer sees confirmed payments but no one else\'s pending ones', async ({ page, isMobile }) => {
+test("volunteer sees confirmed payments but no one else's pending ones", async ({ page, isMobile }) => {
   await signIn(page, 'volunteer');
   await openDonation(page, isMobile);
   await page.getByRole('tab', { name: 'Payments' }).click();
@@ -515,7 +675,9 @@ test('volunteer sees confirmed payments but no one else\'s pending ones', async 
   await page.getByRole('tab', { name: 'Promises' }).click();
   await shown(page, 'Test donor').first().click();
   await expect(page.locator('.drawer-foot').getByRole('button', { name: 'Record payment' })).toBeVisible();
-  await expect(page.locator('.drawer-foot').getByRole('button', { name: 'Cancel outstanding' })).toHaveCount(0);
+  await expect(page.locator('.drawer-foot').getByRole('button', { name: 'Cancel outstanding' })).toHaveCount(
+    0,
+  );
   await expect(page.locator('.drawer-foot').getByRole('button', { name: 'Edit promise' })).toHaveCount(0);
 });
 test('first event onboarding', async ({ page }, info) => {
@@ -718,11 +880,21 @@ test('quick actions animate in place and keep the selected event', async ({ page
 async function openExpenses(page: Page, isMobile: boolean) {
   if (isMobile) {
     await click(page, 'More');
-    await page.getByRole('dialog').getByText(/Expenses|Claims/).click();
-  } else await page.getByRole('button', { name: /^(Expenses|Claims)$/ }).first().click();
+    await page
+      .getByRole('dialog')
+      .getByText(/Expenses|Claims/)
+      .click();
+  } else
+    await page
+      .getByRole('button', { name: /^(Expenses|Claims)$/ })
+      .first()
+      .click();
   await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
 }
-test('expenses: treasurer overview, filters and claim settlement thresholds', async ({ page, isMobile }, info) => {
+test('expenses: treasurer overview, filters and claim settlement thresholds', async ({
+  page,
+  isMobile,
+}, info) => {
   const { writes } = await signIn(page, 'treasurer_admin');
   await openExpenses(page, isMobile);
   await expect(page.getByRole('tab', { name: 'Reimbursements' })).toBeVisible();
@@ -732,7 +904,11 @@ test('expenses: treasurer overview, filters and claim settlement thresholds', as
   await expect(page.getByText('1 vendor payment awaiting verification')).toBeVisible();
   await checkWidth(page);
   await page.mouse.move(0, 0);
-  await page.screenshot({ path: info.outputPath('expenses-overview.png'), animations: 'disabled', fullPage: !isMobile });
+  await page.screenshot({
+    path: info.outputPath('expenses-overview.png'),
+    animations: 'disabled',
+    fullPage: !isMobile,
+  });
   await page.getByRole('tab', { name: 'Expense records' }).click();
   await page.getByLabel('Filter by status').selectOption('direct');
   await expect(shown(page, 'Direct Caterer')).toBeVisible();
@@ -754,12 +930,17 @@ test('expenses: treasurer overview, filters and claim settlement thresholds', as
   await shown(page, 'Test shop').first().click();
   await page.getByRole('button', { name: 'Settle', exact: true }).first().click();
   await expect(page.getByLabel('I explicitly approve this reimbursement')).toHaveCount(0);
-  await page.locator('[name=payment_proof]').setInputFiles({ name: 'p.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
+  await page
+    .locator('[name=payment_proof]')
+    .setInputFiles({ name: 'p.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
   await page.locator('[name=paid]').scrollIntoViewIfNeeded();
   await page.locator('[name=paid]').check();
   await page.locator('dialog').last().getByRole('button', { name: 'Settle', exact: true }).click();
   await expect(page.getByText('Reimbursement settled')).toBeVisible();
-  expect(writes[0]).toMatchObject({ name: 'settle_claim', args: { p_claim_id: '2', p_approve: false, p_funding_source: 'committee_bank', p_payment_method: 'upi' } });
+  expect(writes[0]).toMatchObject({
+    name: 'settle_claim',
+    args: { p_claim_id: '2', p_approve: false, p_funding_source: 'committee_bank', p_payment_method: 'upi' },
+  });
 });
 test('expenses: explicit approval at Rs 2,000 and return with reason', async ({ page, isMobile }) => {
   const { writes } = await signIn(page, 'treasurer_admin');
@@ -768,7 +949,9 @@ test('expenses: explicit approval at Rs 2,000 and return with reason', async ({ 
   await shown(page, 'Big vendor').first().click();
   await page.getByRole('button', { name: 'Approve and Settle' }).first().click();
   const submit = page.locator('dialog').last().getByRole('button', { name: 'Approve and Settle' });
-  await page.locator('[name=payment_proof]').setInputFiles({ name: 'p.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
+  await page
+    .locator('[name=payment_proof]')
+    .setInputFiles({ name: 'p.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
   await page.locator('[name=paid]').scrollIntoViewIfNeeded();
   await page.locator('[name=paid]').check();
   await expect(submit).toBeDisabled();
@@ -833,3 +1016,559 @@ test('expenses: auditor is read-only and sees confirmed expenses only', async ({
   expect(calls).not.toContain('v_cash_by_holder');
   expect(writes).toEqual([]);
 });
+
+const pencil = (p: Page | ReturnType<Page['locator']>, name: string) =>
+  p.getByRole('button', { name: `Edit planned amount for ${name}`, exact: true });
+const field = (p: Page | ReturnType<Page['locator']>, name: string) =>
+  p.getByRole('textbox', { name: `Planned amount for ${name}`, exact: true });
+async function openBudget(page: Page, tab?: string) {
+  await click(page, 'Budget');
+  await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
+  if (tab) await page.getByRole('tab', { name: tab }).click();
+}
+test('budget: treasurer overview totals, exceptions and parent drill-down', async ({
+  page,
+  isMobile,
+}, info) => {
+  await signIn(page, 'treasurer_admin');
+  await openBudget(page);
+  await expect(page.getByRole('tab', { name: 'Manage budget' })).toBeVisible();
+  // Planned is the sum of child allocations; blank allocations add nothing, actual includes unbudgeted spending.
+  await expect(page.locator('.bd-hero .headline strong span').first()).toHaveText('₹98,000');
+  await expect(page.locator('.bd-hero .split')).toContainText('₹89,150');
+  await expect(page.locator('.bd-hero .split')).toContainText('₹4,000');
+  await expect(page.locator('.bd-hero .split')).toContainText('₹4,850');
+  await expect(page.getByText('Budget remaining is what is left of the plan.')).toBeVisible();
+  await expect(page.getByText('4 categories need attention')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Overspent categories/ })).toContainText('₹1,850');
+  await expect(page.getByRole('button', { name: /Unbudgeted expenses/ })).toContainText('₹1,800');
+  await checkWidth(page);
+  await page.mouse.move(0, 0);
+  await page.screenshot({
+    path: info.outputPath('budget-overview.png'),
+    animations: 'disabled',
+    fullPage: !isMobile,
+  });
+  await page.locator('summary', { hasText: 'Child allocations' }).first().click();
+  await expect(pencil(page, 'Decor')).toBeVisible();
+  await page
+    .getByRole('button', { name: /Puja Setup/ })
+    .first()
+    .click();
+  await expect(page.getByRole('tab', { name: 'Categories' })).toHaveAttribute('aria-selected', 'true');
+  await expect(shown(page, 'Lighting').first()).toBeVisible();
+  await expect(shown(page, 'Prasad')).toHaveCount(0);
+  await page.getByLabel('Filter by parent category').selectOption('all');
+  await page.getByLabel('Filter by allocation status').selectOption('exceptions');
+  for (const name of ['Lighting', 'Transport', 'Other costs', 'Prasad'])
+    await expect(shown(page, name).first()).toBeVisible();
+  await expect(shown(page, 'Decor')).toHaveCount(0);
+  await expect(page.locator('.dn-status', { hasText: 'At risk' })).toBeVisible();
+  await page.getByLabel('Filter by allocation status').selectOption('blank');
+  await expect(shown(page, 'Drinking water').first()).toBeVisible();
+  await page.getByLabel('Filter by allocation status').selectOption('zero');
+  await expect(shown(page, 'Other costs').first()).toBeVisible();
+  await page.getByLabel('Search categories').fill('zzz');
+  await expect(page.getByText('No matching categories')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('budget-categories.png'), animations: 'disabled' });
+});
+test('budget: inline allocation editing saves once, cancels locally and reports failures', async ({
+  page,
+  isMobile,
+}, info) => {
+  const { writes, control } = await signIn(page, 'treasurer_admin');
+  await openBudget(page, 'Categories');
+  const row = () => page.locator('.bd-row').filter({ hasText: 'Decor' }).first();
+  await expect(row()).toContainText('₹50,000');
+  // Cancel with the X, with Escape, and an unchanged value: nothing is written.
+  await pencil(page, 'Decor').click();
+  await expect(field(page, 'Decor')).toBeFocused();
+  await expect(field(page, 'Decor')).toHaveValue('50000');
+  await field(page, 'Decor').fill('60000');
+  await page.getByRole('button', { name: 'Cancel editing Decor' }).click();
+  await expect(row()).toContainText('₹50,000');
+  await expect(pencil(page, 'Decor')).toBeFocused();
+  await pencil(page, 'Decor').click();
+  await field(page, 'Decor').fill('60000');
+  await field(page, 'Decor').press('Escape');
+  await expect(row()).toContainText('₹50,000');
+  await pencil(page, 'Decor').click();
+  await page.getByRole('button', { name: 'Save planned amount for Decor' }).click();
+  await expect(field(page, 'Decor')).toHaveCount(0);
+  expect(writes).toEqual([]);
+  // Invalid values are rejected before any request.
+  await pencil(page, 'Decor').click();
+  for (const bad of ['-5', 'abc', '10.999', '1,00']) {
+    await field(page, 'Decor').fill(bad);
+    await field(page, 'Decor').press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: 'Enter an amount' })).toBeVisible();
+    await expect(field(page, 'Decor')).toHaveAttribute('aria-invalid', 'true');
+  }
+  expect(writes).toEqual([]);
+  // A failed save keeps the stored value and allows a retry.
+  control.failWrites = 'The budget is finalised';
+  await field(page, 'Decor').fill('55000');
+  await field(page, 'Decor').press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: 'The budget is finalised' })).toBeVisible();
+  await expect(field(page, 'Decor')).toHaveValue('55000');
+  await page.screenshot({ path: info.outputPath('budget-inline-error.png'), animations: 'disabled' });
+  expect(writes).toHaveLength(1);
+  control.failWrites = '';
+  await field(page, 'Decor').press('Enter');
+  await expect(row()).toContainText('₹55,000');
+  await expect(page.getByText('Planned amount updated')).toBeVisible();
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toMatchObject({
+    name: 'set_category_allocation',
+    args: { p_child_category_id: 'c', p_planned_amount_paise: 5500000 },
+  });
+  // Totals refresh: planned grows by Rs 5,000 and Decor stays within budget.
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await expect(page.locator('.bd-hero .headline strong span').first()).toHaveText('₹1,03,000');
+  await page.getByRole('tab', { name: 'Categories' }).click();
+  // Blank and zero are separate states.
+  await pencil(page, 'Decor').click();
+  await field(page, 'Decor').fill('');
+  await field(page, 'Decor').press('Enter');
+  await expect(row()).toContainText('—');
+  expect(writes[2]).toMatchObject({ args: { p_planned_amount_paise: null } });
+  await pencil(page, 'Decor').click();
+  await expect(field(page, 'Decor')).toHaveValue('');
+  await field(page, 'Decor').fill('0');
+  await field(page, 'Decor').press('Enter');
+  await expect(row()).toContainText('₹0');
+  expect(writes[3]).toMatchObject({ args: { p_planned_amount_paise: 0 } });
+  await pencil(page, 'Decor').click();
+  await field(page, 'Decor').fill('1250.5');
+  await page.getByRole('button', { name: 'Save planned amount for Decor' }).click();
+  await expect(row()).toContainText('₹1,250.50');
+  expect(writes[4]).toMatchObject({ args: { p_planned_amount_paise: 125050 } });
+  await checkWidth(page);
+  if (isMobile) {
+    await pencil(page, 'Decor').click();
+    const box = await page.getByRole('button', { name: 'Cancel editing Decor' }).boundingBox();
+    expect(box && box.x + box.width <= (page.viewportSize()?.width ?? 0)).toBe(true);
+  }
+});
+test('budget: details drawer edits inline, shows expenses, commitments and history', async ({
+  page,
+}, info) => {
+  const { writes } = await signIn(page, 'treasurer_admin');
+  await openBudget(page, 'Categories');
+  await shown(page, 'Decor').first().click();
+  const drawer = page.locator('dialog.drawer');
+  await expect(drawer.getByRole('heading', { name: 'Decor', exact: true })).toBeVisible();
+  await expect(drawer).toContainText('Pending claims');
+  await expect(drawer).toContainText('₹2,500');
+  await expect(drawer.getByText('Planned amount ₹45,000 → ₹50,000')).toBeVisible();
+  await expect(drawer.getByText('Roy Decorators')).toBeVisible();
+  // Donor-direct spending counts against the category; pending and rejected payments do not.
+  await expect(drawer.getByText('Direct Caterer')).toBeVisible();
+  await expect(drawer.getByText('Pending vendor')).toHaveCount(0);
+  await expect(drawer.getByText('Rejected vendor')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('budget-detail.png'), animations: 'disabled' });
+  await pencil(drawer, 'Decor').click();
+  await field(drawer, 'Decor').fill('52000');
+  await field(drawer, 'Decor').press('Escape');
+  // Escape cancels the edit only; the drawer stays open.
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText('₹50,000');
+  expect(writes).toEqual([]);
+  await pencil(drawer, 'Decor').click();
+  await field(drawer, 'Decor').fill('52000');
+  await page.screenshot({ path: info.outputPath('budget-inline-editor.png'), animations: 'disabled' });
+  await drawer.getByRole('button', { name: 'Save planned amount for Decor' }).click();
+  await expect(drawer).toContainText('₹52,000');
+  await expect(drawer).toBeVisible();
+  expect(writes).toHaveLength(1);
+});
+test('budget: manage budget finalise, unlock, copy and lock state', async ({ page }, info) => {
+  const { writes, views } = await signIn(page, 'treasurer_admin');
+  await openBudget(page, 'Manage budget');
+  await expect(page.getByText('Budget is editable')).toBeVisible();
+  await expect(shown(page, 'Cultural Programme').first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath('budget-manage.png'), animations: 'disabled' });
+  await click(page, 'Rename Decor');
+  await page.locator('[name=name]').fill('Decoration');
+  await click(page, 'Save name');
+  await expect(page.getByText('Category renamed')).toBeVisible();
+  expect(writes[0]).toMatchObject({
+    name: 'rename_budget_child',
+    args: { p_child_category_id: 'c', p_name: 'Decoration' },
+  });
+  await click(page, 'Done');
+  // Phones merge the two add buttons into one menu; wider screens show them separately.
+  if ((page.viewportSize()?.width ?? 1280) <= 760) {
+    await click(page, 'Add category');
+    await page.screenshot({ path: info.outputPath('budget-add-menu.png'), animations: 'disabled' });
+  }
+  await click(page, 'Add parent category');
+  await page.locator('[name=name]').fill('Hospitality');
+  await page.locator('dialog').last().getByRole('button', { name: 'Add parent category' }).click();
+  expect(writes[1]).toMatchObject({
+    name: 'add_parent_category',
+    args: { p_event_id: 'now', p_name: 'Hospitality' },
+  });
+  await click(page, 'Done');
+  await page.getByRole('button', { name: 'Finalise budget' }).click();
+  const submit = page.locator('dialog').last().getByRole('button', { name: 'Finalise budget' });
+  await expect(page.locator('dialog').last()).toContainText('₹98,000');
+  await expect(page.locator('dialog').last()).toContainText('6 child categories · 2 with no allocation');
+  await expect(submit).toBeDisabled();
+  await page.locator('dialog').last().locator('input[type=checkbox]').check();
+  await submit.click();
+  await expect.poll(() => writes.length).toBe(3);
+  expect(writes[2]).toMatchObject({ name: 'finalise_budget', args: { p_event_id: 'now' } });
+  await expect(page.getByText('Budget finalised').first()).toBeVisible();
+  // The lock comes from the database; reload as the app would after the event list refreshes.
+  const lockedEvent = (views.v_events_by_year as { budget_locked_at?: string }[])[0];
+  if (lockedEvent) lockedEvent.budget_locked_at = '2026-10-03T10:00:00Z';
+  await page.reload();
+  await expect(page.getByText('Total Committee Funds')).toBeVisible();
+  await openBudget(page, 'Manage budget');
+  await expect(page.getByText('Budget finalised').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Edit planned amount/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add parent category' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Rename Decor' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await page.locator('summary', { hasText: 'Child allocations' }).first().click();
+  await expect(page.getByRole('button', { name: /^Edit planned amount/ })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Manage budget' }).click();
+  await page.getByRole('button', { name: 'Unlock budget' }).click();
+  const unlock = page.locator('dialog').last().getByRole('button', { name: 'Unlock budget' });
+  await expect(unlock).toBeDisabled();
+  await page.locator('[name=reason]').fill('Add a missing line');
+  await unlock.click();
+  await expect.poll(() => writes.length).toBe(4);
+  expect(writes[3]).toMatchObject({ name: 'unlock_budget', args: { p_reason: 'Add a missing line' } });
+});
+test('budget: copy categories creates a draft event once', async ({ page }) => {
+  const phone = (page.viewportSize()?.width ?? 1280) <= 760;
+  const { writes } = await signIn(page, 'treasurer_admin');
+  await openBudget(page, 'Manage budget');
+  await click(page, phone ? 'Copy Categories' : 'Copy categories to new event');
+  await expect(page.locator('dialog').last().locator('.bd-copy-tree')).toContainText('Drinking water');
+  await expect(page.getByText('Every allocation starts blank')).toBeVisible();
+  await page.locator('[name=name]').fill('Cultural Evening');
+  await page.locator('[name=year]').selectOption('2027');
+  await click(page, 'Create draft event');
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]).toMatchObject({
+    name: 'copy_event',
+    args: { p_source_event_id: 'now', p_year: 2027, p_name: 'Cultural Evening' },
+  });
+  expect(writes).toHaveLength(1);
+});
+for (const role of ['volunteer', 'member_auditor'] as const)
+  test(`budget: ${role} sees committee totals but no Treasurer data or editing`, async ({ page }, info) => {
+    const { calls, writes } = await signIn(page, role);
+    await openBudget(page);
+    await expect(page.getByRole('tab', { name: 'Manage budget' })).toHaveCount(0);
+    await expect(page.locator('.bd-hero .headline strong span').first()).toHaveText('₹98,000');
+    await expect(page.locator('.bd-hero .split')).toContainText('Remaining after spending');
+    await expect(page.locator('.bd-hero .split')).toContainText('₹8,850');
+    await expect(page.getByText('Pending claims')).toHaveCount(0);
+    await expect(page.getByText('need attention')).toHaveCount(0);
+    await expect(page.getByText('Overspent categories')).toHaveCount(0);
+    await page.locator('summary', { hasText: 'Child allocations' }).first().click();
+    await expect(page.getByRole('button', { name: /^Edit planned amount/ })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Categories' }).click();
+    await expect(
+      page.getByLabel('Filter by allocation status').locator('option[value=exceptions]'),
+    ).toHaveCount(0);
+    await expect(page.getByText('Over budget')).toHaveCount(0);
+    await shown(page, 'Lighting').first().click();
+    const drawer = page.locator('dialog.drawer');
+    await expect(drawer).toBeVisible();
+    await expect(drawer).not.toContainText('Pending claims');
+    await expect(drawer.getByRole('button', { name: /^Edit planned amount/ })).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath(`budget-${role}.png`), animations: 'disabled' });
+    expect(calls).not.toContain('v_cash_by_holder');
+    expect(writes).toEqual([]);
+  });
+test('budget: auditor history shows old and new amounts and who changed them', async ({ page }) => {
+  const { calls } = await signIn(page, 'member_auditor');
+  await openBudget(page, 'Categories');
+  await shown(page, 'Decor').first().click();
+  const drawer = page.locator('dialog.drawer');
+  await expect(drawer.getByText('Planned amount ₹45,000 → ₹50,000')).toBeVisible();
+  await expect(drawer).toContainText('Treasurer fixture');
+  expect(calls).toContain('v_budget_history');
+  expect(calls).not.toContain('v_change_history');
+});
+test('budget: the event state is shown once, with only the lock state added by the module', async ({
+  page,
+}) => {
+  await signIn(page, 'treasurer_admin');
+  await openBudget(page);
+  await expect(page.locator('.status.active')).toHaveCount(1);
+  // Measure only after the entrance animations have finished.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  const note = await page.locator('.bd-footnote').boundingBox();
+  const hero = await page.locator('.bd-hero').boundingBox();
+  expect(note && hero && note.y - (hero.y + hero.height)).toBeGreaterThanOrEqual(8);
+});
+test('budget: closed event is read-only', async ({ page }) => {
+  await signIn(page, 'treasurer_admin');
+  await page.getByLabel('Financial Year').selectOption('2025');
+  await openBudget(page);
+  await expect(page.getByText('This event is closed. Its budget is read-only.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Manage budget' }).click();
+  await expect(page.getByText('Closed event', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finalise budget' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Unlock budget' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add parent category' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Edit planned amount/ })).toHaveCount(0);
+});
+
+async function openAction(page: Page, isMobile: boolean, role: 'treasurer_admin' | 'volunteer') {
+  const name = role === 'treasurer_admin' ? (isMobile ? 'Tasks' : 'Action Centre') : 'My Activity';
+  await page.getByRole('button', { name, exact: true }).first().click();
+  await expect(
+    page.getByRole('tab', { name: role === 'treasurer_admin' ? /Pending actions/ : /Needs correction/ }),
+  ).toBeVisible();
+  // Rows and counters finish animating before anything is measured or captured.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+}
+const queueRow = (page: Page, name: RegExp) => page.getByRole('button', { name }).filter({ visible: true });
+test('action centre: treasurer queue, summary cards, search and sorting', async ({
+  page,
+  isMobile,
+}, info) => {
+  await signIn(page, 'treasurer_admin');
+  await openAction(page, isMobile, 'treasurer_admin');
+  // 2 claims + 1 donation + 1 vendor payment; the sponsorship queue is empty and the linked direct expense is not listed.
+  await expect(page.locator('.ac-count')).toContainText('4');
+  const card = (name: string) => page.locator('.ac-card').filter({ hasText: name });
+  await expect(card('Reimbursements').locator('strong')).toContainText('2');
+  await expect(card('Donations').locator('strong')).toContainText('1');
+  await expect(card('Sponsorships').locator('strong')).toContainText('0');
+  await expect(card('Vendor payments').locator('strong')).toContainText('1');
+  await expect(page.getByText('Direct Caterer')).toHaveCount(0);
+  await expect(queueRow(page, /^Reimbursement, Volunteer fixture, ₹150,/)).toBeVisible();
+  await expect(page.getByText(/days? waiting/).first()).toBeVisible();
+  await expect(page.getByText('Explicit approval').first()).toBeVisible();
+  await expect(page.getByText('Auto eligible').first()).toBeVisible();
+  await expect(page.getByText(/exceptions? need review/)).toBeVisible();
+  await checkWidth(page);
+  await page.screenshot({
+    path: info.outputPath('action-centre.png'),
+    animations: 'disabled',
+    fullPage: !isMobile,
+  });
+  // A summary card filters the queue; selecting it again clears the filter.
+  await card('Donations').click();
+  await expect(card('Donations')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.ac-row:not(.ac-heads)')).toHaveCount(1);
+  await card('Donations').click();
+  await expect(page.locator('.ac-row:not(.ac-heads)')).toHaveCount(4);
+  await page.getByLabel('Filter by task type').selectOption('vendor');
+  await expect(page.locator('.ac-row:not(.ac-heads)')).toHaveCount(1);
+  await page.getByLabel('Filter by task type').selectOption('all');
+  await page.getByLabel('Search tasks').fill('nothing matches');
+  await expect(page.getByText('No matching items')).toBeVisible();
+  await page.getByLabel('Search tasks').fill('big vendor');
+  await expect(page.locator('.ac-row:not(.ac-heads)')).toHaveCount(1);
+  await page.getByLabel('Search tasks').fill('');
+  await page.getByLabel('Sort tasks').selectOption('highest');
+  await expect(page.locator('.ac-row:not(.ac-heads)').first()).toContainText('₹6,000');
+  await page.getByLabel('Sort tasks').selectOption('oldest');
+  await expect(page.locator('.ac-row:not(.ac-heads)').first()).toContainText('Pending');
+});
+test('action centre: reimbursement thresholds, settlement and counters', async ({ page, isMobile }) => {
+  const { writes, calls } = await signIn(page, 'treasurer_admin');
+  await openAction(page, isMobile, 'treasurer_admin');
+  // Below Rs 2,000: Settle, no explicit approval.
+  await queueRow(page, /^Reimbursement, Volunteer fixture, ₹150,/).click();
+  const drawer = page.locator('dialog.drawer');
+  await expect(drawer.getByRole('button', { name: 'Settle', exact: true })).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Approve and Settle' })).toHaveCount(0);
+  await drawer.getByRole('button', { name: 'Settle', exact: true }).click();
+  await expect(page.getByLabel('I explicitly approve this reimbursement')).toHaveCount(0);
+  const submit = page.locator('dialog').last().getByRole('button', { name: 'Settle', exact: true });
+  await expect(submit).toBeDisabled();
+  await page
+    .locator('[name=payment_proof]')
+    .setInputFiles({ name: 'p.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
+  await page.locator('[name=paid]').scrollIntoViewIfNeeded();
+  await page.locator('[name=paid]').check();
+  const before = calls.filter((c) => c === 'v_reimbursement_requests').length;
+  await submit.click();
+  await expect(page.getByText('Reimbursement settled')).toBeVisible();
+  expect(writes[0]).toMatchObject({ name: 'settle_claim', args: { p_claim_id: '2', p_approve: false } });
+  // Everything that shows the queue is refreshed from the database after the action.
+  await expect
+    .poll(() => calls.filter((c) => c === 'v_reimbursement_requests').length)
+    .toBeGreaterThan(before);
+  await click(page, 'Done');
+  await expect(page.getByRole('tab', { name: /Pending actions/ })).toBeVisible();
+  // Rs 2,000 or more: Approve and Settle, with explicit approval.
+  await queueRow(page, /^Reimbursement, Volunteer fixture, ₹2,000,/).click();
+  await expect(drawer.getByRole('button', { name: 'Approve and Settle' })).toBeVisible();
+  await drawer.getByRole('button', { name: 'Approve and Settle' }).click();
+  const approve = page.locator('dialog').last().getByRole('button', { name: 'Approve and Settle' });
+  await page
+    .locator('[name=payment_proof]')
+    .setInputFiles({ name: 'p.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
+  await page.locator('[name=paid]').scrollIntoViewIfNeeded();
+  await page.locator('[name=paid]').check();
+  await expect(approve).toBeDisabled();
+  await page.locator('[name=approve]').check();
+  await approve.click();
+  await expect(page.getByText('Reimbursement approved and settled')).toBeVisible();
+  expect(writes[1]).toMatchObject({ name: 'settle_claim', args: { p_claim_id: 'big', p_approve: true } });
+});
+test('action centre: return, reject with reasons and verify payments', async ({ page, isMobile }) => {
+  const { writes } = await signIn(page, 'treasurer_admin');
+  await openAction(page, isMobile, 'treasurer_admin');
+  const drawer = page.locator('dialog.drawer');
+  const dialog = () => page.locator('dialog').last();
+  // Return a claim: the reason is mandatory.
+  await queueRow(page, /^Reimbursement, Volunteer fixture, ₹150,/).click();
+  await drawer.getByRole('button', { name: 'Return', exact: true }).click();
+  await expect(dialog().getByRole('button', { name: 'Return claim' })).toBeDisabled();
+  await page.locator('[name=reason]').fill('Bill is blurred');
+  await dialog().getByRole('button', { name: 'Return claim' }).click();
+  await expect(page.getByText('Claim returned')).toBeVisible();
+  expect(writes[0]).toMatchObject({
+    name: 'return_claim',
+    args: { p_claim_id: '2', p_reason: 'Bill is blurred' },
+  });
+  await click(page, 'Done');
+  // Verify a pending donation.
+  await queueRow(page, /^Donation, Test donor,/).click();
+  await expect(drawer.getByText('proof.jpg').first()).toBeVisible();
+  await drawer.getByRole('button', { name: 'Confirm payment' }).click();
+  await dialog().locator('input[type=checkbox]').check();
+  await dialog().getByRole('button', { name: 'Confirm payment' }).click();
+  await expect(page.getByText('Payment confirmed')).toBeVisible();
+  expect(writes[1]).toMatchObject({
+    name: 'verify_receipt',
+    args: { p_kind: 'donation', p_payment_id: 'pay1' },
+  });
+  await click(page, 'Done');
+  // Verify, then reject, a vendor payment.
+  await queueRow(page, /^Vendor payment, Pending vendor,/).click();
+  await drawer.getByRole('button', { name: 'Verify payment' }).click();
+  await dialog().locator('input[type=checkbox]').check();
+  await dialog().getByRole('button', { name: 'Confirm payment' }).click();
+  await expect(page.getByText('Payment confirmed')).toBeVisible();
+  expect(writes[2]).toMatchObject({ name: 'verify_volunteer_expense', args: { p_expense_id: 'x5' } });
+  await click(page, 'Done');
+  await queueRow(page, /^Vendor payment, Pending vendor,/).click();
+  await drawer.getByRole('button', { name: 'Reject', exact: true }).click();
+  await expect(dialog().getByRole('button', { name: /^Reject/ })).toBeDisabled();
+  await page.locator('[name=reason]').fill('No bill');
+  await dialog()
+    .getByRole('button', { name: /^Reject/ })
+    .click();
+  expect(writes[3]).toMatchObject({
+    name: 'reject_pending_record',
+    args: { p_kind: 'expense', p_id: 'x5', p_reason: 'No bill' },
+  });
+});
+test('action centre: exceptions open the budget or the record, and history keeps outcomes', async ({
+  page,
+  isMobile,
+}, info) => {
+  await signIn(page, 'treasurer_admin');
+  await openAction(page, isMobile, 'treasurer_admin');
+  await page.getByRole('tab', { name: /Exceptions/ }).click();
+  // Lighting and Other costs are over budget, Prasad is at risk once claims settle, Transport has no allocation.
+  await expect(page.locator('.ac-row:not(.ac-heads)')).toHaveCount(5);
+  await expect(shown(page, 'Over budget').first()).toBeVisible();
+  await expect(shown(page, 'At risk')).toBeVisible();
+  await expect(shown(page, 'Unbudgeted expense')).toBeVisible();
+  await expect(shown(page, 'Evidence exception').first()).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath('action-centre-exceptions.png'),
+    animations: 'disabled',
+    fullPage: !isMobile,
+  });
+  await page.locator('.ac-row', { hasText: 'Lighting' }).click();
+  const drawer = page.locator('dialog.drawer');
+  await expect(drawer.getByText('Pending claims')).toBeVisible();
+  await drawer.getByRole('button', { name: 'View in Budget' }).click();
+  await expect(page.getByRole('tab', { name: 'Categories' })).toBeVisible();
+  await openAction(page, isMobile, 'treasurer_admin');
+  await page.getByRole('tab', { name: /Exceptions/ }).click();
+  await page.locator('.ac-row', { hasText: 'Evidence exception' }).first().click();
+  await expect(page.locator('dialog.drawer').getByRole('heading', { name: 'Expense details' })).toBeVisible();
+  await expect(page.locator('dialog.drawer')).toContainText('Anil Traders');
+  await click(page, 'Close');
+  await page.getByRole('tab', { name: 'History' }).click();
+  await expect(page.getByLabel('Sort tasks')).toHaveValue('newest');
+  await expect(shown(page, 'Approved – Settled')).toBeVisible();
+  await expect(shown(page, 'Rejected').first()).toBeVisible();
+  await expect(shown(page, 'Not found in bank statement')).toBeVisible();
+});
+test('action centre: volunteer sees only their own work, reasons and can resubmit', async ({
+  page,
+  isMobile,
+}, info) => {
+  const { writes, calls } = await signIn(page, 'volunteer');
+  await openAction(page, isMobile, 'volunteer');
+  await expect(page.getByRole('tab', { name: /Awaiting review/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Exceptions' })).toHaveCount(0);
+  await expect(page.locator('.ac-card')).toHaveCount(0);
+  await expect(page.locator('.ac-count')).toContainText('1');
+  await expect(shown(page, 'Bill is unclear').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Settle/ })).toHaveCount(0);
+  expect(calls).not.toContain('v_treasurer_action_queue');
+  await checkWidth(page);
+  await page.screenshot({
+    path: info.outputPath('my-activity.png'),
+    animations: 'disabled',
+    fullPage: !isMobile,
+  });
+  await page.getByRole('tab', { name: /Awaiting review/ }).click();
+  await expect(shown(page, 'Pending vendor')).toBeVisible();
+  await page.getByRole('tab', { name: 'History' }).click();
+  await expect(shown(page, 'Approved – Settled')).toBeVisible();
+  await page.getByRole('tab', { name: /Needs correction/ }).click();
+  await queueRow(page, /^Reimbursement, Volunteer fixture, ₹150, Returned/).click();
+  await page.locator('dialog.drawer').getByRole('button', { name: 'Edit & resubmit' }).click();
+  await page.locator('[name=amount]').fill('180');
+  await page.getByLabel('Parent category').selectOption('p');
+  await page.locator('[name=category]').selectOption('c');
+  await page.locator('dialog').last().getByRole('button', { name: 'Resubmit claim' }).click();
+  await expect(page.getByText('Claim resubmitted')).toBeVisible();
+  expect(writes[0]).toMatchObject({ name: 'resubmit_claim', args: { p_claimed_amount_paise: 18000 } });
+});
+test('action centre: auditors never see review queues and closed events are read-only', async ({
+  page,
+  isMobile,
+}) => {
+  await signIn(page, 'member_auditor');
+  await expect(page.getByRole('button', { name: 'Action Centre', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'My Activity', exact: true })).toHaveCount(0);
+  if (isMobile) await expect(page.getByRole('button', { name: 'Tasks', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reports', exact: true }).first()).toBeVisible();
+});
+test('action centre: a closed event has no pending work', async ({ page, isMobile }) => {
+  await signIn(page, 'treasurer_admin');
+  await page.getByLabel('Financial Year').selectOption('2025');
+  await openAction(page, isMobile, 'treasurer_admin');
+  await expect(page.getByText('This event is closed')).toBeVisible();
+  await expect(page.locator('.ac-card')).toHaveCount(0);
+  await expect(page.getByText('All caught up')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Settle/ })).toHaveCount(0);
+});
+for (const role of ['treasurer_admin', 'volunteer'] as const)
+  test(`action centre: ${role} dark theme`, async ({ page, isMobile }, info) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await signIn(page, role);
+    await openAction(page, isMobile, role);
+    await checkWidth(page);
+    await page.screenshot({
+      path: info.outputPath(`action-centre-${role}-dark.png`),
+      animations: 'disabled',
+      fullPage: !isMobile,
+    });
+    await page.locator('.ac-row:not(.ac-heads)').first().click();
+    await expect(page.locator('dialog.drawer')).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`action-centre-${role}-dark-detail.png`),
+      animations: 'disabled',
+    });
+  });

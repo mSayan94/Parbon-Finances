@@ -1,6 +1,6 @@
-import { ok, supabase } from '../supabase';
 import { parseAmount } from '../finance';
-import { retryable, uploadProof, type Result } from './entries';
+import { ok, supabase } from '../supabase';
+import { type Result, retryable, uploadProof } from './entries';
 import { rows } from './home';
 
 // Fixed workflow rule from the database (parbon.approval_threshold_paise): claims of Rs 2,000 or more
@@ -106,8 +106,22 @@ const claim_fields = [
 ].join(',');
 
 export const expenseData = {
-  records: (event_id: string) => rows<ExpenseRecord>('v_expense_records', record_fields, 'paid_on,recorded_at,expense_id', { event_id }, true),
-  claims: (event_id: string) => rows<ClaimRow>('v_reimbursement_requests', claim_fields, 'bill_date,created_at,claim_id', { event_id }, true),
+  records: (event_id: string) =>
+    rows<ExpenseRecord>(
+      'v_expense_records',
+      record_fields,
+      'paid_on,recorded_at,expense_id',
+      { event_id },
+      true,
+    ),
+  claims: (event_id: string) =>
+    rows<ClaimRow>(
+      'v_reimbursement_requests',
+      claim_fields,
+      'bill_date,created_at,claim_id',
+      { event_id },
+      true,
+    ),
   async history(id: string) {
     return ok(
       await supabase
@@ -209,7 +223,10 @@ export function expenseCommands(uid: string) {
       });
     },
     async vendorPayment(admin: boolean, f: FormData) {
-      const proof = need(await upload(f, 'payment_proof', 'payment_proof'), 'Attach proof of the actual payment.');
+      const proof = need(
+        await upload(f, 'payment_proof', 'payment_proof'),
+        'Attach proof of the actual payment.',
+      );
       const fundingSource = admin ? text(f, 'funding') : 'volunteer_cash';
       return run('record_expense', {
         ...(await common(f)),
@@ -223,7 +240,10 @@ export function expenseCommands(uid: string) {
     },
     async ownReimbursement(f: FormData) {
       const bill = need(await upload(f, 'bill', 'bill'), 'Attach the vendor bill.');
-      const proof = need(await upload(f, 'payment_proof', 'payment_proof'), 'Attach proof that the committee repaid you.');
+      const proof = need(
+        await upload(f, 'payment_proof', 'payment_proof'),
+        'Attach proof that the committee repaid you.',
+      );
       const fundingSource = text(f, 'funding');
       return run('record_own_reimbursement', {
         ...(await common(f)),
@@ -254,8 +274,10 @@ export function expenseCommands(uid: string) {
         p_evidence_exception_reason: proof ? null : exception,
       });
     },
-    returnClaim: (id: string, f: FormData) => run('return_claim', { p_claim_id: id, p_reason: text(f, 'reason') }),
-    rejectClaim: (id: string, f: FormData) => run('reject_claim', { p_claim_id: id, p_reason: text(f, 'reason') }),
+    returnClaim: (id: string, f: FormData) =>
+      run('return_claim', { p_claim_id: id, p_reason: text(f, 'reason') }),
+    rejectClaim: (id: string, f: FormData) =>
+      run('reject_claim', { p_claim_id: id, p_reason: text(f, 'reason') }),
     async verify(id: string, f: FormData) {
       const extra = await upload(f, 'payment_proof', 'payment_proof');
       return run('verify_volunteer_expense', {

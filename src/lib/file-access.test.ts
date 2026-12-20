@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { handle, SIGNED_URL_SECONDS, type Deps } from '../../supabase/functions/file-access/handler';
+import { describe, expect, it, vi } from 'vitest';
+import { type Deps, handle, SIGNED_URL_SECONDS } from '../../supabase/functions/file-access/handler';
 
 const ID = '3f1c2a7e-5b1d-4c53-9a37-0d4f6a2b8c11';
 const file = { storage_key: 'user/abc.pdf', original_filename: 'receipt.pdf', mime_type: 'application/pdf' };
@@ -58,7 +58,10 @@ describe('file-access', () => {
     expect(pre.status).toBe(204);
   });
   it('hides internal errors', async () => {
-    const res = await handle(post({ file_id: ID }), deps({ sign: vi.fn().mockRejectedValue(new Error('secret detail')) }));
+    const res = await handle(
+      post({ file_id: ID }),
+      deps({ sign: vi.fn().mockRejectedValue(new Error('secret detail')) }),
+    );
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain('secret');
   });

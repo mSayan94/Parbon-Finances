@@ -12,7 +12,15 @@ export function Brand({ refined = false }: { refined?: boolean }) {
       <div className={refined ? 'brand-logo' : 'brand-logo plain'}>
         <Mark />
       </div>
-      <span>{refined ? <>Parbon <em>Sanskritik Samitee</em></> : 'Parbon'}</span>
+      <span>
+        {refined ? (
+          <>
+            Parbon <em>Sanskritik Samitee</em>
+          </>
+        ) : (
+          'Parbon'
+        )}
+      </span>
     </div>
   );
 }

@@ -1,7 +1,7 @@
-import { ok, supabase } from '../supabase';
 import { parseAmount } from '../finance';
+import { ok, supabase } from '../supabase';
 import { retryable, uploadProof } from './entries';
-import { rows, type Activity } from './home';
+import { type Activity, rows } from './home';
 
 export type Kind = 'donation' | 'sponsorship';
 export type PromiseRow = {
@@ -17,7 +17,13 @@ export type PromiseRow = {
   cancellation_reason: string | null;
   source: 'standalone' | 'with_receipt' | null;
 };
-export type Attachment = { id: string; file_kind: string; filename: string; mime_type: string; size_bytes: number };
+export type Attachment = {
+  id: string;
+  file_kind: string;
+  filename: string;
+  mime_type: string;
+  size_bytes: number;
+};
 // One row of v_donation_payments / v_sponsorship_payments. Sensitive columns arrive as null
 // unless the signed-in role is allowed to see them (see database/019).
 export type PaymentRecord = {
@@ -73,7 +79,12 @@ export const isDirect = (a: Pick<Activity, 'funding_class'>) =>
   a.funding_class === 'donor_direct' || a.funding_class === 'sponsor_direct';
 
 // Everything on the Overview comes from authorised views. Only posted money counts as received.
-export function summarise(kind: Kind, promises: PromiseRow[], posted: Activity[], pending: PendingRow[] | null) {
+export function summarise(
+  kind: Kind,
+  promises: PromiseRow[],
+  posted: Activity[],
+  pending: PendingRow[] | null,
+) {
   const mine = posted.filter((a) => a.activity_kind === kind);
   const sum = (list: Activity[]) => list.reduce((n, a) => n + a.signed_amount_paise, 0);
   const live = promises.filter((p) => !p.cancelled_at);
@@ -91,9 +102,7 @@ export function summarise(kind: Kind, promises: PromiseRow[], posted: Activity[]
     outstanding: open.reduce((n, p) => n + p.open_paise, 0),
     openCount: open.length,
     pending: pendingPaise,
-    pendingCount: pending
-      ? pending.length
-      : promises.filter((p) => p.pending_paise > 0).length,
+    pendingCount: pending ? pending.length : promises.filter((p) => p.pending_paise > 0).length,
   };
 }
 

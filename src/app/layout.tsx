@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Lora, Work_Sans } from 'next/font/google';
 import './globals.css';
-import { Providers } from './providers';
 import { THEME_BOOT } from '@/lib/theme';
+import { Providers } from './providers';
 
 const workSans = Work_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-work-sans' });
 const lora = Lora({

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { needsApproval, summarise, type ClaimRow, type ExpenseRecord } from './data/expense';
+import { type ClaimRow, type ExpenseRecord, needsApproval, summarise } from './data/expense';
 
 vi.mock('./supabase', () => ({ supabase: {}, ok: (r: { data: unknown }) => r.data }));
 const rec = (over: Partial<ExpenseRecord>) =>
@@ -35,10 +35,25 @@ describe('expense totals', () => {
       ],
       [],
     );
-    expect(s).toMatchObject({ total: 10000, bank: 5000, cash: 3000, direct: 2000, waiting: 9000, waitingCount: 1 });
+    expect(s).toMatchObject({
+      total: 10000,
+      bank: 5000,
+      cash: 3000,
+      direct: 2000,
+      waiting: 9000,
+      waitingCount: 1,
+    });
   });
   it('keeps claim metrics separate from expenditure until settled', () => {
-    const s = summarise([], [claim('submitted', 15000), claim('returned', 2000), claim('settled', 5000, 4500), claim('rejected', 900)]);
+    const s = summarise(
+      [],
+      [
+        claim('submitted', 15000),
+        claim('returned', 2000),
+        claim('settled', 5000, 4500),
+        claim('rejected', 900),
+      ],
+    );
     expect(s).toMatchObject({ total: 0, pendingClaims: 15000, returnedClaims: 2000, settledClaims: 4500 });
   });
 });

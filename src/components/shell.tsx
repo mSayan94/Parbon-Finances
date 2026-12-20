@@ -1,32 +1,41 @@
 'use client';
-import { useState, useEffect } from 'react';
-import { useQuery, useQueryClient, useIsFetching } from '@tanstack/react-query';
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
-  LayoutDashboard,
   CalendarRange,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Ellipsis,
+  LayoutDashboard,
   LayoutGrid,
   LogOut,
   Plus,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { type Activity, core, type FinanceEvent, type Profile } from '@/lib/data/home';
+import { dateLabel, roles, selectEvent, taskGroup, today } from '@/lib/finance';
 import { useSession } from '@/lib/session';
-import { core, type Activity, type Profile, type FinanceEvent } from '@/lib/data/home';
-import { dateLabel, roles, selectEvent, today } from '@/lib/finance';
-import { Brand } from './brand';
-import { ThemeToggle } from './theme-toggle';
-import { Modal, Notice, Success } from './ui';
-import { icons, pages, pageLabel, entries, entryPresets, type Overlay, type Page, type Navigate } from './nav';
-import { Feed, Metrics, Funds, Detail, Claims } from './home/dashboard';
-import { Modules, Queue } from './modules';
 import { EntryForm, QuickMenu } from './add-menu';
+import { Brand } from './brand';
 import { ContributionForm } from './donation/contribution-form';
 import { ExpenseForm } from './expense/forms';
+import { Claims, Detail, Feed, Funds, Metrics } from './home/dashboard';
+import { Modules, Queue } from './modules';
+import {
+  entries,
+  entryPresets,
+  icons,
+  type Navigate,
+  type Overlay,
+  type Page,
+  pageLabel,
+  pages,
+} from './nav';
+import { ThemeToggle } from './theme-toggle';
+import { Modal, Notice, Success } from './ui';
 
 const sheetTitles: Partial<Record<Overlay, string>> = {
   'New Entry': 'What do you want to record?',
@@ -118,8 +127,13 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
   const secondary = admin ? 'Action Centre' : member ? 'Reports' : 'My Activity';
   const Secondary = icons[secondary];
   const year = list.filter((e) => e.year_number === current?.year_number);
-  const alerts =
-    (data?.tasks.length ?? 0) + (data?.claims.filter((c) => c.status === 'returned').length ?? 0);
+  // Work that needs the signed-in person: the Treasurer's pending reviews, or a volunteer's returned claims.
+  // Budget and evidence exceptions are listed in the Action Centre but are not counted as pending work.
+  const alerts = admin
+    ? (data?.tasks.filter(
+        (t) => taskGroup(t) === 'Pending reimbursements' || taskGroup(t) === 'Pending verifications',
+      ).length ?? 0)
+    : (data?.claims.filter((c) => c.status === 'returned').length ?? 0);
   const initials = me.display_name
     .trim()
     .split(/\s+/)
@@ -141,7 +155,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
     open('Activity details');
   };
   const done = (message: string, newEvent?: string) => {
-    if (overlay && overlay !== 'Create event' && overlay !== 'Add category') {
+    if (overlay && overlay !== 'Create event') {
       setConfirmation(message);
     } else {
       open(null);
@@ -173,7 +187,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
       >
         <Icon />
         <span>{pageLabel(p, me.role)}</span>
-        {p === 'Action Centre' && alerts > 0 && <b>{alerts}</b>}
+        {p === secondary && !member && alerts > 0 && <b>{alerts}</b>}
       </button>
     );
   };
@@ -187,10 +201,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
       type="button"
       className="primary new"
       aria-haspopup="dialog"
-      aria-expanded={
-        !!overlay &&
-        (overlay === 'Browse' || overlay in menuSteps || entry)
-      }
+      aria-expanded={!!overlay && (overlay === 'Browse' || overlay in menuSteps || entry)}
       aria-label={member ? 'Browse' : 'New Entry'}
       onClick={() => open(member ? 'Browse' : 'New Entry')}
     >
@@ -358,6 +369,12 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
               me={me}
               uid={uid}
               current={current}
+              events={list}
+              selectEvent={(eventId, message) => {
+                select(eventId);
+                filter('manage');
+                notify(message);
+              }}
               holders={holders.data ?? []}
               data={data}
               inspect={inspect}
@@ -373,10 +390,16 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
         <button
           type="button"
           onClick={() => go(secondary)}
+          aria-label={admin ? 'Tasks' : secondary}
           aria-current={page === secondary ? 'page' : undefined}
         >
           <Secondary />
           {admin ? 'Tasks' : secondary}
+          {!member && alerts > 0 && (
+            <b className="dock-badge" aria-hidden="true">
+              {alerts}
+            </b>
+          )}
         </button>
         {entryButton}
         {nav('Budget')}
@@ -387,9 +410,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
       </nav>
       {overlay && (
         <Modal
-          title={
-            overlay === 'Reimbursement' && !admin ? 'Submit Claim' : (sheetTitles[overlay] ?? overlay)
-          }
+          title={overlay === 'Reimbursement' && !admin ? 'Submit Claim' : (sheetTitles[overlay] ?? overlay)}
           confirmation={confirmation}
           onClose={() => open(null)}
           back={
@@ -450,9 +471,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
             detail && <Detail item={detail} />
           ) : member ? null : overlay === 'Create event' && admin ? (
             <EntryForm mode={overlay} me={me} uid={uid} holders={[]} done={done} />
-          ) : !current ||
-            (current.status !== 'active' &&
-              !(overlay === 'Add category' && current.status === 'draft' && admin)) ? (
+          ) : current?.status !== 'active' ? (
             <div className="setup">
               <p>New entries require an active event.</p>
               {admin && (
@@ -462,7 +481,12 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
               )}
             </div>
           ) : overlay in menuSteps ? (
-            <QuickMenu step={menuSteps[overlay as keyof typeof menuSteps]} open={open} admin={admin} go={go} />
+            <QuickMenu
+              step={menuSteps[overlay as keyof typeof menuSteps]}
+              open={open}
+              admin={admin}
+              go={go}
+            />
           ) : overlay in contributions ? (
             <ContributionForm
               key={id + overlay}

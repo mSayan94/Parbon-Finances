@@ -1,10 +1,10 @@
-import { ok, supabase } from '../supabase';
-import { parseAmount } from '../finance';
 import type { Entry } from '@/components/nav';
+import { parseAmount } from '../finance';
+import { ok, supabase } from '../supabase';
 import type { Role } from './home';
 
 // Claims and vendor payments live in the Expense module (lib/data/expense.ts), not in this writer.
-export type Mode = Exclude<Entry, 'Reimbursement' | 'Vendor payment'> | 'Create event' | 'Add category';
+export type Mode = Exclude<Entry, 'Reimbursement' | 'Vendor payment'> | 'Create event';
 export type Result = {
   event_id?: string;
   parent_category_id?: string;
@@ -56,10 +56,7 @@ export function entryWriter(uid: string, role: Role, eventId?: string) {
   return async (mode: Mode, f: FormData) => {
     const admin = role === 'treasurer_admin';
     const transfer = mode === 'Cash handovers and deposits';
-    if (
-      role === 'member_auditor' ||
-      (!admin && (transfer || mode === 'Create event' || mode === 'Add category'))
-    )
+    if (role === 'member_auditor' || (!admin && (transfer || mode === 'Create event')))
       throw new Error('This account cannot make this entry.');
     const get = (k: string) => String(f.get(k) ?? '').trim();
     const contact = async (k: string) => {
@@ -80,17 +77,6 @@ export function entryWriter(uid: string, role: Role, eventId?: string) {
     if (mode === 'Create event')
       return run('create_event', { p_year: Number(get('year')), p_name: get('name') });
     if (!eventId) throw new Error('Choose an active event.');
-    if (mode === 'Add category') {
-      const amount = get('amount') === '' ? null : get('amount') === '0' ? 0 : parseAmount(get('amount'));
-      const parent =
-        get('parent') ||
-        (await run('add_parent_category', { p_event_id: eventId, p_name: get('group') })).parent_category_id;
-      return run('add_child_category', {
-        p_parent_category_id: parent,
-        p_name: get('name'),
-        p_planned_amount_paise: amount,
-      });
-    }
     const amount = parseAmount(get('amount'));
     const date = get('date');
     const method = get('method');

@@ -1,5 +1,4 @@
 'use client';
-import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -15,35 +14,45 @@ import {
   Store,
   Wallet,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import {
   donationData,
-  promiseState,
-  summarise,
   type Kind,
   type PaymentRecord,
   type PromiseRow,
+  promiseState,
+  summarise,
 } from '@/lib/data/donation';
 import type { Activity, FinanceEvent, Profile } from '@/lib/data/home';
 import { dateLabel, money } from '@/lib/finance';
 import type { Open } from '../nav';
 import { Amount, Modal } from '../ui';
-import { CancelPromise, ConfirmPayment, EditPayment, EditPromise, RejectPayment, useCommands } from './actions';
+import {
+  CancelPromise,
+  ConfirmPayment,
+  EditPayment,
+  EditPromise,
+  RejectPayment,
+  useCommands,
+} from './actions';
 import { ContributionForm } from './contribution-form';
 import { Badge, PaymentDetail, PromiseDetail } from './details';
 import { Drawer } from './drawer';
 import {
   filterPayments,
   filterPromises,
-  paymentRows,
-  payLabel,
-  payStatus,
   type PayFilter,
   type PayRow,
   type PromiseFilter,
+  payLabel,
+  paymentRows,
+  payStatus,
 } from './model';
 
 type Tab = 'overview' | 'promises' | 'payments';
-type Focus = { type: 'promise'; id: string } | { type: 'payment'; id: string };
+export type Focus = { type: 'promise'; id: string } | { type: 'payment'; id: string };
+// Review mode: the Action Centre opens a payment's drawer and forms from here, without the page behind them.
+export type Review = { focus: Focus; onExit: () => void };
 type Action =
   | { type: 'pay'; promise: PromiseRow }
   | { type: 'cancel' | 'edit-promise'; promise: PromiseRow }
@@ -103,6 +112,7 @@ export function DonationModule({
   activity,
   initialKind,
   open,
+  review,
 }: {
   me: Profile;
   uid: string;
@@ -110,6 +120,7 @@ export function DonationModule({
   activity: Activity[];
   initialKind: string;
   open: Open;
+  review?: Review;
 }) {
   const [kind, setKind] = useState<Kind>(initialKind === 'sponsorship' ? 'sponsorship' : 'donation');
   const [tab, setTab] = useState<Tab>('overview');
@@ -118,7 +129,7 @@ export function DonationModule({
   const [payFilter, setPayFilter] = useState<PayFilter>('all');
   const [type, setType] = useState('all');
   const [order, setOrder] = useState('newest');
-  const [focus, setFocus] = useState<Focus>();
+  const [focus, setFocus] = useState<Focus | undefined>(review?.focus);
   const [action, setAction] = useState<Action>();
   const [confirmation, setConfirmation] = useState('');
   const qc = useQueryClient();
@@ -129,8 +140,14 @@ export function DonationModule({
   const treasury = admin && active;
   const id = current.event_id;
   const key = [uid, me.role, id, kind];
-  const promises = useQuery({ queryKey: ['dn-promises', ...key], queryFn: () => donationData.promises(id, kind) });
-  const ledger = useQuery({ queryKey: ['dn-payments', ...key], queryFn: () => donationData.payments(id, kind) });
+  const promises = useQuery({
+    queryKey: ['dn-promises', ...key],
+    queryFn: () => donationData.promises(id, kind),
+  });
+  const ledger = useQuery({
+    queryKey: ['dn-payments', ...key],
+    queryFn: () => donationData.payments(id, kind),
+  });
   const error = promises.error || ledger.error;
   const list = promises.data ?? [];
   const payments = paymentRows(ledger.data ?? []);
@@ -159,6 +176,16 @@ export function DonationModule({
   };
   const selectedPromise = focus?.type === 'promise' ? list.find((p) => p.promise_id === focus.id) : undefined;
   const selectedPayment = focus?.type === 'payment' ? payments.find((r) => r.id === focus.id) : undefined;
+  const loaded = !promises.isPending && !ledger.isPending;
+  // In review mode the module leaves as soon as nothing of it is open (or the record no longer exists).
+  useEffect(() => {
+    if (
+      review &&
+      ((!focus && !action && !confirmation) ||
+        (loaded && focus && !selectedPromise && !selectedPayment && !action && !confirmation))
+    )
+      review.onExit();
+  }, [review, focus, action, confirmation, loaded, selectedPromise, selectedPayment]);
   const openPromise = (p: PromiseRow) => setFocus({ type: 'promise', id: p.promise_id });
   const newPromise = () => open(kind === 'donation' ? 'Donation Promise' : 'Sponsorship Promise');
   const newPayment = () => open(kind === 'donation' ? 'Record Donation' : 'Record Sponsorship');
@@ -264,7 +291,9 @@ export function DonationModule({
                 <td>
                   <Badge status={payStatus(r)} />
                 </td>
-                <td className={`num ${r.amount < 0 ? 'negative' : r.pending || r.rejected ? '' : 'positive'}`}>
+                <td
+                  className={`num ${r.amount < 0 ? 'negative' : r.pending || r.rejected ? '' : 'positive'}`}
+                >
                   {money(r.amount)}
                 </td>
                 <td className="chev">
@@ -341,7 +370,11 @@ export function DonationModule({
               <option value="rejected">Rejected</option>
               <option value="adjustments">Corrections</option>
             </select>
-            <select aria-label="Filter by payment type" value={type} onChange={(e) => setType(e.target.value)}>
+            <select
+              aria-label="Filter by payment type"
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+            >
               <option value="all">All payments</option>
               <option value="cash">Cash</option>
               <option value="upi">UPI</option>
@@ -363,7 +396,10 @@ export function DonationModule({
       .filter((p) => !p.cancelled_at && p.open_paise > 0)
       .sort((a, b) => b.open_paise - a.open_paise)
       .slice(0, 3);
-    const recent = [...payments].filter((r) => !r.pending && !r.rejected).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+    const recent = [...payments]
+      .filter((r) => !r.pending && !r.rejected)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 4);
     return (
       <>
         <section className="funds dn-hero">
@@ -479,7 +515,11 @@ export function DonationModule({
         ) : (
           <Empty
             title="No promises found"
-            text={list.length ? 'Try another search or status filter.' : `No ${word} promises are recorded for this event.`}
+            text={
+              list.length
+                ? 'Try another search or status filter.'
+                : `No ${word} promises are recorded for this event.`
+            }
             action={write && !list.length ? { label: 'Record promise', run: newPromise } : undefined}
           />
         )}
@@ -499,7 +539,11 @@ export function DonationModule({
         ) : (
           <Empty
             title="No payments found"
-            text={payments.length ? 'Try another search or filter.' : `No ${word} payments are recorded for this event.`}
+            text={
+              payments.length
+                ? 'Try another search or filter.'
+                : `No ${word} payments are recorded for this event.`
+            }
             action={write && !payments.length ? { label: `Record ${word}`, run: newPayment } : undefined}
           />
         )}
@@ -514,17 +558,32 @@ export function DonationModule({
     const live = !p.cancelled_at;
     const buttons = [
       treasury && kind === 'donation' && p.source === 'standalone' && live && (
-        <button key="edit" type="button" className="secondary" onClick={() => setAction({ type: 'edit-promise', promise: p })}>
+        <button
+          key="edit"
+          type="button"
+          className="secondary"
+          onClick={() => setAction({ type: 'edit-promise', promise: p })}
+        >
           Edit promise
         </button>
       ),
       treasury && live && p.open_paise > 0 && (
-        <button key="cancel" type="button" className="secondary" onClick={() => setAction({ type: 'cancel', promise: p })}>
+        <button
+          key="cancel"
+          type="button"
+          className="secondary"
+          onClick={() => setAction({ type: 'cancel', promise: p })}
+        >
           Cancel outstanding
         </button>
       ),
       write && live && p.open_paise > 0 && (
-        <button key="pay" type="button" className="primary" onClick={() => setAction({ type: 'pay', promise: p })}>
+        <button
+          key="pay"
+          type="button"
+          className="primary"
+          onClick={() => setAction({ type: 'pay', promise: p })}
+        >
           <Plus /> Record payment
         </button>
       ),
@@ -536,10 +595,18 @@ export function DonationModule({
     if (treasury && r.pending)
       return (
         <div className="dn-actions">
-          <button type="button" className="secondary" onClick={() => setAction({ type: 'reject', pending: w })}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setAction({ type: 'reject', pending: w })}
+          >
             Reject
           </button>
-          <button type="button" className="primary" onClick={() => setAction({ type: 'confirm', pending: w })}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => setAction({ type: 'confirm', pending: w })}
+          >
             Confirm payment
           </button>
         </div>
@@ -556,65 +623,71 @@ export function DonationModule({
 
   return (
     <div className="dn">
-      {current.status === 'closed' && (
-        <div className="dn-closed">
-          <Lock /> This event is closed. Its records are read-only.
-        </div>
-      )}
-      <fieldset className="dn-mode">
-        <legend className="sr">Contribution type</legend>
-        {(['donation', 'sponsorship'] as const).map((k) => (
-          <button
-            type="button"
-            key={k}
-            aria-pressed={kind === k}
-            onClick={() => {
-              setKind(k);
-              reset('overview');
-            }}
-          >
-            {k === 'donation' ? <HandHeart /> : <Handshake />}
-            {k === 'donation' ? 'Donations' : 'Sponsorships'}
-          </button>
-        ))}
-      </fieldset>
-      <div className="dn-tabs" role="tablist" aria-label="Views">
-        {(
-          [
-            ['overview', 'Overview'],
-            ['promises', 'Promises'],
-            ['payments', 'Payments'],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            type="button"
-            role="tab"
-            key={value}
-            aria-selected={tab === value}
-            onClick={() => reset(value)}
-          >
-            {label}
-            {value === 'payments' && admin && sums.pendingCount > 0 && <span className="count">{sums.pendingCount}</span>}
-          </button>
-        ))}
-      </div>
-      {write && (
-        <div className="dn-new">
-          <button type="button" className="primary" onClick={() => open('New Entry')}>
-            <Plus /> New entry
-          </button>
-        </div>
-      )}
-      {error ? (
-        <p role="alert">{error.message}</p>
-      ) : promises.isPending ? (
-        <div className="skeleton" role="status">
-          Loading {word}s…
-        </div>
-      ) : (
-        <div className="dn-view" key={`${kind}-${tab}`}>
-          {tab === 'overview' ? overview() : tab === 'promises' ? promiseList() : paymentList()}
-        </div>
+      {!review && (
+        <>
+          {current.status === 'closed' && (
+            <div className="dn-closed">
+              <Lock /> This event is closed. Its records are read-only.
+            </div>
+          )}
+          <fieldset className="dn-mode">
+            <legend className="sr">Contribution type</legend>
+            {(['donation', 'sponsorship'] as const).map((k) => (
+              <button
+                type="button"
+                key={k}
+                aria-pressed={kind === k}
+                onClick={() => {
+                  setKind(k);
+                  reset('overview');
+                }}
+              >
+                {k === 'donation' ? <HandHeart /> : <Handshake />}
+                {k === 'donation' ? 'Donations' : 'Sponsorships'}
+              </button>
+            ))}
+          </fieldset>
+          <div className="dn-tabs" role="tablist" aria-label="Views">
+            {(
+              [
+                ['overview', 'Overview'],
+                ['promises', 'Promises'],
+                ['payments', 'Payments'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                type="button"
+                role="tab"
+                key={value}
+                aria-selected={tab === value}
+                onClick={() => reset(value)}
+              >
+                {label}
+                {value === 'payments' && admin && sums.pendingCount > 0 && (
+                  <span className="count">{sums.pendingCount}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          {write && (
+            <div className="dn-new">
+              <button type="button" className="primary" onClick={() => open('New Entry')}>
+                <Plus /> New entry
+              </button>
+            </div>
+          )}
+          {error ? (
+            <p role="alert">{error.message}</p>
+          ) : promises.isPending ? (
+            <div className="skeleton" role="status">
+              Loading {word}s…
+            </div>
+          ) : (
+            <div className="dn-view" key={`${kind}-${tab}`}>
+              {tab === 'overview' ? overview() : tab === 'promises' ? promiseList() : paymentList()}
+            </div>
+          )}
+        </>
       )}
       {selectedPromise && (
         <Drawer

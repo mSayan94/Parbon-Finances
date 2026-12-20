@@ -7,7 +7,10 @@ export type OpenedFile = { url: string; filename: string; mime_type: string; exp
  * signed-in user against parbon.get_file_access; the browser never sees a storage key or a
  * service credential. Call this on demand: URLs expire after about a minute.
  */
-export async function openFile(fileId: string, disposition: 'inline' | 'download' = 'inline'): Promise<OpenedFile> {
+export async function openFile(
+  fileId: string,
+  disposition: 'inline' | 'download' = 'inline',
+): Promise<OpenedFile> {
   const { data, error } = await supabase.functions.invoke('file-access', {
     body: { file_id: fileId, disposition },
   });

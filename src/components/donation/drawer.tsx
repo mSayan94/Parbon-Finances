@@ -1,6 +1,6 @@
 'use client';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 // Right-hand detail panel on desktop, bottom sheet on mobile. Native dialog keeps focus trapped.
 export function Drawer({

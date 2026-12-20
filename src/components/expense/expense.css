@@ -1,7 +1,29 @@
 /* Expense hero shows three sources (bank, cash, donor/sponsor) instead of the donation two-way split. */
-.ex-hero.dn-hero .split { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 650px) { .ex-hero.dn-hero .split { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ex-hero .split > div { padding-inline: 8px; } }
-.ex .dn-table td.negative, .ex .dn-card .negative { color: var(--bad); }
-.ex .dn-table td.muted, .ex .dn-card .muted { color: var(--muted); }
-.ex .dn-actions { flex-wrap: wrap; }
-.menu-hint { margin: 4px 4px 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
+.ex-hero.dn-hero .split {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 650px) {
+  .ex-hero.dn-hero .split {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ex-hero .split > div {
+    padding-inline: 8px;
+  }
+}
+.ex .dn-table td.negative,
+.ex .dn-card .negative {
+  color: var(--bad);
+}
+.ex .dn-table td.muted,
+.ex .dn-card .muted {
+  color: var(--muted);
+}
+.ex .dn-actions {
+  flex-wrap: wrap;
+}
+.menu-hint {
+  margin: 4px 4px 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}

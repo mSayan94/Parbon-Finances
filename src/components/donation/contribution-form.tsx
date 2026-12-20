@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Check, Clock, Paperclip, Store, Wallet } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { donationData, type Kind } from '@/lib/data/donation';
 import { entryWriter } from '@/lib/data/entries';
 import { core, type FinanceEvent, type Profile } from '@/lib/data/home';
-import { donationData, type Kind } from '@/lib/data/donation';
 import { dateLabel, money, today } from '@/lib/finance';
 import { Party } from '../add-menu';
 
@@ -99,13 +99,10 @@ export function ContributionForm({ kind, promise, me, uid, event, preset, done }
       {!promise && !!open?.length && (
         <label>
           Apply to promise
-          <select
-            name="promise"
-            value={promiseId}
-            onChange={(e) => setPromiseId(e.target.value)}
-            key={party}
-          >
-            <option value="">{sponsor ? 'Not linked to a promise' : 'New receipt (creates a matching promise)'}</option>
+          <select name="promise" value={promiseId} onChange={(e) => setPromiseId(e.target.value)} key={party}>
+            <option value="">
+              {sponsor ? 'Not linked to a promise' : 'New receipt (creates a matching promise)'}
+            </option>
             {open.map((p) => (
               <option key={p.promise_id} value={p.promise_id}>
                 {money(p.open_paise)} outstanding · {dateLabel(p.promised_on)}
@@ -208,11 +205,7 @@ export function ContributionForm({ kind, promise, me, uid, event, preset, done }
           {admin && !direct && method !== 'cash' && (
             <>
               <label className="dn-check">
-                <input
-                  type="checkbox"
-                  checked={exception}
-                  onChange={(e) => setException(e.target.checked)}
-                />
+                <input type="checkbox" checked={exception} onChange={(e) => setException(e.target.checked)} />
                 Proof unavailable. Record a justified exception
               </label>
               {exception && (
@@ -231,7 +224,8 @@ export function ContributionForm({ kind, promise, me, uid, event, preset, done }
                 : method === 'cash' && !direct
                   ? 'Cash is posted at once and recorded against you as the collector.'
                   : 'The Treasurer records this as confirmed straight away.'}
-              {direct && ' Committee Bank and Cash stay unchanged; the contribution and its expense are recorded together.'}
+              {direct &&
+                ' Committee Bank and Cash stay unchanged; the contribution and its expense are recorded together.'}
             </span>
           </div>
         </>

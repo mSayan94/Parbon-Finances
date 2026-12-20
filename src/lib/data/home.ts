@@ -1,4 +1,4 @@
-import { supabase, ok } from '../supabase';
+import { ok, supabase } from '../supabase';
 
 export type Role = 'treasurer_admin' | 'volunteer' | 'member_auditor';
 export type Profile = { user_id: string; role: Role; display_name: string };
@@ -7,6 +7,9 @@ export type FinanceEvent = {
   year_number: number;
   event_name: string;
   status: 'active' | 'closed' | 'draft';
+  // Set by database/022 when the Treasurer finalises the budget.
+  budget_locked_at?: string | null;
+  copied_from_event_id?: string | null;
 };
 export type Balance = {
   bank_paise: number;
@@ -95,7 +98,7 @@ export const core = {
   events: () =>
     rows<FinanceEvent>(
       'v_events_by_year',
-      'event_id,year_number,event_name,status',
+      'event_id,year_number,event_name,status,budget_locked_at,copied_from_event_id',
       'year_number,activated_at,event_id',
       {},
       true,

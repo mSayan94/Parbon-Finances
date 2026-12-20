@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Check, Clock, Info, Paperclip, TriangleAlert } from 'lucide-react';
-import { expenseCommands, needsApproval, type ClaimRow } from '@/lib/data/expense';
-import { core, type Budget, type FinanceEvent, type Profile } from '@/lib/data/home';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ClaimRow, expenseCommands, needsApproval } from '@/lib/data/expense';
+import { type Budget, core, type FinanceEvent, type Profile } from '@/lib/data/home';
 import { money, parseAmount, today } from '@/lib/finance';
 import { Party } from '../add-menu';
 
@@ -36,7 +36,9 @@ export function CategoryFields({
   initial?: string;
 }) {
   const [child, setChild] = useState(initial);
-  const [parent, setParent] = useState(categories.find((c) => c.child_category_id === initial)?.parent_category_id ?? '');
+  const [parent, setParent] = useState(
+    categories.find((c) => c.child_category_id === initial)?.parent_category_id ?? '',
+  );
   const groups = [...new Map(categories.map((c) => [c.parent_category_id, c.parent_name]))];
   const chosen = categories.find((c) => c.child_category_id === child);
   const warning =
@@ -145,7 +147,10 @@ export function ExpenseForm({ mode, me, uid, event, claim, done }: Props) {
       ),
   });
   const year = event.year_number;
-  const dates = { min: `${year}-01-01`, max: today().slice(0, 4) === String(year) ? today() : `${year}-12-31` };
+  const dates = {
+    min: `${year}-01-01`,
+    max: today().slice(0, 4) === String(year) ? today() : `${year}-12-31`,
+  };
   const firstDate = year === Number(today().slice(0, 4)) ? today() : '';
   const error = save.error || contacts.error || categories.error;
   const label = resubmit
@@ -195,13 +200,7 @@ export function ExpenseForm({ mode, me, uid, event, claim, done }: Props) {
         </label>
         <label>
           {vendorPay ? 'Payment date' : 'Bill date'}
-          <input
-            type="date"
-            name="date"
-            required
-            {...dates}
-            defaultValue={claim?.bill_date ?? firstDate}
-          />
+          <input type="date" name="date" required {...dates} defaultValue={claim?.bill_date ?? firstDate} />
         </label>
       </div>
       {(isClaim || own) && (

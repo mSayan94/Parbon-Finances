@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -11,16 +10,17 @@ import {
   HandHeart,
   Handshake,
   Landmark,
-  Paperclip,
   type LucideIcon,
+  Paperclip,
   ReceiptText,
   UserRound,
   Wallet,
 } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { entryWriter, type Mode } from '@/lib/data/entries';
-import { core, type Contact, type Holder, type FinanceEvent, type Profile } from '@/lib/data/home';
+import { type Contact, core, type FinanceEvent, type Holder, type Profile } from '@/lib/data/home';
 import { money, today } from '@/lib/finance';
-import { entryPresets, type EntryPreset, type Navigate, type Open, type Overlay } from './nav';
+import { type EntryPreset, entryPresets, type Navigate, type Open, type Overlay } from './nav';
 
 const treasuryActions = [
   ['Cash handover', ArrowLeftRight, 'Cash handovers and deposits'],
@@ -60,7 +60,12 @@ export function QuickMenu({
   if (step === 'contribution')
     return (
       <>
-        {choice('Record Donation', 'Money received, or paid straight to a vendor', HandHeart, 'Record Donation')}
+        {choice(
+          'Record Donation',
+          'Money received, or paid straight to a vendor',
+          HandHeart,
+          'Record Donation',
+        )}
         {choice(
           'Record Sponsorship',
           'Sponsor payment to the committee or a vendor',
@@ -74,13 +79,24 @@ export function QuickMenu({
     return (
       <>
         {choice('Donation Promise', 'Money promised by a donor', HandHeart, 'Donation Promise')}
-        {choice('Sponsorship Promise', 'A contribution promised by a sponsor', Handshake, 'Sponsorship Promise', true)}
+        {choice(
+          'Sponsorship Promise',
+          'A contribution promised by a sponsor',
+          Handshake,
+          'Sponsorship Promise',
+          true,
+        )}
       </>
     );
   if (step === 'expense')
     return admin ? (
       <>
-        {choice('Record Vendor Payment', 'The committee has paid the shop or vendor.', Wallet, 'Vendor payment')}
+        {choice(
+          'Record Vendor Payment',
+          'The committee has paid the shop or vendor.',
+          Wallet,
+          'Vendor payment',
+        )}
         {choice(
           'Record My Reimbursement',
           'You have already been paid back by the committee.',
@@ -88,11 +104,18 @@ export function QuickMenu({
           'Reimbursement',
           true,
         )}
-        <p className="menu-hint">Donor or sponsor paid the vendor? Use Record Contribution in the Donation module.</p>
+        <p className="menu-hint">
+          Donor or sponsor paid the vendor? Use Record Contribution in the Donation module.
+        </p>
       </>
     ) : (
       <>
-        {choice('Submit Claim', 'You paid with your own money and need reimbursement.', UserRound, 'Reimbursement')}
+        {choice(
+          'Submit Claim',
+          'You paid with your own money and need reimbursement.',
+          UserRound,
+          'Reimbursement',
+        )}
         {choice(
           'Record Vendor Payment',
           'You paid a vendor using committee cash you hold.',
@@ -100,13 +123,21 @@ export function QuickMenu({
           'Vendor payment',
           true,
         )}
-        <p className="menu-hint">Donor or sponsor paid the vendor? Use Record Contribution in the Donation module.</p>
+        <p className="menu-hint">
+          Donor or sponsor paid the vendor? Use Record Contribution in the Donation module.
+        </p>
       </>
     );
   return (
     <>
       {choice('Record Contribution', 'A donation or sponsorship payment', HandHeart, 'Record Contribution')}
-      {choice('Record Promise', 'A donation or sponsorship commitment', ClipboardList, 'Record Promise', true)}
+      {choice(
+        'Record Promise',
+        'A donation or sponsorship commitment',
+        ClipboardList,
+        'Record Promise',
+        true,
+      )}
       {choice(
         admin ? 'Record Expense' : 'Record Spending',
         admin ? 'A vendor payment or your own reimbursement' : 'Submit a claim or record a vendor payment',
@@ -218,22 +249,13 @@ type Props = {
 };
 export function EntryForm({ mode: action, me, uid, event, holders, done }: Props) {
   const mode = action === 'Deposit cash to bank' ? entryPresets[action] : action;
-  const [kind, setKind] = useState(
-    action === 'Deposit cash to bank' ? 'bank_deposit' : 'cash_handover',
-  );
-  const [parent, setParent] = useState('');
+  const [kind, setKind] = useState(action === 'Deposit cash to bank' ? 'bank_deposit' : 'cash_handover');
   const [from, setFrom] = useState('');
   const admin = me.role === 'treasurer_admin';
   const create = mode === 'Create event',
-    add = mode === 'Add category',
     transfer = mode === 'Cash handovers and deposits';
   const proof = transfer && kind !== 'cash_handover';
   const id = event?.event_id ?? '';
-  const categories = useQuery({
-    queryKey: ['budget', me.user_id, me.role, id],
-    queryFn: () => core.budget(id),
-    enabled: add,
-  });
   const users = useQuery({
     queryKey: ['users', me.user_id],
     queryFn: core.users,
@@ -245,18 +267,16 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
     onSuccess: (r) => {
       const message = create
         ? 'Draft event created'
-        : add
-          ? 'Category added'
-          : r.status === 'pending'
-            ? 'Submitted for verification'
-            : 'Entry recorded';
+        : r.status === 'pending'
+          ? 'Submitted for verification'
+          : 'Entry recorded';
       done(
         message + (r.warnings?.length ? ' · Possible duplicate detected' : ''),
         create ? r.event_id : undefined,
       );
     },
   });
-  const error = save.error || categories.error || users.error;
+  const error = save.error || users.error;
   const year = event?.year_number;
   const dates = {
     min: `${year}-01-01`,
@@ -267,12 +287,12 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
   const fixed = holder?.holder_role === 'volunteer';
   const amount = (
     <label>
-      {add ? 'Planned amount (optional)' : 'Amount'} (₹)
+      Amount (₹)
       <input
         type="text"
         inputMode="decimal"
         name="amount"
-        required={!add}
+        required
         pattern="[0-9]+([.][0-9]{1,2})?"
         placeholder="0.00"
         key={from}
@@ -311,33 +331,6 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
               required
             />
           </label>
-        </>
-      ) : add ? (
-        <>
-          <label>
-            Category group
-            <select name="parent" onChange={(e) => setParent(e.target.value)}>
-              <option value="">New group</option>
-              {[...new Map(categories.data?.map((c) => [c.parent_category_id, c.parent_name]))].map(
-                ([v, n]) => (
-                  <option key={v} value={v}>
-                    {n}
-                  </option>
-                ),
-              )}
-            </select>
-          </label>
-          {!parent && (
-            <label>
-              Group name
-              <input name="group" required />
-            </label>
-          )}
-          <label>
-            Category name
-            <input name="name" required />
-          </label>
-          {amount}
         </>
       ) : (
         <>
@@ -403,19 +396,9 @@ export function EntryForm({ mode: action, me, uid, event, holders, done }: Props
         </>
       )}
       {error && <p role="alert">{error.message}</p>}
-      <button
-        type="submit"
-        disabled={save.isPending || categories.isFetching}
-        className="primary"
-      >
+      <button type="submit" disabled={save.isPending} className="primary">
         {!save.isPending && <Check />}
-        {save.isPending
-          ? 'Saving…'
-          : create
-            ? 'Create draft'
-            : add
-              ? 'Add category'
-              : 'Record payment'}
+        {save.isPending ? 'Saving…' : create ? 'Create draft' : 'Record payment'}
       </button>
     </form>
   );

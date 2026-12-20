@@ -37,7 +37,9 @@ export function paymentRows(records: PaymentRecord[]): PayRow[] {
       entry: p.entry_kind,
       promise: p.promise_id,
       vendor: p.vendor_name,
-      category: p.child_category_name ? [p.parent_category_name, p.child_category_name].filter(Boolean).join(' / ') : null,
+      category: p.child_category_name
+        ? [p.parent_category_name, p.child_category_name].filter(Boolean).join(' / ')
+        : null,
       record: p,
     }),
   );
@@ -79,9 +81,7 @@ export function filterPromises(list: PromiseRow[], q: string, filter: PromiseFil
             : promiseState(p) === filter,
     )
     .sort((a, b) =>
-      order === 'highest'
-        ? b.promised_paise - a.promised_paise
-        : b.promised_on.localeCompare(a.promised_on),
+      order === 'highest' ? b.promised_paise - a.promised_paise : b.promised_on.localeCompare(a.promised_on),
     );
 }
 export type PayFilter = 'all' | 'confirmed' | 'pending' | 'rejected' | 'adjustments';

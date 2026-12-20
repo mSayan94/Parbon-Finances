@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, type ReactNode, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useSession } from '@/lib/session';
 import { Brand } from './brand';
 

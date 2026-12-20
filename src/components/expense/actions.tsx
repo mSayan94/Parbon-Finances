@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { Paperclip } from 'lucide-react';
-import { needsApproval, type ClaimRow, type ExpenseCommands, type ExpenseRecord } from '@/lib/data/expense';
+import { useState } from 'react';
+import { type ClaimRow, type ExpenseCommands, type ExpenseRecord, needsApproval } from '@/lib/data/expense';
 import { money, today } from '@/lib/finance';
 import { ActionForm, note, reasonField } from '../donation/actions';
 import { Evidence } from '../donation/details';
@@ -56,7 +56,12 @@ export function SettleClaim({
         </label>
         <label>
           Payment method
-          <select name="method" key={funding} defaultValue={funding === 'committee_bank' ? 'upi' : 'cash'} disabled={funding !== 'committee_bank'}>
+          <select
+            name="method"
+            key={funding}
+            defaultValue={funding === 'committee_bank' ? 'upi' : 'cash'}
+            disabled={funding !== 'committee_bank'}
+          >
             {funding === 'committee_bank' ? (
               banks.map(([v, t]) => (
                 <option key={v} value={v}>
@@ -86,7 +91,12 @@ export function SettleClaim({
         <input name="reference" />
       </label>
       <label className="dn-check">
-        <input type="checkbox" name="exception" checked={exception} onChange={(e) => setException(e.target.checked)} />
+        <input
+          type="checkbox"
+          name="exception"
+          checked={exception}
+          onChange={(e) => setException(e.target.checked)}
+        />
         Proof unavailable. Record a justified exception
       </label>
       {exception && (
@@ -125,7 +135,9 @@ export function ReasonClaim({
       label={returning ? 'Return claim' : 'Reject claim'}
       success={returning ? 'Claim returned' : 'Claim rejected'}
       done={done}
-      submit={(f) => (returning ? commands.returnClaim(claim.claim_id, f) : commands.rejectClaim(claim.claim_id, f))}
+      submit={(f) =>
+        returning ? commands.returnClaim(claim.claim_id, f) : commands.rejectClaim(claim.claim_id, f)
+      }
     >
       <Sum who={`${claim.submitted_by_name} · ${claim.vendor_name}`} amount={claim.claimed_amount_paise} />
       {note(
@@ -139,7 +151,15 @@ export function ReasonClaim({
 }
 
 // The Treasurer must be able to open the evidence before confirming it.
-export function VerifyExpense({ record, commands, done }: { record: ExpenseRecord; commands: ExpenseCommands; done: Done }) {
+export function VerifyExpense({
+  record,
+  commands,
+  done,
+}: {
+  record: ExpenseRecord;
+  commands: ExpenseCommands;
+  done: Done;
+}) {
   return (
     <ActionForm
       label="Confirm payment"
@@ -147,12 +167,17 @@ export function VerifyExpense({ record, commands, done }: { record: ExpenseRecor
       done={done}
       submit={(f) => commands.verify(record.expense_id, f)}
     >
-      <Sum who={`${record.vendor_name} · ${record.recorded_by_name ?? 'Volunteer'}`} amount={record.amount_paise} />
+      <Sum
+        who={`${record.vendor_name} · ${record.recorded_by_name ?? 'Volunteer'}`}
+        amount={record.amount_paise}
+      />
       <section className="dn-block">
         <h3>Payment proof</h3>
         <Evidence files={record.attachments} />
       </section>
-      {note('Confirm only after checking the proof. Event spending and the volunteer’s cash custody update together.')}
+      {note(
+        'Confirm only after checking the proof. Event spending and the volunteer’s cash custody update together.',
+      )}
       <label>
         Payment reference (optional)
         <input name="reference" defaultValue={record.payment_reference ?? ''} />
@@ -164,7 +189,15 @@ export function VerifyExpense({ record, commands, done }: { record: ExpenseRecor
   );
 }
 
-export function RejectExpense({ record, commands, done }: { record: ExpenseRecord; commands: ExpenseCommands; done: Done }) {
+export function RejectExpense({
+  record,
+  commands,
+  done,
+}: {
+  record: ExpenseRecord;
+  commands: ExpenseCommands;
+  done: Done;
+}) {
   return (
     <ActionForm
       label="Reject payment"
@@ -172,7 +205,10 @@ export function RejectExpense({ record, commands, done }: { record: ExpenseRecor
       done={done}
       submit={(f) => commands.rejectExpense(record.expense_id, f)}
     >
-      <Sum who={`${record.vendor_name} · ${record.recorded_by_name ?? 'Volunteer'}`} amount={record.amount_paise} />
+      <Sum
+        who={`${record.vendor_name} · ${record.recorded_by_name ?? 'Volunteer'}`}
+        amount={record.amount_paise}
+      />
       {note('The record stays in history and never counts as spending or reduces the volunteer’s cash.')}
       {reasonField('Reason for rejection')}
     </ActionForm>
