@@ -22,10 +22,11 @@ import { EntryForm, QuickMenu } from './add-menu';
 import { Brand } from './brand';
 import { ContributionForm } from './donation/contribution-form';
 import { ExpenseForm } from './expense/forms';
+import { FundsDrawers, type FundView, TransferCta, TransferFlow, useFunds } from './funds/funds';
 import { Claims, Detail, Feed, Funds, Metrics } from './home/dashboard';
-import { type FundView, FundsDrawers, TransferCta, TransferFlow, useFunds } from './funds/funds';
 import { Modules, Queue } from './modules';
 import { entries, icons, type Navigate, type Overlay, type Page, pageLabel, pages } from './nav';
+import { Dropdown } from './select';
 import { ThemeToggle } from './theme-toggle';
 import { Modal, Notice, Success } from './ui';
 
@@ -237,7 +238,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
             <label>
               <span>{current ? `FY ${current.year_number}` : 'Financial year'}</span>
               <ChevronDown />
-              <select
+              <Dropdown
                 aria-label="Financial Year"
                 disabled={!current}
                 value={current?.year_number ?? ''}
@@ -250,12 +251,12 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
                     FY {y}
                   </option>
                 ))}
-              </select>
+              </Dropdown>
             </label>
             <label>
               <span>{current?.event_name ?? 'No events'}</span>
               <ChevronDown />
-              <select
+              <Dropdown
                 aria-label="Event"
                 disabled={!current}
                 value={id ?? ''}
@@ -266,7 +267,7 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
                     {v.event_name} · {v.status}
                   </option>
                 ))}
-              </select>
+              </Dropdown>
             </label>
           </div>
           <div className="controls">

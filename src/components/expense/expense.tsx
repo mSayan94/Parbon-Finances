@@ -31,6 +31,7 @@ import { Empty, Person } from '../donation/donation';
 import { Drawer } from '../donation/drawer';
 import { tone } from '../donation/model';
 import type { Navigate, Open } from '../nav';
+import { Dropdown } from '../select';
 import { Amount, Modal } from '../ui';
 import { CorrectExpense, ReasonClaim, RejectExpense, SettleClaim, VerifyExpense } from './actions';
 import { ClaimDetail, ExpenseDetail } from './details';
@@ -299,7 +300,7 @@ export function ExpenseModule({
       </label>
       <div className="dn-filters">
         {which === 'claims' ? (
-          <select
+          <Dropdown
             aria-label="Filter by status"
             value={claimFilter}
             onChange={(e) => setClaimFilter(e.target.value as ClaimFilter)}
@@ -310,9 +311,9 @@ export function ExpenseModule({
             <option value="settled">Approved – Settled</option>
             <option value="rejected">Rejected</option>
             <option value="open">Open claims</option>
-          </select>
+          </Dropdown>
         ) : (
-          <select
+          <Dropdown
             aria-label="Filter by status"
             value={expenseFilter}
             onChange={(e) => setExpenseFilter(e.target.value as ExpenseFilter)}
@@ -325,9 +326,9 @@ export function ExpenseModule({
             <option value="reimbursement">Reimbursements</option>
             <option value="committee">Direct committee payments</option>
             <option value="direct">Donor / sponsor direct</option>
-          </select>
+          </Dropdown>
         )}
-        <select
+        <Dropdown
           aria-label="Filter by category"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
@@ -338,11 +339,11 @@ export function ExpenseModule({
               {c.child_name}
             </option>
           ))}
-        </select>
-        <select aria-label="Sort records" value={order} onChange={(e) => setOrder(e.target.value)}>
+        </Dropdown>
+        <Dropdown aria-label="Sort records" value={order} onChange={(e) => setOrder(e.target.value)}>
           <option value="newest">Newest first</option>
           <option value="highest">Highest amount</option>
-        </select>
+        </Dropdown>
       </div>
     </div>
   );

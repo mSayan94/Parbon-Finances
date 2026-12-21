@@ -4,6 +4,7 @@ import { type ClaimRow, type ExpenseCommands, type ExpenseRecord, needsApproval 
 import { money, today } from '@/lib/finance';
 import { ActionForm, note, reasonField } from '../donation/actions';
 import { Evidence } from '../donation/details';
+import { Dropdown } from '../select';
 
 type Done = (message: string) => void;
 const Sum = ({ who, amount }: { who: string; amount: number }) => (
@@ -49,14 +50,14 @@ export function SettleClaim({
       <div className="pair">
         <label>
           Paid from
-          <select name="funding" value={funding} onChange={(e) => setFunding(e.target.value)}>
+          <Dropdown name="funding" value={funding} onChange={(e) => setFunding(e.target.value)}>
             <option value="committee_bank">Committee bank</option>
             <option value="treasurer_cash">Treasurer-held cash</option>
-          </select>
+          </Dropdown>
         </label>
         <label>
           Payment method
-          <select
+          <Dropdown
             name="method"
             key={funding}
             defaultValue={funding === 'committee_bank' ? 'upi' : 'cash'}
@@ -71,7 +72,7 @@ export function SettleClaim({
             ) : (
               <option value="cash">Cash</option>
             )}
-          </select>
+          </Dropdown>
         </label>
       </div>
       <label>

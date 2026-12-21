@@ -1,12 +1,12 @@
 import type { FinanceEvent, Profile, Snapshot, Task } from '@/lib/data/home';
 import { dateLabel, money, taskGroup } from '@/lib/finance';
 import { ActionCentre } from './action/action';
+import { AdminModule } from './admin/admin';
 import { BudgetModule } from './budget/budget';
 import { DonationModule } from './donation/donation';
 import { ExpenseModule } from './expense/expense';
-import { ReportsModule } from './reports/reports';
-import { AdminModule } from './admin/admin';
 import type { Navigate, Open, Page } from './nav';
+import { ReportsModule } from './reports/reports';
 
 export function Queue({ tasks }: { tasks: Task[] }) {
   return tasks.length ? (

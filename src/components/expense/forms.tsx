@@ -5,6 +5,7 @@ import { type ClaimRow, expenseCommands, needsApproval } from '@/lib/data/expens
 import { type Budget, core, type FinanceEvent, type Profile } from '@/lib/data/home';
 import { money, parseAmount, today } from '@/lib/finance';
 import { Party } from '../add-menu';
+import { Dropdown } from '../select';
 
 export type ExpenseMode = 'claim' | 'resubmit' | 'vendor' | 'own';
 type Props = {
@@ -54,7 +55,7 @@ export function CategoryFields({
       <div className="pair">
         <label>
           Parent category
-          <select
+          <Dropdown
             value={parent}
             required
             aria-label="Parent category"
@@ -69,11 +70,11 @@ export function CategoryFields({
                 {name}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </label>
         <label>
           Child category
-          <select name="category" value={child} required onChange={(e) => setChild(e.target.value)}>
+          <Dropdown name="category" value={child} required onChange={(e) => setChild(e.target.value)}>
             <option value="">Select child</option>
             {categories
               .filter((c) => c.parent_category_id === parent)
@@ -82,7 +83,7 @@ export function CategoryFields({
                   {c.child_name}
                 </option>
               ))}
-          </select>
+          </Dropdown>
         </label>
       </div>
       {warning && (
@@ -231,17 +232,22 @@ export function ExpenseForm({ mode, me, uid, event, claim, done }: Props) {
             <div className="pair">
               <label>
                 Paid from
-                <select name="funding" value={funding} onChange={(e) => setFunding(e.target.value)}>
+                <Dropdown name="funding" value={funding} onChange={(e) => setFunding(e.target.value)}>
                   {sources.map(([v, t]) => (
                     <option key={v} value={v}>
                       {t}
                     </option>
                   ))}
-                </select>
+                </Dropdown>
               </label>
               <label>
                 Payment method
-                <select name="method" key={String(cash)} defaultValue={cash ? 'cash' : 'upi'} disabled={cash}>
+                <Dropdown
+                  name="method"
+                  key={String(cash)}
+                  defaultValue={cash ? 'cash' : 'upi'}
+                  disabled={cash}
+                >
                   {cash ? (
                     <option value="cash">Cash</option>
                   ) : (
@@ -251,7 +257,7 @@ export function ExpenseForm({ mode, me, uid, event, claim, done }: Props) {
                       </option>
                     ))
                   )}
-                </select>
+                </Dropdown>
               </label>
             </div>
           ) : (

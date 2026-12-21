@@ -4,6 +4,7 @@ import { type BudgetCommands, budgetData, parseAllocation } from '@/lib/data/bud
 import type { FinanceEvent } from '@/lib/data/home';
 import { money } from '@/lib/finance';
 import { ActionForm, note, reasonField } from '../donation/actions';
+import { Dropdown } from '../select';
 import { filterGroups, groupLines } from './model';
 
 type Done = (message: string) => void;
@@ -69,14 +70,14 @@ export function AddChild({
     >
       <label>
         Parent category
-        <select name="parent" required defaultValue={initial ?? ''}>
+        <Dropdown name="parent" required defaultValue={initial ?? ''}>
           <option value="">Select parent</option>
           {parents.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
             </option>
           ))}
-        </select>
+        </Dropdown>
       </label>
       {nameField('Child category name', '', 'e.g. Décor')}
       <label>
@@ -240,23 +241,23 @@ export function CopyCategories({
       <div className="pair">
         <label>
           Financial year
-          <select name="year" defaultValue={event.year_number + 1}>
+          <Dropdown name="year" defaultValue={event.year_number + 1}>
             {years.map((y) => (
               <option key={y} value={y}>
                 FY {y}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </label>
         <label>
           Copy categories from
-          <select value={source} onChange={(e) => setSource(e.target.value)}>
+          <Dropdown value={source} onChange={(e) => setSource(e.target.value)}>
             {events.map((e) => (
               <option key={e.event_id} value={e.event_id}>
                 {e.event_name} · FY {e.year_number}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </label>
       </div>
       {note(

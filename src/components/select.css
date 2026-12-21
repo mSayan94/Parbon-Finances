@@ -1,0 +1,141 @@
+.sel-pop {
+  position: fixed;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: max-content;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+}
+/* Animation starts only after the box has been placed, so its position is measured un-transformed. */
+.sel-pop[data-ready="true"] {
+  animation: sel-down 0.17s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  transform-origin: top center;
+}
+.sel-pop[data-ready="true"][data-dir="up"] {
+  animation-name: sel-up;
+  transform-origin: bottom center;
+}
+.sel-pop .sel-search {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 40px;
+  margin: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 400;
+}
+.sel-pop .sel-search svg {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  color: var(--muted);
+}
+.sel-pop .sel-search input {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  color: var(--ink);
+  font: inherit;
+  line-height: 24px;
+}
+.sel-pop .sel-search input::placeholder {
+  color: var(--muted);
+}
+.sel-list {
+  overflow-y: auto;
+  padding: 4px;
+  outline: none;
+  overscroll-behavior: contain;
+}
+.sel-list button {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  transition: background 0.12s;
+}
+.sel-list button span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sel-list button[data-empty="true"] span {
+  color: var(--muted);
+}
+/* hover / pointer highlight */
+.sel-list button[data-active="true"] {
+  background: var(--soft);
+}
+/* selected: subtle teal tint and a check */
+.sel-list button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--teal) 13%, transparent);
+  font-weight: 600;
+}
+.sel-list button[aria-selected="true"] svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--teal);
+}
+/* keyboard focus: a visible ring on the highlighted option */
+.sel-pop[data-keyboard="true"] .sel-list button[data-active="true"] {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+.sel-list button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.sel-empty {
+  margin: 0;
+  padding: 12px 10px;
+  color: var(--muted);
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .sel-list button {
+    min-height: 44px;
+  }
+}
+@keyframes sel-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+@keyframes sel-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sel-pop[data-ready="true"] {
+    animation: none;
+  }
+}

@@ -185,3 +185,9 @@ button.fd-row:hover {
     justify-content: center;
   }
 }
+
+.fd-over {
+  margin: 0;
+  color: var(--bad);
+  font-size: 0.85rem;
+}

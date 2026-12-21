@@ -29,6 +29,7 @@ import { ActionForm, note } from '../donation/actions';
 import { Drawer } from '../donation/drawer';
 import { ModuleNav, type NavItem } from '../module-nav';
 import { AuditHistory } from '../reports/reports';
+import { Dropdown } from '../select';
 
 type Tab = 'events' | 'users' | 'contacts' | 'starting' | 'settings' | 'history';
 const tabs: (NavItem & { id: Tab })[] = [
@@ -96,13 +97,13 @@ const Select = ({
 }) => (
   <label>
     {label}
-    <select name={name} required defaultValue={value ?? options[0]?.[0]}>
+    <Dropdown name={name} required defaultValue={value ?? options[0]?.[0]}>
       {options.map(([v, t]) => (
         <option key={v} value={v}>
           {t}
         </option>
       ))}
-    </select>
+    </Dropdown>
   </label>
 );
 
@@ -373,14 +374,14 @@ export function AdminModule({
             >
               <label>
                 Daily reminder for unresolved items
-                <select name="hour" defaultValue={String(hour)}>
+                <Dropdown name="hour" defaultValue={String(hour)}>
                   {Array.from({ length: 24 }, (_, h) => h).map((h) => (
                     <option key={h} value={h}>
                       {String(Math.floor((h * 60 + 330) / 60) % 24).padStart(2, '0')}:
                       {(h * 60 + 330) % 60 === 0 ? '00' : '30'} IST
                     </option>
                   ))}
-                </select>
+                </Dropdown>
               </label>
               {note(
                 'Reminders go to everyone who has unresolved work. Essential financial and access notifications always stay on.',
@@ -450,7 +451,7 @@ export function AdminModule({
             </div>
             <label>
               Copy categories from (optional)
-              <select name="source" defaultValue="">
+              <Dropdown name="source" defaultValue="">
                 <option value="">Start with blank categories</option>
                 {events
                   .filter((e) => e.status !== 'draft')
@@ -459,7 +460,7 @@ export function AdminModule({
                       {e.event_name} · FY {e.year_number}
                     </option>
                   ))}
-              </select>
+              </Dropdown>
             </label>
             {note(
               'Copied categories keep their names with blank allocations. No payments, promises or claims are copied.',
@@ -484,7 +485,7 @@ export function AdminModule({
           >
             <label>
               Link an existing contact (optional)
-              <select name="contact" defaultValue="">
+              <Dropdown name="contact" defaultValue="">
                 <option value="">Create a new contact</option>
                 {book
                   .filter(
@@ -498,7 +499,7 @@ export function AdminModule({
                       {c.display_name}
                     </option>
                   ))}
-              </select>
+              </Dropdown>
             </label>
             <label>
               Full name (for a new contact)

@@ -1,7 +1,7 @@
 'use client';
+import type { LucideIcon } from 'lucide-react';
 import { ChevronDown } from 'lucide-react';
 import { type CSSProperties, useId, useState, useSyncExternalStore } from 'react';
-import type { LucideIcon } from 'lucide-react';
 
 // Same breakpoint as module-nav.css: below it the extra options collapse.
 const PHONE = '(max-width: 760px)';

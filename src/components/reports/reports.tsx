@@ -18,8 +18,8 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { budgetData, planned } from '@/lib/data/budget';
 import { donationData, type Kind } from '@/lib/data/donation';
 import { expenseData } from '@/lib/data/expense';
-import { funds, type Transfer, transferLabel, statusLabel } from '@/lib/data/funds';
-import type { FinanceEvent, Profile } from '@/lib/data/home';
+import { funds, statusLabel, type Transfer, transferLabel } from '@/lib/data/funds';
+import type { Activity, FinanceEvent, Profile } from '@/lib/data/home';
 import { actionLabel, changeSummary, reportData } from '@/lib/data/reports';
 import { dateLabel, money } from '@/lib/finance';
 import { DonationModule } from '../donation/donation';
@@ -28,6 +28,7 @@ import { ExpenseModule } from '../expense/expense';
 import { TransferDetail } from '../funds/funds';
 import { ModuleNav, type NavItem } from '../module-nav';
 import type { Navigate, Open } from '../nav';
+import { Dropdown } from '../select';
 import {
   contains,
   contributionRows,
@@ -38,7 +39,6 @@ import {
   noFilters,
   promiseTotals,
 } from './model';
-import type { Activity } from '@/lib/data/home';
 
 type Id = 'event' | 'year' | 'contributions' | 'expenses' | 'budget' | 'compare' | 'transfers' | 'audit';
 const all: (NavItem & { id: Id })[] = [
@@ -160,7 +160,7 @@ function FilterBar({
       {types && (
         <label>
           <span>Type</span>
-          <select
+          <Dropdown
             aria-label="Contribution type"
             value={f.type}
             onChange={(e) => set({ ...f, type: e.target.value })}
@@ -168,7 +168,7 @@ function FilterBar({
             <option value="all">All contributions</option>
             <option value="donation">Donations</option>
             <option value="sponsorship">Sponsorships</option>
-          </select>
+          </Dropdown>
         </label>
       )}
       <label>
@@ -192,7 +192,7 @@ function FilterBar({
       {methods && (
         <label>
           <span>Payment method</span>
-          <select
+          <Dropdown
             aria-label="Payment method"
             value={f.method}
             onChange={(e) => set({ ...f, method: e.target.value })}
@@ -202,7 +202,7 @@ function FilterBar({
             <option value="upi">UPI</option>
             <option value="bank_transfer">Bank transfer</option>
             <option value="direct">Direct to vendor</option>
-          </select>
+          </Dropdown>
         </label>
       )}
     </div>

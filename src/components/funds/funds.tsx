@@ -13,13 +13,14 @@ import {
   Wallet,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { fundCommands, funds, statusLabel, type Transfer, transferLabel } from '@/lib/data/funds';
 import { type Balance, type FinanceEvent, type Holder, type Profile, rows } from '@/lib/data/home';
-import { type Transfer, fundCommands, funds, statusLabel, transferLabel } from '@/lib/data/funds';
 import { dateLabel, money, parseAmount, roles, today } from '@/lib/finance';
 import { ActionForm, note } from '../donation/actions';
 import { Evidence } from '../donation/details';
 import { Drawer } from '../donation/drawer';
 import type { Open } from '../nav';
+import { Dropdown } from '../select';
 
 export type FundView = null | 'breakdown' | 'pending' | { transfer: string };
 type Recipient = { user_id: string; display_name: string; is_main_treasurer: boolean };
@@ -498,6 +499,7 @@ export function TransferFlow({
   const admin = me.role === 'treasurer_admin';
   const commands = fundCommands(uid);
   const [method, setMethod] = useState<string>();
+  const [tooMuch, setTooMuch] = useState(false);
   const recipients = useQuery({
     queryKey: ['recipients', uid],
     queryFn: () =>
@@ -534,7 +536,7 @@ export function TransferFlow({
       </>
     );
   const electronic = !chosen.cash;
-  const treasurers = (recipients.data ?? []).filter((r) => r.user_id !== me.user_id);
+  const treasurers = recipients.data ?? [];
   const submit = (f: FormData) => {
     if (admin) {
       if (parseAmount(String(f.get('amount') ?? '')) > (custody ?? 0))
@@ -570,12 +572,30 @@ export function TransferFlow({
       )}
       <label>
         {admin ? 'Amount deposited (₹)' : `Amount transferred (₹) · ${chosen.label}`}
-        <input name="amount" type="text" inputMode="decimal" required pattern="[0-9]+([.][0-9]{1,2})?" />
+        <input
+          name="amount"
+          type="text"
+          inputMode="decimal"
+          required
+          pattern="[0-9]+([.][0-9]{1,2})?"
+          aria-invalid={tooMuch}
+          onInput={(e) => {
+            // A Treasurer cannot deposit more than they hold: block the action before it reaches the database.
+            const over = admin && custody !== null && parseAmount(e.currentTarget.value) > custody;
+            e.currentTarget.setCustomValidity(over ? 'Insufficient cash balance' : '');
+            setTooMuch(over);
+          }}
+        />
       </label>
+      {tooMuch && (
+        <p role="alert" className="fd-over">
+          Insufficient cash balance. You can deposit a maximum of {money(custody ?? 0)}.
+        </p>
+      )}
       {!admin && chosen.cash && (
         <label>
           Receiving Treasurer
-          <select name="to" required defaultValue="">
+          <Dropdown name="to" required defaultValue="">
             <option value="" disabled>
               Choose a Treasurer
             </option>
@@ -585,7 +605,7 @@ export function TransferFlow({
                 {r.is_main_treasurer ? ' · Main Treasurer' : ''}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </label>
       )}
       <label>

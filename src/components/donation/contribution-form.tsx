@@ -6,6 +6,7 @@ import { entryWriter } from '@/lib/data/entries';
 import { core, type FinanceEvent, type Profile } from '@/lib/data/home';
 import { dateLabel, money, today } from '@/lib/finance';
 import { Party } from '../add-menu';
+import { Dropdown } from '../select';
 
 export type Preset = { promise_id: string; party_id: string; open_paise: number };
 type Props = {
@@ -99,7 +100,12 @@ export function ContributionForm({ kind, promise, me, uid, event, preset, done }
       {!promise && !!open?.length && (
         <label>
           Apply to promise
-          <select name="promise" value={promiseId} onChange={(e) => setPromiseId(e.target.value)} key={party}>
+          <Dropdown
+            name="promise"
+            value={promiseId}
+            onChange={(e) => setPromiseId(e.target.value)}
+            key={party}
+          >
             <option value="">
               {sponsor ? 'Not linked to a promise' : 'New receipt (creates a matching promise)'}
             </option>
@@ -108,7 +114,7 @@ export function ContributionForm({ kind, promise, me, uid, event, preset, done }
                 {money(p.open_paise)} outstanding · {dateLabel(p.promised_on)}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </label>
       )}
       {!promise && (
@@ -162,14 +168,14 @@ export function ContributionForm({ kind, promise, me, uid, event, preset, done }
           <Party label="Vendor" name="vendor" contacts={contacts.data ?? []} />
           <label>
             Budget category
-            <select name="category" required>
+            <Dropdown name="category" required>
               <option value="">Choose category</option>
               {categories.data?.map((c) => (
                 <option key={c.child_category_id} value={c.child_category_id}>
                   {c.parent_name} · {c.child_name}
                 </option>
               ))}
-            </select>
+            </Dropdown>
           </label>
           {categories.data?.length === 0 && (
             <p>
@@ -182,13 +188,13 @@ export function ContributionForm({ kind, promise, me, uid, event, preset, done }
         <>
           <label>
             Payment method
-            <select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
+            <Dropdown name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
               {methods.map(([value, text]) => (
                 <option key={value} value={value}>
                   {text}
                 </option>
               ))}
-            </select>
+            </Dropdown>
           </label>
           {(direct || method !== 'cash') && (
             <>

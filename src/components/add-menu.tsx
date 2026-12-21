@@ -20,6 +20,7 @@ import { entryWriter } from '@/lib/data/entries';
 import type { Contact, Profile } from '@/lib/data/home';
 import { today } from '@/lib/finance';
 import type { Navigate, Open, Overlay } from './nav';
+import { Dropdown } from './select';
 
 export type MenuStep = 'main' | 'contribution' | 'promise' | 'expense';
 export function QuickMenu({
@@ -203,7 +204,7 @@ export function Party({
     <>
       <label>
         {label}
-        <select
+        <Dropdown
           name={name}
           required
           value={id}
@@ -219,7 +220,7 @@ export function Party({
               {c.display_name}
             </option>
           ))}
-        </select>
+        </Dropdown>
       </label>
       {id === 'new' && (
         <div className="pair">
@@ -229,10 +230,10 @@ export function Party({
           </label>
           <label>
             Contact type
-            <select name={`${name}Kind`}>
+            <Dropdown name={`${name}Kind`}>
               <option value="person">Person</option>
               <option value="organisation">Organisation</option>
-            </select>
+            </Dropdown>
           </label>
         </div>
       )}

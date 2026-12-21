@@ -31,6 +31,7 @@ import { DonationModule, Empty } from '../donation/donation';
 import { Drawer } from '../donation/drawer';
 import { ExpenseModule } from '../expense/expense';
 import type { Navigate, Open } from '../nav';
+import { Dropdown } from '../select';
 import {
   budgetExceptions,
   claimItems,
@@ -288,7 +289,7 @@ export function ActionCentre({ me, uid, current, tasks, activity, open, go }: Pr
       </label>
       {kinds.length > 0 && (
         <div className="dn-filters">
-          <select
+          <Dropdown
             aria-label="Filter by task type"
             value={kind}
             onChange={(e) => setKind(e.target.value as Kind | 'all')}
@@ -299,12 +300,12 @@ export function ActionCentre({ me, uid, current, tasks, activity, open, go }: Pr
                 {kindName[k][1]}
               </option>
             ))}
-          </select>
-          <select aria-label="Sort tasks" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+          </Dropdown>
+          <Dropdown aria-label="Sort tasks" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
             <option value="oldest">Oldest first</option>
             <option value="newest">Newest first</option>
             <option value="highest">Highest amount</option>
-          </select>
+          </Dropdown>
         </div>
       )}
     </div>

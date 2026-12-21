@@ -26,6 +26,7 @@ import {
 import type { Activity, FinanceEvent, Profile } from '@/lib/data/home';
 import { dateLabel, money } from '@/lib/finance';
 import type { Open } from '../nav';
+import { Dropdown } from '../select';
 import { Amount, Modal } from '../ui';
 import {
   CancelPromise,
@@ -344,7 +345,7 @@ export function DonationModule({
       </label>
       <div className="dn-filters">
         {kindOfList === 'promises' ? (
-          <select
+          <Dropdown
             aria-label="Filter by status"
             value={promiseFilter}
             onChange={(e) => setPromiseFilter(e.target.value as PromiseFilter)}
@@ -356,10 +357,10 @@ export function DonationModule({
             <option value="Fulfilled">Fulfilled</option>
             <option value="pending">Pending verification</option>
             <option value="Cancelled">Cancelled</option>
-          </select>
+          </Dropdown>
         ) : (
           <>
-            <select
+            <Dropdown
               aria-label="Filter by status"
               value={payFilter}
               onChange={(e) => setPayFilter(e.target.value as PayFilter)}
@@ -369,8 +370,8 @@ export function DonationModule({
               <option value="pending">Pending verification</option>
               <option value="rejected">Rejected</option>
               <option value="adjustments">Corrections</option>
-            </select>
-            <select
+            </Dropdown>
+            <Dropdown
               aria-label="Filter by payment type"
               value={type}
               onChange={(e) => setType(e.target.value)}
@@ -380,13 +381,13 @@ export function DonationModule({
               <option value="upi">UPI</option>
               <option value="bank_transfer">Bank transfer</option>
               <option value="vendor">Direct to vendor</option>
-            </select>
+            </Dropdown>
           </>
         )}
-        <select aria-label="Sort records" value={order} onChange={(e) => setOrder(e.target.value)}>
+        <Dropdown aria-label="Sort records" value={order} onChange={(e) => setOrder(e.target.value)}>
           <option value="newest">Newest first</option>
           <option value="highest">Highest amount</option>
-        </select>
+        </Dropdown>
       </div>
     </div>
   );

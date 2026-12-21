@@ -37,6 +37,7 @@ import { Empty } from '../donation/donation';
 import { Drawer } from '../donation/drawer';
 import { fundingLabel } from '../expense/model';
 import type { Navigate } from '../nav';
+import { Dropdown } from '../select';
 import { Amount, Modal, Success } from '../ui';
 import { InlineAmount } from './amount';
 import { AddChild, AddParent, CopyCategories, FinaliseBudget, RenameCategory, UnlockBudget } from './forms';
@@ -369,7 +370,7 @@ export function BudgetModule({
         />
       </label>
       <div className="dn-filters">
-        <select
+        <Dropdown
           aria-label="Filter by parent category"
           value={parent}
           onChange={(e) => setParent(e.target.value)}
@@ -380,8 +381,8 @@ export function BudgetModule({
               {g.name}
             </option>
           ))}
-        </select>
-        <select
+        </Dropdown>
+        <Dropdown
           aria-label="Filter by allocation status"
           value={filter}
           onChange={(e) => setFilter(e.target.value as Filter)}
@@ -398,7 +399,7 @@ export function BudgetModule({
               <option value="exceptions">All exceptions</option>
             </>
           )}
-        </select>
+        </Dropdown>
       </div>
     </div>
   );
