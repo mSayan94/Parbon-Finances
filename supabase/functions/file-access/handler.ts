@@ -44,7 +44,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   } catch {
     return reply(400, { error: 'Send a JSON body.' });
   }
-  if (typeof body.file_id !== 'string' || !UUID.test(body.file_id)) return reply(400, { error: 'file_id is required.' });
+  if (typeof body.file_id !== 'string' || !UUID.test(body.file_id))
+    return reply(400, { error: 'file_id is required.' });
   const download = body.disposition === 'download';
 
   let file: FileAccess;
@@ -57,7 +58,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return reply(500, { error: 'The file could not be opened. Try again.' });
   }
   try {
-    const url = await deps.sign(file.storage_key, SIGNED_URL_SECONDS, download ? file.original_filename : null);
+    const url = await deps.sign(
+      file.storage_key,
+      SIGNED_URL_SECONDS,
+      download ? file.original_filename : null,
+    );
     return reply(200, {
       url,
       filename: file.original_filename,

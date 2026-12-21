@@ -26,6 +26,7 @@ export type StartingBalances = {
   cash_holder_name: string | null;
   entered_at: string;
 };
+export type NewUser = { user_id: string; link: string; valid_minutes: number };
 export const MAX_ADMINS = 3;
 export const roleOptions: [Role, string][] = [
   ['volunteer', 'Volunteer'],
@@ -93,6 +94,17 @@ export function closeError(message: string) {
   }
 }
 
+async function linkFunction(body: Record<string, string | undefined>) {
+  const { data, error } = await supabase.functions.invoke('create-user', {
+    body: { ...body, app_url: `${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ''}/sign-in/` },
+  });
+  if (error) {
+    const reply = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(reply?.error ?? 'The sign-in link could not be created. Try again.');
+  }
+  return data as NewUser;
+}
+
 export function adminCommands() {
   const run = retryable();
   const text = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -126,12 +138,17 @@ export function adminCommands() {
           p_email: text(f, 'email'),
           p_phone: null,
         }).then((r) => r.contact_id));
-      return run('create_user_by_email', {
-        p_email: text(f, 'email'),
-        p_contact_id: contact,
-        p_role: text(f, 'role'),
+      // The sign-in account and its one-time link are created by the create-user server function, which
+      // checks the caller is a Treasurer and then runs parbon.create_user as that Treasurer.
+      return linkFunction({
+        email: text(f, 'email'),
+        contact_id: contact,
+        role: text(f, 'role'),
+        name: text(f, 'name'),
       });
     },
+    // A new one-time link for someone whose first link was lost or expired (they have never signed in).
+    reissueLink: (f: FormData) => linkFunction({ action: 'reissue', email: text(f, 'email') }),
     updateAccess: (id: string, f: FormData) =>
       run('update_user_access', {
         p_user_id: id,

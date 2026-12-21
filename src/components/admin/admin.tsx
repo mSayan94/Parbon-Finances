@@ -3,8 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
   Calendar,
+  Check,
   ChevronRight,
   CircleUserRound,
+  Copy,
   History,
   Pencil,
   Plus,
@@ -20,11 +22,13 @@ import {
   adminData,
   fixedRules,
   MAX_ADMINS,
+  type NewUser,
   roleOptions,
 } from '@/lib/data/admin';
 import { donationData } from '@/lib/data/donation';
-import type { FinanceEvent, Profile } from '@/lib/data/home';
+import type { FinanceEvent, Profile, Role } from '@/lib/data/home';
 import { dateLabel, money, roles, today } from '@/lib/finance';
+import { welcomeMessage } from '@/lib/welcome';
 import { ActionForm, note } from '../donation/actions';
 import { Drawer } from '../donation/drawer';
 import { ModuleNav, type NavItem } from '../module-nav';
@@ -123,6 +127,8 @@ export function AdminModule({
   const [tab, setTab] = useState<Tab>('events');
   const [panel, setPanel] = useState<Open>();
   const [query, setQuery] = useState('');
+  const [newUser, setNewUser] = useState({ contact: '', name: '', email: '' });
+  const [welcome, setWelcome] = useState<{ name: string; email: string; role: Role; sent: NewUser }>();
   const commands = adminCommands();
   const key = [uid, me.role];
   const users = useQuery({ queryKey: ['ad-users', ...key], queryFn: adminData.users });
@@ -205,7 +211,15 @@ export function AdminModule({
         <>
           <Section
             title="People & access"
-            action={<Add label="Add user" onClick={() => setPanel({ type: 'new-user' })} />}
+            action={
+              <Add
+                label="Add user"
+                onClick={() => {
+                  setNewUser({ contact: '', name: '', email: '' });
+                  setPanel({ type: 'new-user' });
+                }}
+              />
+            }
           />
           <div className="rp-tiles">
             <div>
@@ -469,7 +483,18 @@ export function AdminModule({
         </Drawer>
       )}
       {panel?.type === 'user' && user && (
-        <UserPanel u={user} people={people} commands={commands} close={close} done={finish} />
+        <UserPanel
+          u={user}
+          people={people}
+          email={book.find((c) => c.contact_id === user.contact_id)?.email ?? ''}
+          commands={commands}
+          close={close}
+          done={finish}
+          onLink={(sent, email) => {
+            close();
+            setWelcome({ name: user.display_name, email, role: user.role, sent });
+          }}
+        />
       )}
       {panel?.type === 'new-user' && (
         <Drawer
@@ -481,11 +506,35 @@ export function AdminModule({
             label="Add user"
             success="App user added"
             done={finish}
-            submit={(f) => commands.addUser(f)}
+            submit={async (f) => {
+              const sent = await commands.addUser(f);
+              const picked = String(f.get('contact') ?? '');
+              setWelcome({
+                name:
+                  book.find((c) => c.contact_id === picked)?.display_name ??
+                  String(f.get('name') ?? '').trim(),
+                email: String(f.get('email') ?? '').trim(),
+                role: String(f.get('role')) as Role,
+                sent,
+              });
+              return sent;
+            }}
           >
             <label>
               Link an existing contact (optional)
-              <Dropdown name="contact" defaultValue="">
+              <Dropdown
+                name="contact"
+                value={newUser.contact}
+                onChange={(e) => {
+                  // An existing contact fills in the name and, when it has one, the e-mail.
+                  const c = book.find((x) => x.contact_id === e.target.value);
+                  setNewUser((n) => ({
+                    contact: e.target.value,
+                    name: c ? c.display_name : '',
+                    email: c ? (c.email ?? '') : n.email,
+                  }));
+                }}
+              >
                 <option value="">Create a new contact</option>
                 {book
                   .filter(
@@ -502,20 +551,32 @@ export function AdminModule({
               </Dropdown>
             </label>
             <label>
-              Full name (for a new contact)
-              <input name="name" />
+              {newUser.contact ? 'Full name' : 'Full name (for a new contact)'}
+              <input
+                name="name"
+                value={newUser.name}
+                readOnly={!!newUser.contact}
+                onChange={(e) => setNewUser((n) => ({ ...n, name: e.target.value }))}
+              />
             </label>
             <label>
               Login e-mail
-              <input name="email" type="email" required />
+              <input
+                name="email"
+                type="email"
+                required
+                value={newUser.email}
+                onChange={(e) => setNewUser((n) => ({ ...n, email: e.target.value }))}
+              />
             </label>
             <Select label="Role" name="role" options={roleOptions} />
             {note(
-              `The person must already be invited to sign in. At most ${MAX_ADMINS} Administrators can be active.`,
+              `You will get a one-time sign-in link and a welcome message to send them. At most ${MAX_ADMINS} Administrators can be active.`,
             )}
           </ActionForm>
         </Drawer>
       )}
+      {welcome && <WelcomeDrawer who={welcome} from={me.display_name} close={() => setWelcome(undefined)} />}
       {(panel?.type === 'new-contact' || (panel?.type === 'contact' && contact)) && (
         <Drawer
           title={contact ? contact.display_name : 'Add contact'}
@@ -742,21 +803,33 @@ function EventPanel({
 function UserPanel({
   u,
   people,
+  email,
   commands,
   close,
   done,
+  onLink,
 }: {
   u: AdminUser;
   people: AdminUser[];
+  email: string;
   commands: ReturnType<typeof adminCommands>;
   close: () => void;
   done: (m: string) => void;
+  onLink: (sent: NewUser, email: string) => void;
 }) {
-  const [step, setStep] = useState<'view' | 'edit' | 'main'>('view');
+  const [step, setStep] = useState<'view' | 'edit' | 'main' | 'link'>('view');
   const choices = people.filter((p) => p.role === 'treasurer_admin' && p.is_active && !p.is_main_treasurer);
   return (
     <Drawer
-      title={step === 'edit' ? 'Edit access' : step === 'main' ? 'Transfer Main Treasurer' : u.display_name}
+      title={
+        step === 'edit'
+          ? 'Edit access'
+          : step === 'main'
+            ? 'Transfer Main Treasurer'
+            : step === 'link'
+              ? 'New sign-in link'
+              : u.display_name
+      }
       subtitle={roles[u.role]}
       onClose={close}
       back={step === 'view' ? undefined : () => setStep('view')}
@@ -796,6 +869,31 @@ function UserPanel({
                 : 'Add another active Treasurer first. The designation can only move to an active Treasurer.',
             )}
         </>
+      )}
+      {step === 'view' && !u.is_main_treasurer && (
+        <button type="button" className="link" onClick={() => setStep('link')}>
+          Lost or expired sign-in link? Create a new one
+        </button>
+      )}
+      {step === 'link' && (
+        <ActionForm
+          label="Create sign-in link"
+          success="Sign-in link created"
+          done={() => undefined}
+          submit={async (f) => {
+            const sent = await commands.reissueLink(f);
+            onLink(sent, String(f.get('email') ?? '').trim());
+            return sent;
+          }}
+        >
+          {note(
+            'Only for someone who has not signed in yet. The new link replaces the old one and works once. If they have already signed in, they can use “Forgot password?” on the sign-in page.',
+          )}
+          <label>
+            Login e-mail
+            <input name="email" type="email" required defaultValue={email} />
+          </label>
+        </ActionForm>
       )}
       {step === 'edit' && (
         <ActionForm
@@ -844,6 +942,59 @@ function UserPanel({
           </label>
         </ActionForm>
       )}
+    </Drawer>
+  );
+}
+
+// Shown once after a user is added: the one-time link inside a ready-to-send welcome message.
+function WelcomeDrawer({
+  who,
+  from,
+  close,
+}: {
+  who: { name: string; email: string; role: Role; sent: NewUser };
+  from: string;
+  close: () => void;
+}) {
+  const [text, setText] = useState(() =>
+    welcomeMessage({
+      name: who.name,
+      role: who.role,
+      link: who.sent.link,
+      validMinutes: who.sent.valid_minutes,
+      from: `${from}, Treasurer`,
+    }),
+  );
+  const [copied, setCopied] = useState<'message' | 'link'>();
+  const copy = async (what: 'message' | 'link') => {
+    await navigator.clipboard.writeText(what === 'link' ? who.sent.link : text);
+    setCopied(what);
+  };
+  return (
+    <Drawer title="User added" subtitle={who.email} onClose={close}>
+      <div className="entry">
+        {note(
+          'Send this welcome message to the new user. The sign-in link inside works once and is shown only now: copy it before you close this window. If it is lost, create a new one from the user’s row.',
+        )}
+        <label>
+          Welcome message
+          <textarea
+            rows={14}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setCopied(undefined);
+            }}
+          />
+        </label>
+        <button type="button" className="primary" onClick={() => copy('message')}>
+          {copied === 'message' ? <Check /> : <Copy />}
+          {copied === 'message' ? 'Message copied' : 'Copy welcome message'}
+        </button>
+        <button type="button" className="link" onClick={() => copy('link')}>
+          {copied === 'link' ? 'Link copied' : 'Copy sign-in link only'}
+        </button>
+      </div>
     </Drawer>
   );
 }

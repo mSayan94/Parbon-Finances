@@ -605,8 +605,10 @@ test('treasurer deposits part of their own cash', async ({ page }) => {
   await page.locator('[name=amount]').fill('99999');
   await page.locator('[name=exception]').fill('Screenshot unavailable');
   await page.locator('[name=actual]').check();
-  await click(page, 'Record deposit');
-  await expect(page.getByText('The amount exceeds the cash you hold.')).toBeVisible();
+  await expect(
+    page.getByText('Insufficient cash balance. You can deposit a maximum of ₹51,000.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record deposit', exact: true })).toBeDisabled();
   expect(writes).toHaveLength(0);
   await page.locator('[name=amount]').fill('1000');
   await click(page, 'Record deposit');

@@ -16,6 +16,27 @@ export default function SignIn() {
   const [msg, setMsg] = useState('');
   const [reset, setReset] = useState(false);
   const [show, setShow] = useState(false);
+  // A one-time link from a Treasurer carries ?token_hash=...&type=invite|recovery. It is only used when the
+  // person presses Continue, so link previews and mail scanners cannot use it up.
+  const [link, setLink] = useState<{ hash: string; type: 'invite' | 'recovery' }>();
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const hash = q.get('token_hash');
+    const type = q.get('type');
+    if (hash && (type === 'invite' || type === 'recovery')) setLink({ hash, type });
+  }, []);
+  const openLink = async () => {
+    if (!link) return;
+    setOpening(true);
+    setMsg('');
+    const { error } = await supabase.auth.verifyOtp({ token_hash: link.hash, type: link.type });
+    setOpening(false);
+    history.replaceState(null, '', location.pathname);
+    setLink(undefined);
+    if (error) setMsg('This link has expired or was already used. Ask your Treasurer for a new one.');
+  };
+  const welcome = !!s.session?.user.user_metadata.must_change_password;
   const schema = z.object({
     email: s.recovery ? z.string().optional() : z.email('Enter a valid email address.'),
     password:
@@ -60,15 +81,27 @@ export default function SignIn() {
         </div>
         <form onSubmit={submit} noValidate>
           <ThemeToggle />
-          <h2>{s.recovery ? 'Choose a password' : reset ? 'Reset password' : 'Welcome back'}</h2>
+          <h2>
+            {link || welcome
+              ? 'Welcome to Parbon'
+              : s.recovery
+                ? 'Choose a password'
+                : reset
+                  ? 'Reset password'
+                  : 'Welcome back'}
+          </h2>
           <p>
-            {s.recovery
-              ? 'Use at least eight characters.'
-              : reset
-                ? 'Enter the email you use for Parbon.'
-                : 'Sign in to your Parbon account.'}
+            {link
+              ? 'Your Treasurer has set up your account. Continue to finish signing in.'
+              : welcome
+                ? 'Choose a password of at least eight characters to finish setting up your account. From now on you will sign in with your email address and this password.'
+                : s.recovery
+                  ? 'Use at least eight characters.'
+                  : reset
+                    ? 'Enter the email you use for Parbon.'
+                    : 'Sign in to your Parbon account.'}
           </p>
-          {!s.recovery && (
+          {!s.recovery && !link && (
             <label>
               Email address
               <input
@@ -79,7 +112,7 @@ export default function SignIn() {
               />
             </label>
           )}
-          {(!reset || s.recovery) && (
+          {(!reset || s.recovery) && !link && (
             <label>
               Password
               <span className="password">
@@ -105,11 +138,18 @@ export default function SignIn() {
               {f.formState.errors.email?.message || f.formState.errors.password?.message || msg}
             </span>
           )}
-          <button type="submit" className="primary" disabled={f.formState.isSubmitting}>
-            {s.recovery ? 'Save password' : reset ? 'Send reset link' : 'Sign in'}
-            <ArrowRight size={18} />
-          </button>
-          {!s.recovery && (
+          {link ? (
+            <button type="button" className="primary" disabled={opening} onClick={openLink}>
+              Continue
+              <ArrowRight size={18} />
+            </button>
+          ) : (
+            <button type="submit" className="primary" disabled={f.formState.isSubmitting}>
+              {s.recovery ? 'Save password' : reset ? 'Send reset link' : 'Sign in'}
+              <ArrowRight size={18} />
+            </button>
+          )}
+          {!s.recovery && !link && (
             <button
               type="button"
               className="link"

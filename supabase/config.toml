@@ -6,3 +6,7 @@ schemas = ["public", "graphql_public", "parbon"]
 # Evidence files: opened only through this function (private bucket + parbon.get_file_access).
 [functions.file-access]
 verify_jwt = true
+
+# Adds an app user and returns a one-time sign-in link (Treasurer only; see create-user/handler.ts).
+[functions.create-user]
+verify_jwt = true
