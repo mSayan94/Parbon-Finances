@@ -15,6 +15,7 @@ const lora = Lora({
 export const metadata: Metadata = {
   title: 'Parbon · Committee finances',
   description: 'Committee funds, contributions and expenses',
+  icons: { apple: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/icons/parbon-apple.png` },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 export default function RootLayout({ children }: { children: React.ReactNode }) {

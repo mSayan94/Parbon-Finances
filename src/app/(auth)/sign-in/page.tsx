@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Brand, Filigree } from '@/components/brand';
+import { InstallApp } from '@/components/install-app';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -162,6 +163,7 @@ export default function SignIn() {
               {reset ? 'Back to sign in' : 'Forgot password?'}
             </button>
           )}
+          {!reset && !s.recovery && !link && <InstallApp />}
         </form>
       </div>
     </main>

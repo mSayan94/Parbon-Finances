@@ -1,6 +1,7 @@
 'use client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import { InstallProvider } from '@/components/install-app';
 import { SessionProvider } from '@/lib/session';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -12,7 +13,9 @@ export function Providers({ children }: { children: ReactNode }) {
   );
   return (
     <QueryClientProvider client={qc}>
-      <SessionProvider>{children}</SessionProvider>
+      <SessionProvider>
+        <InstallProvider>{children}</InstallProvider>
+      </SessionProvider>
     </QueryClientProvider>
   );
 }
