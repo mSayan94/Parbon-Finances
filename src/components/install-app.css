@@ -1,0 +1,392 @@
+/* Install call to action on the sign-in screen. Phones and small tablets only, overlapping the header art. */
+.ia-wrap {
+  display: none;
+}
+.ia-spot {
+  position: relative;
+  z-index: 3;
+}
+.ia-spot::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: 1;
+  border-radius: 21px;
+  border: 1.5px solid rgba(20, 184, 166, 0.58);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation:
+    ia-halo 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.38s 1 both,
+    ia-halo 3.6s cubic-bezier(0.16, 1, 0.3, 1) 3.42s infinite;
+}
+.ia-btn {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(153, 246, 228, 0.32);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 90% -10%, rgba(94, 234, 212, 0.24), transparent 56%),
+    linear-gradient(126deg, #0d2635 0%, #0b4a4a 52%, #0c6f66 100%);
+  color: #fff;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 18px 34px -10px rgba(7, 56, 56, 0.42),
+    0 6px 16px -6px rgba(13, 148, 136, 0.22);
+  transform-origin: center bottom;
+  will-change: transform, box-shadow, opacity;
+  animation:
+    ia-enter 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.06s 1 both,
+    ia-bounce 3.6s cubic-bezier(0.28, 0.84, 0.42, 1) 1.3s infinite;
+  transition:
+    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.28s ease,
+    border-color 0.28s ease;
+}
+.ia-btn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  width: 46%;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent 0%, rgba(153, 246, 228, 0.85) 50%, transparent 100%);
+  pointer-events: none;
+  transform: translateX(-140%);
+  animation:
+    ia-gleam 1.15s ease-out 0.56s 1 both,
+    ia-gleam 3.6s ease-in-out 3.38s infinite;
+}
+.ia-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 13px 12px 12px;
+  overflow: hidden;
+  border-radius: 17px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+}
+.ia-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 38%;
+  background: linear-gradient(108deg, transparent 0%, rgba(255, 255, 255, 0.17) 50%, transparent 100%);
+  pointer-events: none;
+  transform: translateX(-200%) skewX(-22deg);
+  animation:
+    ia-sheen 1.15s ease-out 0.58s 1 both,
+    ia-sheen 3.6s ease-in-out 3.4s infinite;
+}
+.ia-curves {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 0;
+  width: 68%;
+  height: 100%;
+  opacity: 0.16;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 55%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 55%);
+}
+.ia-left {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ia-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 12px;
+  background: linear-gradient(165deg, #ffffff 0%, #e7f9f5 100%);
+  color: #0b5d56;
+  box-shadow:
+    0 8px 16px -6px rgba(4, 29, 36, 0.42),
+    inset 0 1px 0 #ffffff;
+}
+.ia-icon svg {
+  color: #0b5d56;
+}
+.ia-arrow {
+  animation: ia-arrow 3.6s ease-in-out 3.42s infinite;
+}
+.ia-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.ia-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #9fe8de;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.ia-eyebrow svg {
+  flex: none;
+  color: #a7f3d0;
+}
+.ia-title {
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+}
+.ia-sub {
+  color: rgba(213, 238, 236, 0.88);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+}
+.ia-pill {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 11px 0 13px;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 99px;
+  background: linear-gradient(180deg, #ffffff 0%, #effaf8 100%);
+  color: #09504a;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow:
+    0 4px 12px -2px rgba(4, 30, 34, 0.28),
+    inset 0 1px 0 #ffffff;
+  transition:
+    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.2s ease;
+}
+.ia-pill svg {
+  color: #09504a;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ia-btn:hover {
+  border-color: rgba(167, 243, 208, 0.56);
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 22px 40px -10px rgba(7, 56, 56, 0.5),
+    0 8px 18px -6px rgba(20, 184, 166, 0.28);
+  animation: none;
+}
+.ia-btn:hover .ia-pill {
+  background: #fff;
+  transform: scale(1.03);
+}
+.ia-btn:hover .ia-pill svg {
+  transform: translateX(2px);
+}
+.ia-spot:hover::before,
+.ia-spot:focus-within::before,
+.ia-btn:hover::before,
+.ia-btn:hover .ia-inner::before,
+.ia-btn:hover .ia-arrow,
+.ia-btn:focus-visible::before,
+.ia-btn:focus-visible .ia-inner::before,
+.ia-btn:focus-visible .ia-arrow,
+.ia-btn:active::before,
+.ia-btn:active .ia-inner::before,
+.ia-btn:active .ia-arrow {
+  animation: none;
+}
+.ia-btn:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 6px;
+  animation: none;
+}
+.ia-btn:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 10px 22px -10px rgba(7, 56, 56, 0.42);
+  animation: none;
+}
+.ia-help {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+@keyframes ia-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.94);
+  }
+  46% {
+    opacity: 1;
+    transform: translateY(3.5px) scale(1.012);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.004);
+  }
+  86% {
+    opacity: 1;
+    transform: translateY(1px) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes ia-bounce {
+  0%,
+  54%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  59% {
+    transform: translateY(1.2px) scale(0.994);
+  }
+  68% {
+    transform: translateY(-6.5px) scale(1.012);
+  }
+  77% {
+    transform: translateY(0.6px) scale(0.998);
+  }
+  85% {
+    transform: translateY(-2.5px) scale(1.004);
+  }
+  93% {
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes ia-halo {
+  0% {
+    opacity: 0.55;
+    transform: scale(1, 1);
+  }
+  38%,
+  100% {
+    opacity: 0;
+    transform: scale(1.055, 1.24);
+  }
+}
+@keyframes ia-gleam {
+  0%,
+  54% {
+    transform: translateX(-140%);
+  }
+  84%,
+  100% {
+    transform: translateX(340%);
+  }
+}
+@keyframes ia-sheen {
+  0%,
+  56% {
+    transform: translateX(-200%) skewX(-22deg);
+  }
+  86%,
+  100% {
+    transform: translateX(420%) skewX(-22deg);
+  }
+}
+@keyframes ia-arrow {
+  0%,
+  56%,
+  100% {
+    transform: translateY(0);
+  }
+  65% {
+    transform: translateY(-1.8px);
+  }
+  74% {
+    transform: translateY(2px);
+  }
+  83% {
+    transform: translateY(-0.8px);
+  }
+  92% {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ia-spot::before,
+  .ia-btn,
+  .ia-btn::before,
+  .ia-inner::before,
+  .ia-arrow {
+    animation: none;
+  }
+}
+/* Same breakpoint as the stacked sign-in layout: the button straddles the header art and the form. */
+@media (max-width: 770px) {
+  .ia-wrap {
+    display: block;
+    margin: -64px 0 4px;
+  }
+  .auth:has(.ia-wrap) .auth-art {
+    height: 150px;
+    justify-content: flex-start;
+    padding: 26px 24px 60px;
+  }
+  .auth:has(.ia-wrap) .signin form .theme {
+    top: 44px;
+  }
+}
+@media (max-width: 380px) {
+  .ia-inner {
+    gap: 8px;
+    padding: 11px 10px;
+  }
+  .ia-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .ia-left {
+    gap: 10px;
+  }
+  .ia-title {
+    font-size: 13.5px;
+  }
+  .ia-sub {
+    font-size: 10.5px;
+  }
+  .ia-pill {
+    height: 30px;
+    padding: 0 9px 0 11px;
+    font-size: 11.5px;
+  }
+}

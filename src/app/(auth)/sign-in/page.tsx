@@ -81,6 +81,7 @@ export default function SignIn() {
           </div>
         </div>
         <form onSubmit={submit} noValidate>
+          {!reset && !s.recovery && !link && <InstallApp />}
           <ThemeToggle />
           <h2>
             {link || welcome
@@ -163,7 +164,6 @@ export default function SignIn() {
               {reset ? 'Back to sign in' : 'Forgot password?'}
             </button>
           )}
-          {!reset && !s.recovery && !link && <InstallApp />}
         </form>
       </div>
     </main>

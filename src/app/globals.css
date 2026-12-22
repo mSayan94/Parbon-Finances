@@ -205,21 +205,6 @@ nav button:hover {
 .link:hover {
   text-decoration: underline;
 }
-.install-help summary {
-  cursor: pointer;
-}
-.install-help summary::-webkit-details-marker {
-  display: none;
-}
-.install-help summary:focus-visible {
-  outline: 3px solid var(--teal);
-  outline-offset: 2px;
-}
-.install-help p {
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-}
 .primary {
   background: var(--teal);
   color: var(--on);

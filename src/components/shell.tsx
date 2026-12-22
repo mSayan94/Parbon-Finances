@@ -24,7 +24,6 @@ import { ContributionForm } from './donation/contribution-form';
 import { ExpenseForm } from './expense/forms';
 import { FundsDrawers, type FundView, TransferCta, TransferFlow, useFunds } from './funds/funds';
 import { Claims, Detail, Feed, Funds, Metrics } from './home/dashboard';
-import { InstallApp } from './install-app';
 import { Modules, Queue } from './modules';
 import { entries, icons, type Navigate, type Overlay, type Page, pageLabel, pages } from './nav';
 import { Dropdown } from './select';
@@ -461,22 +460,19 @@ function Workspace({ me, uid }: { me: Profile; uid: string }) {
               />
             )
           ) : overlay === 'Browse' || overlay === 'More' ? (
-            <>
-              <nav className="sheet-nav">
-                {allowed
-                  .filter(
-                    (p) => overlay === 'More' || ['Donation', 'Expenses', 'Reports', 'Budget'].includes(p),
-                  )
-                  .map((p) => nav(p))}
-                {overlay === 'More' && (
-                  <button type="button" onClick={() => open('Profile')}>
-                    <ShieldCheck />
-                    Profile
-                  </button>
-                )}
-              </nav>
-              {overlay === 'More' && <InstallApp />}
-            </>
+            <nav className="sheet-nav">
+              {allowed
+                .filter(
+                  (p) => overlay === 'More' || ['Donation', 'Expenses', 'Reports', 'Budget'].includes(p),
+                )
+                .map((p) => nav(p))}
+              {overlay === 'More' && (
+                <button type="button" onClick={() => open('Profile')}>
+                  <ShieldCheck />
+                  Profile
+                </button>
+              )}
+            </nav>
           ) : overlay === 'Activity details' ? (
             detail && <Detail item={detail} />
           ) : member ? null : overlay === 'Create event' && admin ? (
